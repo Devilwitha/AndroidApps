@@ -81,6 +81,7 @@ class SpeechInput(
     }
 
     fun stop() {
+        if (recognizer != null) onListening(false) // destroy() sends no callback, so reset the UI here
         recognizer?.destroy()
         recognizer = null
         Hotword.release(this)
