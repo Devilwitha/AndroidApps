@@ -47,10 +47,10 @@ Nur mit Root erreichbar: `/data`, die Daten anderer Apps, `/data/anr`, `/data/to
 Voraussetzungen: JDK 17 und das Android SDK (Plattform 35). In `local.properties` den SDK-Pfad eintragen (`sdk.dir=C:/Pfad/zum/sdk`), dann:
 
 ```
-./gradlew assembleDebug
+./gradlew assembleRelease
 ```
 
-Die APK liegt danach unter `app/build/outputs/apk/debug/app-debug.apk`. Installieren mit `adb install -r app/build/outputs/apk/debug/app-debug.apk` oder die Datei aufs Handy kopieren und öffnen („Unbekannte Apps installieren“ erlauben).
+Die fertige APK für die Installation entsteht mit `./gradlew assembleRelease` und wird automatisch nach `Build/DroidAgent.apk` im Hauptordner des Repos kopiert. Installieren mit `adb install -r ../Build/DroidAgent.apk` oder die Datei aufs Handy kopieren und öffnen („Unbekannte Apps installieren“ erlauben).
 
 ## Technik
 

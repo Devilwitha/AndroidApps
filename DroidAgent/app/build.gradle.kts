@@ -45,6 +45,17 @@ android {
     }
 }
 
+// Every release build is copied to <repo>/Build/DroidAgent.apk (all apps of this repo collect there).
+val exportApk by tasks.registering(Copy::class) {
+    from(layout.buildDirectory.dir("outputs/apk/release"))
+    include("*.apk")
+    rename { "DroidAgent.apk" }
+    into(rootProject.layout.projectDirectory.dir("../Build"))
+}
+afterEvaluate {
+    tasks.named("assembleRelease") { finalizedBy(exportApk) }
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
