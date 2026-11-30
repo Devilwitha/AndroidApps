@@ -73,3 +73,9 @@ Damit alle Builds denselben Signaturschlüssel haben (sonst lässt sich ein Upda
 | `DROIDAGENT_KEY_PASSWORD` | Key-Passwort |
 
 Fehlen die Secrets, baut der Workflow trotzdem und lädt die APK als Artefakt hoch, überschreibt `Build/DroidAgent.apk` aber nicht. Lokal liest Gradle den Schlüssel aus `DroidAgent/keystore.properties` (nicht im Git).
+
+## Automatische Tests
+
+Ein zweiter Job im selben Workflow startet einen Android-14-Emulator (Pixel 6) und führt die Gerätetests in [app/src/androidTest](app/src/androidTest) aus: Datei-Tools, Shell, Logcat, App-Liste, alle Tabs der Oberfläche und eine Anfrage an die Claude-API (ein ungültiger Key muss mit 401 abgelehnt werden). Danach startet er die App wie ein Benutzer und prüft, dass sie nicht abstürzt. Ergebnis, Screenshots und Logs landen in `Build/ci/` (`RESULT.md`).
+
+Optional: Mit dem Secret `ANTHROPIC_API_KEY` läuft zusätzlich ein echter Agent-Durchlauf (der Agent legt eine Datei an). Das verursacht pro Push kleine API-Kosten.
