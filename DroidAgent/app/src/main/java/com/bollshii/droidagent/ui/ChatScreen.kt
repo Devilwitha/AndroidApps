@@ -137,8 +137,8 @@ fun ChatScreen(vm: ChatSession, modifier: Modifier = Modifier) {
                 )
             }
             Text(
-                micHint ?: if (vm.settings.askBeforeChanges) "  ⏵ fragt vor Änderungen · 🎤 Spracheingabe"
-                else "  ⏵⏵ Änderungen automatisch erlaubt",
+                micHint ?: if (vm.settings.askBeforeChanges) "  » fragt vor Änderungen · 🎤 Spracheingabe"
+                else "  »» Änderungen automatisch erlaubt",
                 style = Term.body.copy(color = Term.dim, fontSize = 11.sp),
             )
         }

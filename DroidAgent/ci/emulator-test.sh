@@ -41,7 +41,8 @@ else
 fi
 adb shell input keyevent KEYCODE_HOME
 sleep 2
-adb shell am start -a android.intent.action.ASSIST
+# The assist key does what a long-press on the home or side key does: open the default assistant.
+adb shell input keyevent KEYCODE_ASSIST
 sleep 5
 adb exec-out screencap -p > "$OUT/assistant.png"
 if ! adb shell dumpsys activity activities | grep -q "AssistActivity"; then

@@ -1,26 +1,34 @@
 package com.bollshii.droidagent.ui
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 
-private val Accent = Color(0xFFD97757)
+/** One dark, terminal-like look for the whole app, matching the chat. */
+private val TermColors = darkColorScheme(
+    primary = Term.accent,
+    onPrimary = Term.bg,
+    primaryContainer = Term.accent.copy(alpha = 0.25f),
+    onPrimaryContainer = Term.text,
+    secondaryContainer = Term.accent.copy(alpha = 0.22f),
+    onSecondaryContainer = Term.text,
+    background = Term.bg,
+    onBackground = Term.text,
+    surface = Term.bg,
+    onSurface = Term.text,
+    surfaceVariant = Term.surface,
+    onSurfaceVariant = Term.dim,
+    surfaceContainer = Term.surface,
+    surfaceContainerHigh = Term.surface,
+    surfaceContainerHighest = Term.surface,
+    surfaceContainerLow = Term.bg,
+    outline = Term.border,
+    outlineVariant = Term.border,
+    error = Term.red,
+    tertiary = Term.code,
+)
 
 @Composable
 fun DroidAgentTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val ctx = LocalContext.current
-    val scheme = when {
-        Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        dark -> darkColorScheme(primary = Accent)
-        else -> lightColorScheme(primary = Accent)
-    }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = TermColors, content = content)
 }

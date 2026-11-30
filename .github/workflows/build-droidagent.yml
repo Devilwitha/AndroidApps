@@ -174,7 +174,8 @@ jobs:
             echo
             cat ci-out/assistant-role.txt 2>/dev/null
             echo
-            for f in $(find DroidAgent/app/build/outputs/androidTest-results -name 'TEST-*.xml' 2>/dev/null); do
+            # File names contain spaces ("TEST-emulator-5554 - 14-…xml"), so read them line by line.
+            find DroidAgent/app/build/outputs/androidTest-results -name 'TEST-*.xml' 2>/dev/null | while IFS= read -r f; do
               flat=$(tr '\n' ' ' < "$f")
               suite=$(echo "$flat" | grep -o '<testsuite[^>]*' | head -1)
               for a in tests failures errors skipped; do
