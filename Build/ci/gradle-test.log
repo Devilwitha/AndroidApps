@@ -46,7 +46,11 @@ Passing custom test runner argument android.testInstrumentationRunnerArguments.a
 > Task :app:dexBuilderDebug
 > Task :app:mergeDebugGlobalSynthetics
 > Task :app:processDebugJavaRes
-> Task :app:mergeDebugJavaResource
+
+> Task :app:compileDebugAndroidTestKotlin
+w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/androidTest/java/com/bollshii/droidagent/DeviceTests.kt:36:21 'val externalMediaDirs: (Array<File!>..Array<out File!>?)' is deprecated. Deprecated in Java.
+
+> Task :app:compileDebugAndroidTestJavaWithJavac NO-SOURCE
 > Task :app:mergeLibDexDebug
 > Task :app:mergeProjectDexDebug
 > Task :app:mergeDebugJniLibFolders
@@ -55,35 +59,31 @@ Passing custom test runner argument android.testInstrumentationRunnerArguments.a
 > Task :app:stripDebugDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so.
 
+> Task :app:mergeDebugJavaResource
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
-> Task :app:packageDebug
-> Task :app:createDebugApkListingFileRedirect
 > Task :app:mergeDebugAndroidTestShaders
 > Task :app:compileDebugAndroidTestShaders NO-SOURCE
 > Task :app:generateDebugAndroidTestAssets UP-TO-DATE
 > Task :app:mergeDebugAndroidTestAssets
 > Task :app:compressDebugAndroidTestAssets
 > Task :app:desugarDebugAndroidTestFileDependencies
-
-> Task :app:compileDebugAndroidTestKotlin
-w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/androidTest/java/com/bollshii/droidagent/DeviceTests.kt:36:21 'val externalMediaDirs: (Array<File!>..Array<out File!>?)' is deprecated. Deprecated in Java.
-
-> Task :app:checkDebugAndroidTestDuplicateClasses
-> Task :app:compileDebugAndroidTestJavaWithJavac NO-SOURCE
 > Task :app:dexBuilderDebugAndroidTest
 > Task :app:mergeDebugAndroidTestGlobalSynthetics
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
 > Task :app:processDebugAndroidTestJavaRes
 > Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:mergeDebugAndroidTestJniLibFolders
+> Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
 > Task :app:mergeExtDexDebugAndroidTest
 > Task :app:mergeLibDexDebugAndroidTest
-> Task :app:mergeDebugAndroidTestJniLibFolders
-> Task :app:mergeProjectDexDebugAndroidTest
-> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
 > Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
 > Task :app:validateSigningDebugAndroidTest
 > Task :app:writeDebugAndroidTestSigningConfigVersions
+> Task :app:mergeProjectDexDebugAndroidTest
 > Task :app:packageDebugAndroidTest
 > Task :app:createDebugAndroidTestApkListingFileRedirect
 [EmulatorConsole]: Failed to start Emulator console for 5554
@@ -96,7 +96,7 @@ com.bollshii.droidagent.ApiTest > realAgentCreatesFile[emulator-5554 - 14] [33m
 emulator-5554 - 14 Tests 8/9 completed. (1 skipped) (0 failed)
 emulator-5554 - 14 Tests 9/9 completed. (1 skipped) (0 failed)
 Finished 10 tests on emulator-5554 - 14
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796040693878.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796041984604.json
 
-BUILD SUCCESSFUL in 10m 34s
+BUILD SUCCESSFUL in 12m 36s
 64 actionable tasks: 64 executed

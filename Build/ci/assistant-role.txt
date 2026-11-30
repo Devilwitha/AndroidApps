@@ -1,2 +1,1 @@
 Standard-Assistent: ja (com.bollshii.droidagent)
-Assistenten-Fenster wurde NICHT geöffnet.

@@ -1,11 +1,21 @@
 # CI-Ergebnis DroidAgent
 
-Commit ddd8e65 · 2026-11-30 12:22 UTC · Android 14 Emulator (Pixel 6)
+Commit ef80349 · 2026-11-30 12:45 UTC · Android 14 Emulator (Pixel 6)
 
-**Status: FEHLGESCHLAGEN**
+**Status: OK**
 
 App läuft nach dem Start (kein Absturz).
 
 Standard-Assistent: ja (com.bollshii.droidagent)
-Assistenten-Fenster wurde NICHT geöffnet.
 
+tests=9 failures=0 errors=0 skipped=1 
+
+- ApiTest.realAgentCreatesFile
+- ApiTest.agentLoopReachesApi
+- ApiTest.invalidKeyIsRejectedByApi
+- ToolsTest.toolSchemasBuildWithSdk
+- ToolsTest.fileRoundTrip
+- ToolsTest.shellLogcatDeviceApps
+- ToolsTest.invalidInputIsReportedAsError
+- UiTest.allTabsRender
+- UiTest.renderLauncherIcon
