@@ -1,8 +1,14 @@
 # CI-Ergebnis DroidAgent
 
-Commit 9d0b9a9 · 2026-11-30 10:31 UTC · Android 14 Emulator (Pixel 6)
+Commit 82cbb1b · 2026-11-30 11:09 UTC · Android 14 Emulator (Pixel 6)
 
-**Status: UNVOLLSTÄNDIG** (Lauf abgebrochen oder Gradle-Fehler – siehe gradle-test.log)
+**Status: OK**
 
-App-Start nicht geprüft.
+App läuft nach dem Start (kein Absturz).
+
+tests= failures= errors= skipped= 
+
+tests= failures= errors= skipped= 
+
+tests= failures= errors= skipped= 
 
