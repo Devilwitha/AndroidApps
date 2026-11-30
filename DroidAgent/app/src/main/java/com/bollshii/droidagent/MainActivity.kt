@@ -30,7 +30,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.bollshii.droidagent.agent.ChatViewModel
 import com.bollshii.droidagent.ui.ChatScreen
 import com.bollshii.droidagent.ui.DroidAgentTheme
 import com.bollshii.droidagent.ui.EditorScreen
@@ -40,7 +39,7 @@ import com.bollshii.droidagent.ui.SettingsScreen
 import java.io.File
 
 class MainActivity : ComponentActivity() {
-    private val chat: ChatViewModel by viewModels()
+    private val chat get() = chatSession
     private val files: FilesViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {

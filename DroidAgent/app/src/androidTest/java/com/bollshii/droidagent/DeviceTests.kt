@@ -108,7 +108,7 @@ class ApiTest {
             this.text.append(text)
         }
         override fun thinkingDelta(text: String) {}
-        override fun toolStarted(id: String, name: String, summary: String) {}
+        override fun toolStarted(id: String, name: String, summary: String, input: JSONObject?) {}
         override fun toolFinished(id: String, output: String, isError: Boolean) {}
         override fun notice(text: String) {}
         override suspend fun approve(name: String, summary: String, details: String) = true
@@ -184,7 +184,7 @@ class UiTest {
         screenshot("2-dateien")
 
         tab("Agent").performClick()
-        rule.onNodeWithText("DroidAgent").assertExists()
+        rule.onNodeWithText("Willkommen bei", substring = true).assertExists()
         screenshot("3-agent")
     }
 

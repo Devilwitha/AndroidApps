@@ -1,5 +1,7 @@
 package com.bollshii.droidagent.ui
 
+import android.app.role.RoleManager
+import android.content.pm.PackageManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -189,6 +191,41 @@ fun SettingsScreen(settings: AppSettings, tools: AgentTools, modifier: Modifier 
                 )
             }
 
+            Section("Sprachassistent") {
+                val isAssistant = remember(refresh) {
+                    if (Build.VERSION.SDK_INT >= 29) ctx.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT) else false
+                }
+                val hasMic = remember(refresh) {
+                    ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                }
+                StatusRow("DroidAgent ist Standard-Assistent", isAssistant)
+                StatusRow("Mikrofon erlaubt", hasMic)
+                Text(
+                    "Wie Gemini oder Bixby: Lege DroidAgent als digitalen Assistenten fest. Dann öffnet langes Drücken der Home- bzw. " +
+                        "Seitentaste das Assistenten-Fenster, hört zu und liest die Antwort vor.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(onClick = {
+                    try {
+                        ctx.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+                    } catch (_: Exception) {
+                        openSettings(Settings.ACTION_VOICE_INPUT_SETTINGS, withPackage = false)
+                    }
+                }) { Text("Als Standard-Assistent festlegen") }
+                Text(
+                    "Dort „Digitaler Assistent“ / „Assistent-App“ → DroidAgent wählen. Samsung: zusätzlich Einstellungen → Erweiterte Funktionen → " +
+                        "Seitentaste → Gedrückt halten → „Digitaler Assistent“.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(onClick = {
+                    ctx.startActivity(Intent(ctx, com.bollshii.droidagent.voice.AssistActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }) { Text("Assistent jetzt testen") }
+                var voiceReply by remember { mutableStateOf(settings.voiceReply) }
+                SwitchRow("Antworten vorlesen", "Im Assistenten-Fenster werden Antworten per Sprachausgabe vorgelesen.", voiceReply) {
+                    voiceReply = it; settings.voiceReply = it
+                }
+            }
+
             Section("Berechtigungen") {
                 val status = remember(refresh) { tools.permissionStatus() }
                 status.forEach { (label, granted) ->
@@ -264,6 +301,19 @@ private fun Section(title: String, content: @Composable () -> Unit) {
             Spacer(Modifier.size(4.dp))
             content()
         }
+    }
+}
+
+@Composable
+private fun StatusRow(label: String, ok: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            if (ok) Icons.Default.CheckCircle else Icons.Default.Close, null,
+            tint = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.size(8.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

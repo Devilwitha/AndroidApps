@@ -3,21 +3,26 @@ package com.bollshii.droidagent.agent
 import android.app.Application
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
-import com.anthropic.errors.AnthropicServiceException
 import com.anthropic.errors.AnthropicIoException
+import com.anthropic.errors.AnthropicServiceException
 import com.bollshii.droidagent.AppSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 sealed class ChatItem {
     class User(val text: String) : ChatItem()
@@ -27,6 +32,8 @@ sealed class ChatItem {
         val id: String,
         val name: String,
         val summary: String,
+        /** Diff-like preview lines: '+' added, '-' removed, ' ' context. */
+        val diff: List<Pair<Char, String>> = emptyList(),
         val output: MutableState<String?> = mutableStateOf(null),
         val isError: MutableState<Boolean> = mutableStateOf(false),
     ) : ChatItem()
@@ -40,18 +47,28 @@ class ApprovalRequest(
     val result: CompletableDeferred<Boolean>,
 )
 
-class ChatViewModel(app: Application) : AndroidViewModel(app) {
+/**
+ * The one conversation of the app. Shared by the chat screen and the voice assistant, so both show
+ * the same history. Lives as long as the process (see DroidAgentApp).
+ */
+class ChatSession(app: Application) {
     val settings = AppSettings(app)
     val tools = AgentTools(app, settings)
     private val engine = AgentEngine(tools, settings)
     private val main = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     val items = mutableStateListOf<ChatItem>()
     var busy by mutableStateOf(false)
         private set
+    var busySince by mutableLongStateOf(0L)
+        private set
     var pendingApproval by mutableStateOf<ApprovalRequest?>(null)
         private set
     var draft by mutableStateOf("")
+
+    /** Final assistant text of every finished request (used for text-to-speech). */
+    val replies = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
     private var job: Job? = null
 
@@ -80,8 +97,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             target.text.value += text
         }
 
-        override fun toolStarted(id: String, name: String, summary: String) = ui {
-            items += ChatItem.Tool(id, name, summary)
+        override fun toolStarted(id: String, name: String, summary: String, input: JSONObject?) = ui {
+            items += ChatItem.Tool(id, name, summary, if (input != null) tools.diffPreview(name, input) else emptyList())
             currentText = null
             currentThinking = null
         }
@@ -118,19 +135,24 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         if (msg.isEmpty() || busy) return
         draft = ""
         items += ChatItem.User(msg)
+        val firstNew = items.size
         busy = true
-        job = viewModelScope.launch {
+        busySince = SystemClock.elapsedRealtime()
+        job = scope.launch {
             try {
                 engine.run(msg, agentUi)
             } catch (e: Exception) {
                 // Closing the stream on stop surfaces as an I/O error; report it as a stop.
-                if (e is CancellationException || !isActive) ui { items += ChatItem.Notice("Gestoppt.") }
+                if (e is CancellationException || !isActive) ui { items += ChatItem.Notice("Unterbrochen.") }
                 else ui { items += ChatItem.Notice(describe(e), isError = true) }
             } finally {
                 ui {
                     busy = false
                     pendingApproval?.result?.complete(false)
                     pendingApproval = null
+                    val reply = items.drop(firstNew).filterIsInstance<ChatItem.Assistant>()
+                        .joinToString("\n") { it.text.value }.trim()
+                    if (reply.isNotEmpty()) replies.tryEmit(reply)
                 }
             }
         }

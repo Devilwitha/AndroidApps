@@ -276,6 +276,16 @@ class AgentTools(private val ctx: Context, private val settings: AppSettings) {
         else -> ""
     }
 
+    /** Diff-style preview shown under a tool call in the chat ('+' added, '-' removed). */
+    fun diffPreview(name: String, input: JSONObject): List<Pair<Char, String>> = when (name) {
+        "edit_file" -> input.optString("old_string").lines().take(12).map { '-' to it } +
+            input.optString("new_string").lines().take(12).map { '+' to it }
+        "write_file" -> input.optString("content").lines().let { lines ->
+            lines.take(10).map { '+' to it } + if (lines.size > 10) listOf(' ' to "… +${lines.size - 10} Zeilen") else emptyList()
+        }
+        else -> emptyList()
+    }
+
     // ---------- execution ----------
 
     suspend fun execute(name: String, input: JSONObject): ToolOutcome = withContext(Dispatchers.IO) {

@@ -29,7 +29,7 @@ interface AgentUi {
     fun assistantTurnStarted()
     fun textDelta(text: String)
     fun thinkingDelta(text: String)
-    fun toolStarted(id: String, name: String, summary: String)
+    fun toolStarted(id: String, name: String, summary: String, input: JSONObject?)
     fun toolFinished(id: String, output: String, isError: Boolean)
     fun notice(text: String)
     suspend fun approve(name: String, summary: String, details: String): Boolean
@@ -250,12 +250,12 @@ Arbeitsweise:
         }
         if (input == null) {
             val msg = "Ungültige Tool-Eingabe (kein gültiges JSON-Objekt): ${tu._input().toString().take(500)}"
-            ui.toolStarted(tu.id(), tu.name(), "")
+            ui.toolStarted(tu.id(), tu.name(), "", null)
             ui.toolFinished(tu.id(), msg, true)
             return toolResult(tu.id(), msg, true)
         }
         val summary = tools.summarize(tu.name(), input)
-        ui.toolStarted(tu.id(), tu.name(), summary)
+        ui.toolStarted(tu.id(), tu.name(), summary, input)
         if (settings.askBeforeChanges && tools.needsApproval(tu.name(), input) && tu.name() !in sessionApproved) {
             val ok = ui.approve(tu.name(), summary, tools.approvalDetails(tu.name(), input))
             if (!ok) {

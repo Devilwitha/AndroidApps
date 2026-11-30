@@ -100,7 +100,7 @@ class IslandAccessibilityService : AccessibilityService() {
         val v = ComposeView(this).apply {
             setViewTreeLifecycleOwner(o)
             setViewTreeSavedStateRegistryOwner(o)
-            setContent { IslandRoot(controller) }
+            setContent { IslandRoot(controller, ::onIslandWidth) }
             setOnTouchListener { _, e ->
                 if (e.action == MotionEvent.ACTION_OUTSIDE) controller.collapse()
                 false
@@ -130,13 +130,41 @@ class IslandAccessibilityService : AccessibilityService() {
             baseX = 0
             baseY = ((sb - idleH) / 2).toInt()
         }
-        params.x = baseX + (cfg.offsetX * density).toInt()
+        anchorX = baseX + (cfg.offsetX * density).toInt()
+        screenWidth = screenW
+        params.x = clampX(lastWidth)
         params.y = maxOf(0, baseY + (cfg.offsetY * density).toInt())
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         v.visibility = if (landscape && cfg.hideLandscape) android.view.View.GONE else android.view.View.VISIBLE
         try {
             wm.updateViewLayout(v, params)
         } catch (_: Exception) {
+        }
+    }
+
+    /** Horizontal center of the pill relative to the screen center: on the camera, but never off screen. */
+    private var anchorX = 0
+    private var screenWidth = 0
+    private var lastWidth = 0
+
+    private fun clampX(width: Int): Int {
+        if (screenWidth == 0) return anchorX
+        val margin = (8 * resources.displayMetrics.density).toInt()
+        val range = ((screenWidth - width) / 2 - margin).coerceAtLeast(0)
+        return anchorX.coerceIn(-range, range)
+    }
+
+    /** Called by the island on every size change (also during the spring animation). */
+    private fun onIslandWidth(width: Int) {
+        lastWidth = width
+        val v = view ?: return
+        val x = clampX(width)
+        if (x != params.x) {
+            params.x = x
+            try {
+                wm.updateViewLayout(v, params)
+            } catch (_: Exception) {
+            }
         }
     }
 

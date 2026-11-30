@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,7 +87,7 @@ private val Red = Color(0xFFFF453A)
 private val Gray = Color(0xFF9A9AA2)
 
 @Composable
-fun IslandRoot(c: IslandController) {
+fun IslandRoot(c: IslandController, onWidth: (Int) -> Unit = {}) {
     val cfg by IslandSettings.config.collectAsState()
     val media by IslandBus.media.collectAsState()
     val alert = c.alert
@@ -120,6 +121,7 @@ fun IslandRoot(c: IslandController) {
     Box(
         Modifier
             .size(w, h)
+            .onSizeChanged { onWidth(it.width) }
             .graphicsLayer { this.alpha = alpha }
             .clip(RoundedCornerShape(corner))
             .background(Color.Black)

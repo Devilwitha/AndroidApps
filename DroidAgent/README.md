@@ -79,3 +79,13 @@ Fehlen die Secrets, baut der Workflow trotzdem und lädt die APK als Artefakt ho
 Ein zweiter Job im selben Workflow startet einen Android-14-Emulator (Pixel 6) und führt die Gerätetests in [app/src/androidTest](app/src/androidTest) aus: Datei-Tools, Shell, Logcat, App-Liste, alle Tabs der Oberfläche und eine Anfrage an die Claude-API (ein ungültiger Key muss mit 401 abgelehnt werden). Danach startet er die App wie ein Benutzer und prüft, dass sie nicht abstürzt. Ergebnis, Screenshots und Logs landen in `Build/ci/` (`RESULT.md`).
 
 Optional: Mit dem Secret `ANTHROPIC_API_KEY` läuft zusätzlich ein echter Agent-Durchlauf (der Agent legt eine Datei an). Das verursacht pro Push kleine API-Kosten.
+
+## Sprachassistent
+
+DroidAgent lässt sich wie Gemini oder Bixby als **digitaler Assistent** festlegen: In der App unter **Einstellungen → Sprachassistent → Als Standard-Assistent festlegen** im Menü „Digitaler Assistent“ DroidAgent auswählen. Auf Samsung-Geräten zusätzlich: Einstellungen → Erweiterte Funktionen → Seitentaste → Gedrückt halten → „Digitaler Assistent“.
+
+Danach öffnet langes Drücken der Home- bzw. Seitentaste ein Assistenten-Fenster über der aktuellen App. Es hört sofort zu (Spracherkennung des Geräts), führt die Aufgabe mit allen Tools aus und liest die Antwort vor. Der Verlauf ist derselbe wie im Chat. Im Chat gibt es zusätzlich ein Mikrofon für die Spracheingabe.
+
+## Chat-Darstellung
+
+Der Chat ist im Terminal-Stil gestaltet: `>` für deine Nachrichten, `⏺` für Antworten und Tool-Aufrufe (`⏺ Bash(ls -la)` mit `⎿`-Ergebniszeilen, antippen zum Aufklappen), rot/grüne Diffs bei Dateiänderungen, Markdown-Darstellung und Rückfragen mit nummerierten Optionen.

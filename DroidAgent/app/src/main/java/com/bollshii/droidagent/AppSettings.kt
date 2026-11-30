@@ -29,6 +29,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("use_root", false)
         set(v) = prefs.edit().putBoolean("use_root", v).apply()
 
+    /** Read answers aloud when the agent is used as voice assistant. */
+    var voiceReply: Boolean
+        get() = prefs.getBoolean("voice_reply", true)
+        set(v) = prefs.edit().putBoolean("voice_reply", v).apply()
+
     var workDir: String
         get() = prefs.getString("work_dir", STORAGE_ROOT) ?: STORAGE_ROOT
         set(v) = prefs.edit().putString("work_dir", v).apply()

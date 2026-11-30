@@ -7,6 +7,8 @@ FAILED="$GITHUB_WORKSPACE/island-failed"
 PKG=com.bollshii.droidisland
 APK="$GITHUB_WORKSPACE/Build/DroidIsland.apk"
 mkdir -p "$OUT"
+# Hide system "not responding" dialogs of the freshly booted emulator (they would cover screenshots).
+adb shell settings put global hide_error_dialogs 1 || true
 
 shot() { sleep "$2"; adb exec-out screencap -p > "$OUT/$1.png"; }
 demo() { adb shell am broadcast -a "$PKG.DEMO" --es type "$1" -p "$PKG" > /dev/null; }
