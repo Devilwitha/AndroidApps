@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">DroidIsland</string>
+    <string name="accessibility_description">Zeigt die DroidIsland-Pille oben am Bildschirm über allen Apps an und animiert Benachrichtigungen, Musik, Laden und den Lautlos-Modus. DroidIsland liest keine Bildschirminhalte.</string>
+</resources>

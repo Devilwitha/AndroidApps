@@ -1,21 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- DroidAgent: folder with a terminal prompt and a spark -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- terminal prompt ">_" -->
+    <path
+        android:fillColor="#F5EFE6"
+        android:pathData="M30,42A4,4 0,0 1,34 38H46L50,43H74A4,4 0,0 1,78 47V70A4,4 0,0 1,74 74H34A4,4 0,0 1,30 70Z" />
+    <path
+        android:strokeColor="#E2D8C8"
+        android:strokeWidth="1.5"
+        android:pathData="M30,49H78" />
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#E8875B"
-        android:strokeWidth="6"
+        android:strokeColor="#D97757"
+        android:strokeWidth="4.5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M36,40 L50,54 L36,68" />
+        android:pathData="M39,54L46,60L39,66" />
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#F5F0E8"
-        android:strokeWidth="6"
+        android:strokeColor="#3B2A78"
+        android:strokeWidth="4.5"
         android:strokeLineCap="round"
-        android:pathData="M56,68 L74,68" />
+        android:pathData="M51,66H62" />
+    <path
+        android:fillColor="#FFC857"
+        android:pathData="M71,25Q72,30 77,31Q72,32 71,37Q70,32 65,31Q70,30 71,25Z" />
 </vector>

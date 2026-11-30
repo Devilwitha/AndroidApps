@@ -1,0 +1,88 @@
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "com.bollshii.droidisland"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.bollshii.droidisland"
+        minSdk = 30
+        targetSdk = 35
+        // CI builds count up with the workflow run number so every release installs as an update.
+        val ciBuild = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        versionCode = ciBuild ?: 1
+        versionName = "1.0" + (ciBuild?.let { ".$it" } ?: "")
+    }
+
+    // Release signing: locally from <repo>/keystore.properties (not in git), in CI from environment
+    // variables (GitHub secrets, shared with DroidAgent). Without either, the debug key is used.
+    val keystoreProps = Properties().apply {
+        val f = rootProject.file("../keystore.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    fun signingValue(prop: String, env: String): String? =
+        System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystoreProps.getProperty(prop)
+    val releaseStoreFile = signingValue("storeFile", "DROIDAGENT_KEYSTORE_FILE")
+
+    signingConfigs {
+        if (releaseStoreFile != null && file(releaseStoreFile).exists()) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = signingValue("storePassword", "DROIDAGENT_KEYSTORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "DROIDAGENT_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "DROIDAGENT_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    buildFeatures {
+        compose = true
+    }
+}
+
+// Every release build is copied to <repo>/Build/DroidIsland.apk.
+val exportApk by tasks.registering(Copy::class) {
+    from(layout.buildDirectory.dir("outputs/apk/release"))
+    include("*.apk")
+    rename { "DroidIsland.apk" }
+    into(rootProject.layout.projectDirectory.dir("../Build"))
+}
+afterEvaluate {
+    tasks.named("assembleRelease") { finalizedBy(exportApk) }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    implementation(composeBom)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.animation:animation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.savedstate:savedstate-ktx:1.2.1")
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+}

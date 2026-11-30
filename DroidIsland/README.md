@@ -1,0 +1,32 @@
+# DroidIsland
+
+Eine animierte „Island“ im iPhone-Stil für Android: eine schwarze Pille oben um die Frontkamera, die sich mit Feder-Animationen ausdehnt, wenn etwas passiert. Sie ist immer da, über allen Apps, und startet nach einem Neustart automatisch wieder.
+
+## Was die Island zeigt
+
+| Ereignis | Animation |
+|---|---|
+| Benachrichtigung | Pille wird breit: App-Icon, Titel und Text. Tippen öffnet die Nachricht. |
+| Musik läuft | Kompakt: Albumcover links, animierter Equalizer rechts. Tippen öffnet die große Ansicht mit Titel, Fortschritt sowie Zurück, Play/Pause und Weiter. |
+| Ladekabel an/ab | „Lädt“ mit Akkustand, sich füllender Batterie und Blitz |
+| Lautlos/Vibration | Glocke beziehungsweise Vibrationssymbol mit Farbe |
+
+Langes Drücken schließt die Island. Bei einem Tipp außerhalb klappt die große Musikansicht wieder zu.
+
+## Einrichtung
+
+1. `DroidIsland.apk` aus den Releases installieren und öffnen.
+2. **Bedienungshilfe aktivieren**: Einstellungen → Bedienungshilfen → DroidIsland → ein. Damit erscheint die Island über allen Apps. Android hält diesen Dienst dauerhaft am Leben.
+3. **Benachrichtigungszugriff erlauben**, für Benachrichtigungen und Musik.
+4. Optional **„Immer im Hintergrund erlauben“** (Akku-Optimierung aus).
+5. Mit den Knöpfen unter **Ausprobieren** alle Animationen testen. Breite, Höhe und Position lassen sich passend zur Kamera einstellen.
+
+**„Eingeschränkte Einstellung“ / ausgegraut?** Ab Android 13 sperrt Android Bedienungshilfen und Benachrichtigungszugriff für Apps, die aus einer APK-Datei installiert wurden. So gibst du sie frei: App-Info → oben rechts ⋮ → **Eingeschränkte Einstellungen zulassen**, dann erneut aktivieren.
+
+## Datenschutz
+
+DroidIsland liest keine Bildschirminhalte. Die Bedienungshilfe dient nur dazu, die Island über allen Apps zu zeichnen. Benachrichtigungen werden nur angezeigt und nicht gespeichert oder versendet. Die App braucht keine Internet-Berechtigung.
+
+## Bauen
+
+`./gradlew assembleRelease` baut die APK und kopiert sie nach `Build/DroidIsland.apk` im Hauptordner des Repos. Bei jedem Push baut GitHub Actions die App ([Workflow](../.github/workflows/build-droidisland.yml)), spielt alle Animationen in einem Android-14-Emulator ab (Screenshots in `Build/ci-droidisland/`) und veröffentlicht die APK als Release. Signiert wird mit denselben Secrets wie bei DroidAgent.

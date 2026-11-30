@@ -1,0 +1,216 @@
+package com.bollshii.droidisland
+
+import android.annotation.SuppressLint
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        IslandSettings.init(this)
+        enableEdgeToEdge()
+        setContent {
+            val dark = isSystemInDarkTheme()
+            val scheme = when {
+                Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
+                dark -> darkColorScheme()
+                else -> lightColorScheme()
+            }
+            MaterialTheme(colorScheme = scheme) { SettingsScreen() }
+        }
+    }
+}
+
+fun isAccessibilityEnabled(ctx: Context): Boolean {
+    val enabled = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+    val me = ComponentName(ctx, IslandAccessibilityService::class.java)
+    return enabled.split(':').any { ComponentName.unflattenFromString(it) == me }
+}
+
+fun isNotificationAccessEnabled(ctx: Context): Boolean =
+    NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+
+@SuppressLint("BatteryLife")
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun SettingsScreen() {
+    val ctx = LocalContext.current
+    val cfg by IslandSettings.config.collectAsState()
+    var refresh by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
+    val a11y = remember(refresh) { isAccessibilityEnabled(ctx) }
+    val notif = remember(refresh) { isNotificationAccessEnabled(ctx) }
+    val battery = remember(refresh) { ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName) }
+
+    fun open(intent: Intent) {
+        try {
+            ctx.startActivity(intent)
+        } catch (_: Exception) {
+        }
+    }
+
+    Scaffold(topBar = { TopAppBar(title = { Text("DroidIsland") }) }) { padding ->
+        Column(
+            Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Section("Einrichtung") {
+                Status("Island anzeigen (Bedienungshilfe)", a11y)
+                if (!a11y) Button(onClick = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
+                    Text("Bedienungshilfe aktivieren")
+                }
+                Status("Benachrichtigungen & Musik (Benachrichtigungszugriff)", notif)
+                if (!notif) Button(onClick = { open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
+                    Text("Benachrichtigungszugriff erlauben")
+                }
+                Status("Akku-Optimierung aus (läuft immer)", battery)
+                if (!battery) OutlinedButton(onClick = {
+                    open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + ctx.packageName)))
+                }) { Text("Immer im Hintergrund erlauben") }
+                if ((!a11y || !notif) && Build.VERSION.SDK_INT >= 33) {
+                    Text(
+                        "Ausgegraut oder „Eingeschränkte Einstellung“? Android sperrt das bei Apps aus einer APK-Datei. " +
+                            "App-Info öffnen → oben rechts ⋮ → „Eingeschränkte Einstellungen zulassen“, dann erneut aktivieren.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    OutlinedButton(onClick = {
+                        open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)))
+                    }) { Text("App-Info öffnen") }
+                }
+            }
+
+            Section("Ausprobieren") {
+                if (!a11y) Text("Erst die Bedienungshilfe aktivieren, dann erscheint die Island oben am Bildschirm.", style = MaterialTheme.typography.bodySmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { Demo.trigger(ctx, "notification") }) { Text("Benachrichtigung") }
+                    OutlinedButton(onClick = { Demo.trigger(ctx, "charging") }) { Text("Laden") }
+                    OutlinedButton(onClick = { Demo.trigger(ctx, "ringer") }) { Text("Lautlos") }
+                    OutlinedButton(onClick = { Demo.trigger(ctx, "media") }) { Text("Musik") }
+                    OutlinedButton(onClick = { Demo.trigger(ctx, "expand") }) { Text("Musik groß") }
+                }
+            }
+
+            Section("Anzeigen") {
+                Toggle("Pille auch ohne Aktivität zeigen", cfg.showIdle) { v -> IslandSettings.update { it.copy(showIdle = v) } }
+                Toggle("Benachrichtigungen", cfg.notifications) { v -> IslandSettings.update { it.copy(notifications = v) } }
+                Toggle("Musik / Medien", cfg.media) { v -> IslandSettings.update { it.copy(media = v) } }
+                Toggle("Laden", cfg.charging) { v -> IslandSettings.update { it.copy(charging = v) } }
+                Toggle("Lautlos / Vibration", cfg.ringer) { v -> IslandSettings.update { it.copy(ringer = v) } }
+                Toggle("Im Querformat ausblenden", cfg.hideLandscape) { v -> IslandSettings.update { it.copy(hideLandscape = v) } }
+            }
+
+            Section("Größe & Position") {
+                Text("Die Island richtet sich automatisch an der Frontkamera aus. Hier kannst du sie feinjustieren.", style = MaterialTheme.typography.bodySmall)
+                Dial("Breite", cfg.idleWidth, 60..220, "dp") { v -> IslandSettings.update { it.copy(idleWidth = v) } }
+                Dial("Höhe", cfg.idleHeight, 20..56, "dp") { v -> IslandSettings.update { it.copy(idleHeight = v) } }
+                Dial("Horizontal", cfg.offsetX, -150..150, "dp") { v -> IslandSettings.update { it.copy(offsetX = v) } }
+                Dial("Vertikal", cfg.offsetY, -40..80, "dp") { v -> IslandSettings.update { it.copy(offsetY = v) } }
+                Dial("Anzeigedauer", cfg.alertSeconds, 2..10, "s") { v -> IslandSettings.update { it.copy(alertSeconds = v) } }
+                OutlinedButton(onClick = {
+                    IslandSettings.update { IslandConfig() }
+                }) { Text("Zurücksetzen") }
+            }
+
+            Text(
+                "Tippen auf die Island öffnet die Benachrichtigung bzw. die Musiksteuerung. Langes Drücken schließt sie.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun Status(label: String, ok: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            if (ok) Icons.Default.CheckCircle else Icons.Default.Error, null,
+            tint = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.size(8.dp))
+        Text(label)
+    }
+}
+
+@Composable
+private fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun Dial(label: String, value: Int, range: IntRange, unit: String, onChange: (Int) -> Unit) {
+    Column {
+        Text("$label: $value $unit", style = MaterialTheme.typography.bodyMedium)
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onChange(it.toInt()) },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+        )
+    }
+}

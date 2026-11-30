@@ -1,0 +1,7 @@
+keystore.properties
+*.jks
+*.keystore
+ci-out/
+ci-out-island/
+island-failed
+test-failed

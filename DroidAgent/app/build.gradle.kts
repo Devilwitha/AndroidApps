@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,15 +14,39 @@ android {
         applicationId = "com.bollshii.droidagent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // CI builds count up with the workflow run number so every release installs as an update.
+        val ciBuild = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        versionCode = ciBuild ?: 1
+        versionName = "1.0" + (ciBuild?.let { ".$it" } ?: "")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // Release signing: locally from keystore.properties (not in git), in CI from environment variables
+    // (GitHub secrets). Without either, the debug key is used.
+    val keystoreProps = Properties().apply {
+        // Shared by all apps of the repo: <repo>/keystore.properties (not in git)
+        val f = rootProject.file("../keystore.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    fun signingValue(prop: String, env: String): String? =
+        System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystoreProps.getProperty(prop)
+    val releaseStoreFile = signingValue("storeFile", "DROIDAGENT_KEYSTORE_FILE")
+
+    signingConfigs {
+        if (releaseStoreFile != null && file(releaseStoreFile).exists()) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = signingValue("storePassword", "DROIDAGENT_KEYSTORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "DROIDAGENT_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "DROIDAGENT_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Signed with the debug key so the release APK installs without extra setup.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -45,6 +71,17 @@ android {
     }
 }
 
+// Every release build is copied to <repo>/Build/DroidAgent.apk (all apps of this repo collect there).
+val exportApk by tasks.registering(Copy::class) {
+    from(layout.buildDirectory.dir("outputs/apk/release"))
+    include("*.apk")
+    rename { "DroidAgent.apk" }
+    into(rootProject.layout.projectDirectory.dir("../Build"))
+}
+afterEvaluate {
+    tasks.named("assembleRelease") { finalizedBy(exportApk) }
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
@@ -62,4 +99,11 @@ dependencies {
     implementation("com.anthropic:anthropic-java:3.14.0")
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
+
+    androidTestImplementation(composeBom)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:rules:1.6.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

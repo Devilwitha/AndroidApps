@@ -1,0 +1,236 @@
+name: Build DroidAgent
+
+# Builds and tests the app on every push that changes it, stores the APK in Build/ and publishes it as a GitHub release.
+on:
+  push:
+    paths:
+      - "DroidAgent/**"
+      - ".github/workflows/build-droidagent.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-droidagent-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # The Android SDK is preinstalled on GitHub's Ubuntu runners (ANDROID_HOME); missing parts are fetched by Gradle.
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Signaturschlüssel aus GitHub-Secrets laden
+        env:
+          KEYSTORE_BASE64: ${{ secrets.DROIDAGENT_KEYSTORE_BASE64 }}
+          STORE_PW: ${{ secrets.DROIDAGENT_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.DROIDAGENT_KEY_ALIAS }}
+        run: |
+          LOG="$RUNNER_TEMP/build.log"
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::Secret DROIDAGENT_KEYSTORE_BASE64 fehlt – APK wird mit einem wechselnden Debug-Schlüssel signiert und lässt sich nicht als Update installieren."
+            exit 0
+          fi
+          # Tolerate line breaks/spaces copied into the secret.
+          if ! printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/release.jks" 2>/dev/null; then
+            echo "Signatur: DROIDAGENT_KEYSTORE_BASE64 ist kein gültiges Base64." | tee "$LOG"
+            exit 1
+          fi
+          for s in STORE_PW KEY_ALIAS; do
+            if [ -z "${!s}" ]; then echo "Signatur: Secret für $s fehlt (DROIDAGENT_KEYSTORE_PASSWORD / DROIDAGENT_KEY_ALIAS)." | tee "$LOG"; exit 1; fi
+          done
+          if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$STORE_PW" -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+            echo "Signatur: Keystore, Passwort oder Alias passen nicht zusammen (Secrets prüfen, ohne Leerzeichen/Anführungszeichen)." | tee "$LOG"
+            exit 1
+          fi
+          echo "DROIDAGENT_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: APK bauen
+        working-directory: DroidAgent
+        env:
+          DROIDAGENT_KEYSTORE_PASSWORD: ${{ secrets.DROIDAGENT_KEYSTORE_PASSWORD }}
+          DROIDAGENT_KEY_ALIAS: ${{ secrets.DROIDAGENT_KEY_ALIAS }}
+          DROIDAGENT_KEY_PASSWORD: ${{ secrets.DROIDAGENT_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/build.log"
+          exit ${PIPESTATUS[0]}
+
+      - name: Build-Fehler nach Build/ci committen
+        if: failure() && github.event_name == 'push'
+        run: |
+          mkdir -p Build/ci
+          {
+            echo "# Build-Fehler DroidAgent"
+            echo
+            echo "Commit ${GITHUB_SHA::7} · $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo
+            echo '```'
+            if [ -f "$RUNNER_TEMP/build.log" ]; then
+              grep -E "^e: |error:|FAILURE|What went wrong|^> |Exception" "$RUNNER_TEMP/build.log" | head -80
+              echo "----- Ende des Logs -----"
+              tail -120 "$RUNNER_TEMP/build.log"
+            else
+              echo "Kein Build-Log – ein Setup-Schritt (Checkout/Java/Android SDK/Gradle) ist fehlgeschlagen."
+            fi
+            echo '```'
+          } > Build/ci/BUILD-ERROR.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Build/ci/BUILD-ERROR.md
+          git commit -m "Build-Fehler DroidAgent (${GITHUB_SHA::7}) [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            sleep 5
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DroidAgent-apk
+          path: Build/DroidAgent.apk
+
+      - name: APK nach Build/ committen
+        if: ${{ env.DROIDAGENT_KEYSTORE_FILE != '' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Build/DroidAgent.apk
+          if git diff --cached --quiet; then
+            echo "APK unverändert."
+            exit 0
+          fi
+          git commit -m "Build DroidAgent.apk (${GITHUB_SHA::7}) [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            sleep 5
+          done
+
+  test:
+    # Boots an Android emulator, runs the instrumented tests, launches the app and stores
+    # the results (RESULT.md, screenshots, logs) in Build/ci/.
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: KVM für den Emulator freigeben
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Tests im Android-Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          working-directory: DroidAgent
+          script: bash ci/emulator-test.sh
+
+      - name: Ergebnis zusammenfassen
+        if: always()
+        run: |
+          mkdir -p Build/ci
+          rm -f Build/ci/*
+          cp ci-out/* Build/ci/ 2>/dev/null || true
+          find DroidAgent/app/build/outputs -path '*additional_output*' -name '*.png' -exec cp {} Build/ci/ \; 2>/dev/null || true
+          {
+            echo "# CI-Ergebnis DroidAgent"
+            echo
+            echo "Commit ${GITHUB_SHA::7} · $(date -u '+%Y-%m-%d %H:%M UTC') · Android 14 Emulator (Pixel 6)"
+            echo
+            if [ ! -f ci-out/done ] || [ -z "$(find DroidAgent/app/build/outputs/androidTest-results -name 'TEST-*.xml' 2>/dev/null)" ]; then
+              touch test-failed
+              echo "**Status: UNVOLLSTÄNDIG** (Lauf abgebrochen oder Gradle-Fehler – siehe gradle-test.log)"
+            elif [ -f test-failed ]; then echo "**Status: FEHLGESCHLAGEN**"; else echo "**Status: OK**"; fi
+            echo
+            cat ci-out/app-running.txt 2>/dev/null || echo "App-Start nicht geprüft."
+            echo
+            for f in $(find DroidAgent/app/build/outputs/androidTest-results -name 'TEST-*.xml' 2>/dev/null); do
+              head=$(grep -o '<testsuite [^>]*>' "$f" | head -1)
+              for a in tests failures errors skipped; do
+                printf '%s=%s ' "$a" "$(echo "$head" | grep -o " $a=\"[0-9]*\"" | grep -o '[0-9]*')"
+              done
+              echo
+              echo
+              grep -o '<testcase name="[^"]*" classname="[^"]*"' "$f" | sed -E 's/<testcase name="([^"]*)" classname="[^"]*\.([^".]*)"/- \2.\1/'
+              if grep -q '<failure' "$f"; then
+                echo
+                echo '## Fehler'
+                echo '```'
+                grep -A12 '<failure' "$f" | head -200
+                echo '```'
+              fi
+            done
+          } > Build/ci/RESULT.md
+          cat Build/ci/RESULT.md
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DroidAgent-test-results
+          path: |
+            Build/ci/
+            DroidAgent/app/build/reports/androidTests/
+
+      - name: Ergebnis nach Build/ci committen
+        if: always() && github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Build/ci
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "CI-Ergebnis DroidAgent (${GITHUB_SHA::7}) [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            sleep 5
+          done
+
+      - name: Job fehlschlagen lassen, wenn Tests fehlschlagen
+        if: always()
+        run: test ! -f test-failed
+
+  release:
+    # Publishes the APK as a GitHub release asset (plain .apk download, no zip) once build and tests passed.
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DroidAgent-apk
+          path: out
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: droidagent-v1.0.${{ github.run_number }}
+          name: DroidAgent 1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ github.ref_name != 'main' }}
+          make_latest: ${{ github.ref_name == 'main' }}
+          files: out/DroidAgent.apk
+          body: |
+            **DroidAgent.apk** unten herunterladen und auf dem Handy öffnen (Installation aus unbekannten Quellen erlauben).
+
+            Branch `${{ github.ref_name }}` · Commit ${{ github.sha }} · Build und Emulator-Tests bestanden.

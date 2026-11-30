@@ -215,6 +215,18 @@ fun SettingsScreen(settings: AppSettings, tools: AgentTools, modifier: Modifier 
                 OutlinedButton(onClick = { openSettings(Settings.ACTION_USAGE_ACCESS_SETTINGS, withPackage = false) }) {
                     Text("Nutzungsdatenzugriff erlauben")
                 }
+                if (Build.VERSION.SDK_INT >= 33) {
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        "„Zugriff verweigert“ / „Eingeschränkte Einstellung“? Android 13+ sperrt das bei Apps aus einer APK-Datei. " +
+                            "Lösung: App-Info öffnen → oben rechts ⋮ → „Eingeschränkte Einstellungen zulassen“, bestätigen und die Berechtigung erneut erteilen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    OutlinedButton(onClick = { openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }) {
+                        Text("App-Info öffnen")
+                    }
+                }
             }
 
             Section("Mehr Zugriff ohne Root (per PC/ADB)") {

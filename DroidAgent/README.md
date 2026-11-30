@@ -47,10 +47,10 @@ Nur mit Root erreichbar: `/data`, die Daten anderer Apps, `/data/anr`, `/data/to
 Voraussetzungen: JDK 17 und das Android SDK (Plattform 35). In `local.properties` den SDK-Pfad eintragen (`sdk.dir=C:/Pfad/zum/sdk`), dann:
 
 ```
-./gradlew assembleDebug
+./gradlew assembleRelease
 ```
 
-Die APK liegt danach unter `app/build/outputs/apk/debug/app-debug.apk`. Installieren mit `adb install -r app/build/outputs/apk/debug/app-debug.apk` oder die Datei aufs Handy kopieren und öffnen („Unbekannte Apps installieren“ erlauben).
+Die fertige APK für die Installation entsteht mit `./gradlew assembleRelease` und wird automatisch nach `Build/DroidAgent.apk` im Hauptordner des Repos kopiert. Installieren mit `adb install -r ../Build/DroidAgent.apk` oder die Datei aufs Handy kopieren und öffnen („Unbekannte Apps installieren“ erlauben).
 
 ## Technik
 
@@ -58,3 +58,24 @@ Die APK liegt danach unter `app/build/outputs/apk/debug/app-debug.apk`. Installi
 - Claude-Anbindung über das offizielle Anthropic Java SDK (`com.anthropic:anthropic-java`), Messages API (Beta-Namespace) mit Streaming und eigenem Agent-Loop auf dem Gerät, adaptivem Denken, Prompt-Caching und serverseitigen Refusal-Fallbacks (`fallbacks: "default"`; bei Haiku nicht verfügbar)
 - Der API-Key wird nur in den privaten SharedPreferences der App gespeichert.
 - Der Chatverlauf liegt nur im Arbeitsspeicher und wird nicht dauerhaft gespeichert.
+
+## Automatischer Build bei jedem Push
+
+Der Workflow [.github/workflows/build-droidagent.yml](../.github/workflows/build-droidagent.yml) baut die App bei jedem Push, der `DroidAgent/` ändert. Die APK erscheint als Artefakt im Actions-Tab und wird als `Build/DroidAgent.apk` zurück ins Repo committet.
+
+Damit alle Builds denselben Signaturschlüssel haben (sonst lässt sich ein Update nicht über die installierte Version installieren), braucht das Repo vier Secrets unter **Settings → Secrets and variables → Actions**:
+
+| Secret | Inhalt |
+|---|---|
+| `DROIDAGENT_KEYSTORE_BASE64` | Keystore als Base64 |
+| `DROIDAGENT_KEYSTORE_PASSWORD` | Keystore-Passwort |
+| `DROIDAGENT_KEY_ALIAS` | `droidagent` |
+| `DROIDAGENT_KEY_PASSWORD` | Key-Passwort |
+
+Fehlen die Secrets, baut der Workflow trotzdem und lädt die APK als Artefakt hoch, überschreibt `Build/DroidAgent.apk` aber nicht. Lokal liest Gradle den Schlüssel aus `DroidAgent/keystore.properties` (nicht im Git).
+
+## Automatische Tests
+
+Ein zweiter Job im selben Workflow startet einen Android-14-Emulator (Pixel 6) und führt die Gerätetests in [app/src/androidTest](app/src/androidTest) aus: Datei-Tools, Shell, Logcat, App-Liste, alle Tabs der Oberfläche und eine Anfrage an die Claude-API (ein ungültiger Key muss mit 401 abgelehnt werden). Danach startet er die App wie ein Benutzer und prüft, dass sie nicht abstürzt. Ergebnis, Screenshots und Logs landen in `Build/ci/` (`RESULT.md`).
+
+Optional: Mit dem Secret `ANTHROPIC_API_KEY` läuft zusätzlich ein echter Agent-Durchlauf (der Agent legt eine Datei an). Das verursacht pro Push kleine API-Kosten.
