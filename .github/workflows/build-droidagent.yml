@@ -163,7 +163,11 @@ jobs:
             echo
             if [ ! -f ci-out/done ] || [ -z "$(find DroidAgent/app/build/outputs/androidTest-results -name 'TEST-*.xml' 2>/dev/null)" ]; then
               touch test-failed
-              echo "**Status: UNVOLLSTÄNDIG** (Lauf abgebrochen oder Gradle-Fehler – siehe gradle-test.log)"
+              if [ ! -d ci-out ]; then
+                echo "**Status: UNVOLLSTÄNDIG** – das Test-Skript lief nicht: Der Emulator ist nicht gestartet oder der Lauf wurde abgebrochen."
+              else
+                echo "**Status: UNVOLLSTÄNDIG** (Lauf abgebrochen oder Gradle-Fehler – siehe gradle-test.log)"
+              fi
             elif [ -f test-failed ]; then echo "**Status: FEHLGESCHLAGEN**"; else echo "**Status: OK**"; fi
             echo
             cat ci-out/app-running.txt 2>/dev/null || echo "App-Start nicht geprüft."

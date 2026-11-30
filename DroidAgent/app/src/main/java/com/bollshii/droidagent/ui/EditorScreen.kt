@@ -13,7 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.WrapText
+import androidx.compose.material.icons.automirrored.filled.WrapText
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -85,7 +85,7 @@ fun EditorScreen(file: File, onClose: () -> Unit) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = { wrap = !wrap }) { Icon(Icons.Default.WrapText, "Umbruch") }
+                    IconButton(onClick = { wrap = !wrap }) { Icon(Icons.AutoMirrored.Filled.WrapText, "Umbruch") }
                     IconButton(onClick = { save() }, enabled = dirty) { Icon(Icons.Default.Save, "Speichern") }
                 },
             )

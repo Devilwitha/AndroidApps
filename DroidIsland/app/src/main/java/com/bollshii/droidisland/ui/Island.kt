@@ -62,7 +62,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -117,11 +119,14 @@ fun IslandRoot(c: IslandController, onWidth: (Int) -> Unit = {}) {
     val hidden = mode == Mode.IDLE && !cfg.showIdle
     val alpha by animateFloatAsState(if (hidden) 0f else 1f, tween(250), label = "alpha")
     val corner = minOf(h / 2, 42.dp)
+    // Report the animated width (not the measured one) so the service can keep the island on screen.
+    val density = LocalDensity.current
+    SideEffect { onWidth(with(density) { w.roundToPx() }) }
 
     Box(
         Modifier
-            .size(w, h)
-            .onSizeChanged { onWidth(it.width) }
+            // requiredSize: never let the (possibly narrower) window frame squeeze the island.
+            .requiredSize(w, h)
             .graphicsLayer { this.alpha = alpha }
             .clip(RoundedCornerShape(corner))
             .background(Color.Black)
