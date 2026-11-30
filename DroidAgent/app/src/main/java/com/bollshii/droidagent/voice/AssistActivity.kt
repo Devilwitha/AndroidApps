@@ -62,11 +62,18 @@ import kotlinx.coroutines.launch
  * long-presses the home / side key (ACTION_ASSIST), or from the app.
  */
 class AssistActivity : ComponentActivity() {
-    private lateinit var speaker: Speaker
+    companion object {
+        const val EXTRA_WAKE = "wake"
+        /** Command spoken together with the wake word ("Hey Bollshii, mach das Licht an"). */
+        const val EXTRA_QUERY = "query"
+        private const val SOURCE = "assist"
+    }
+
     private lateinit var input: SpeechInput
     private var listening by mutableStateOf(false)
     private var hint by mutableStateOf<String?>(null)
     private var firstItem = 0
+    private var keepSpeaking = false
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) listen() else hint = "Ohne Mikrofon-Berechtigung kannst du hier tippen."
@@ -79,23 +86,26 @@ class AssistActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         val session = chatSession
+        val speaker = session.speaker
         firstItem = session.items.size
-        speaker = Speaker(this)
         input = SpeechInput(
             this,
             onPartial = { session.draft = it },
             onFinal = { text ->
                 hint = null
                 session.draft = ""
-                session.send(text)
+                session.send(text, voiceFrom = SOURCE)
             },
             onListening = { listening = it },
             onError = { hint = it },
         )
 
+        // Conversation mode: after the spoken answer, listen again.
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                session.replies.collect { reply -> if (session.settings.voiceReply) speaker.speak(reply) }
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                session.voiceTurnDone.collect { from ->
+                    if (from == SOURCE && session.settings.continueConversation) startListening()
+                }
             }
         }
 
@@ -121,8 +131,13 @@ class AssistActivity : ComponentActivity() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("✻ DroidAgent", style = Term.body.copy(color = Term.accent))
                         Spacer(Modifier.weight(1f))
-                        IconButton(onClick = { speaker.stop() }) { Icon(Icons.AutoMirrored.Filled.VolumeOff, "Vorlesen stoppen", tint = Term.dim) }
+                        if (speaker.speaking) {
+                            IconButton(onClick = { session.stopSpeaking() }) {
+                                Icon(Icons.AutoMirrored.Filled.VolumeOff, "Sprechen stoppen", tint = Term.accent)
+                            }
+                        }
                         IconButton(onClick = {
+                            keepSpeaking = true
                             startActivity(Intent(this@AssistActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                             finish()
                         }) { Icon(Icons.AutoMirrored.Filled.OpenInNew, "Im Chat öffnen", tint = Term.dim) }
@@ -143,7 +158,14 @@ class AssistActivity : ComponentActivity() {
                         items(recent) { TranscriptRow(it) }
                         if (session.busy) item { BusyLine(session.busySince) }
                     }
-                    hint?.let { Text(it, style = Term.body.copy(color = Term.dim, fontStyle = FontStyle.Italic)) }
+                    if (speaker.speaking) {
+                        Text(
+                            "  🔊 spricht … (tippen zum Stoppen)",
+                            style = Term.body.copy(color = Term.accent),
+                            modifier = Modifier.clickable { session.stopSpeaking() },
+                        )
+                    }
+                    (hint ?: speaker.problem)?.let { Text(it, style = Term.body.copy(color = Term.dim, fontStyle = FontStyle.Italic)) }
                     val pending = session.pendingApproval
                     if (pending != null) {
                         ApprovalPanel(pending) { allow, forSession -> session.answerApproval(allow, forSession) }
@@ -153,22 +175,39 @@ class AssistActivity : ComponentActivity() {
                             onValueChange = { session.draft = it },
                             busy = session.busy,
                             listening = listening,
-                            onSend = { speaker.stop(); session.send() },
-                            onStop = { session.stop(); speaker.stop() },
-                            onMic = { if (listening) { input.stop(); listening = false } else startListening() },
+                            onSend = { session.send() },
+                            onStop = { session.stop() },
+                                onMic = { if (listening) { input.stop(); listening = false } else startListening() },
                         )
                     }
                     Spacer(Modifier.width(1.dp))
                 }
             }
         }
-        startListening()
+        handle(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Assistant key pressed again while open: listen again.
-        startListening()
+        // Assistant key pressed / wake word said again while open.
+        handle(intent)
+    }
+
+    /** "Hey Bollshii, <command>" sends the command right away; otherwise start listening. */
+    private fun handle(intent: Intent?) {
+        val query = intent?.getStringExtra(EXTRA_QUERY)?.trim().orEmpty()
+        if (query.isNotEmpty() && !chatSession.busy) chatSession.send(query, voiceFrom = SOURCE)
+        else startListening()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Hotword.hold(this) // the panel owns the microphone while it is open
+    }
+
+    override fun onPause() {
+        Hotword.release(this)
+        super.onPause()
     }
 
     private fun startListening() {
@@ -178,14 +217,14 @@ class AssistActivity : ComponentActivity() {
     }
 
     private fun listen() {
-        speaker.stop()
+        chatSession.stopSpeaking() // talking over the answer interrupts it, like Gemini
         hint = null
         input.start()
     }
 
     override fun onDestroy() {
         input.stop()
-        speaker.shutdown()
+        if (isFinishing && !keepSpeaking) chatSession.stopSpeaking()
         super.onDestroy()
     }
 }

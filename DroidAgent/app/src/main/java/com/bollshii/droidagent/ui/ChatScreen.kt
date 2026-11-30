@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,7 +66,7 @@ fun ChatScreen(vm: ChatSession, modifier: Modifier = Modifier) {
         SpeechInput(
             ctx,
             onPartial = { vm.draft = it },
-            onFinal = { vm.draft = ""; micHint = null; vm.send(it) },
+            onFinal = { vm.draft = ""; micHint = null; vm.send(it, voiceFrom = "chat") },
             onListening = { listening = it },
             onError = { micHint = it },
         )
@@ -73,6 +74,20 @@ fun ChatScreen(vm: ChatSession, modifier: Modifier = Modifier) {
     DisposableEffect(Unit) { onDispose { speech.stop() } }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) speech.start() else micHint = "Mikrofon-Berechtigung fehlt."
+    }
+    // Conversation mode: after a spoken answer, listen again (only while this screen is in front).
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(Unit) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            vm.voiceTurnDone.collect { from ->
+                if (from == "chat" && vm.settings.continueConversation &&
+                    ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                ) {
+                    micHint = null
+                    speech.start()
+                }
+            }
+        }
     }
 
     val last = vm.items.lastOrNull()
@@ -129,18 +144,26 @@ fun ChatScreen(vm: ChatSession, modifier: Modifier = Modifier) {
                         if (listening) {
                             speech.stop(); listening = false
                         } else if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                            micHint = null; speech.start()
+                            vm.stopSpeaking(); micHint = null; speech.start()
                         } else {
                             micPermission.launch(Manifest.permission.RECORD_AUDIO)
                         }
                     },
                 )
             }
-            Text(
-                micHint ?: if (vm.settings.askBeforeChanges) "  » fragt vor Änderungen · 🎤 Spracheingabe"
-                else "  »» Änderungen automatisch erlaubt",
-                style = Term.body.copy(color = Term.dim, fontSize = 11.sp),
-            )
+            if (vm.speaker.speaking) {
+                Text(
+                    "  🔊 spricht … (tippen zum Stoppen)",
+                    style = Term.body.copy(color = Term.accent, fontSize = 11.sp),
+                    modifier = Modifier.clickable { vm.stopSpeaking() },
+                )
+            } else {
+                Text(
+                    micHint ?: if (vm.settings.askBeforeChanges) "  » fragt vor Änderungen · 🎤 Spracheingabe"
+                    else "  »» automatischer Modus – handelt ohne Nachfrage · 🎤",
+                    style = Term.body.copy(color = Term.dim, fontSize = 11.sp),
+                )
+            }
         }
     }
 }

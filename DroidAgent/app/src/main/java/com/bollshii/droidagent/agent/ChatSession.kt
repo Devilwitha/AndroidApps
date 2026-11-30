@@ -13,6 +13,8 @@ import androidx.compose.runtime.setValue
 import com.anthropic.errors.AnthropicIoException
 import com.anthropic.errors.AnthropicServiceException
 import com.bollshii.droidagent.AppSettings
+import com.bollshii.droidagent.voice.SentenceSplitter
+import com.bollshii.droidagent.voice.Speaker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -67,8 +69,30 @@ class ChatSession(app: Application) {
         private set
     var draft by mutableStateOf("")
 
-    /** Final assistant text of every finished request (used for text-to-speech). */
-    val replies = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    /** Speech output shared by chat and assistant panel. */
+    val speaker = Speaker(app)
+    private val splitter = SentenceSplitter { speaker.say(it) }
+
+    /** Speak the current request's answer (it was asked by voice). */
+    private var speakTurn = false
+    /** Where the current spoken request came from ("chat" / "assist"), to listen again there afterwards. */
+    private var voiceSource: String? = null
+    private var awaitSpeechEnd = false
+
+    /**
+     * Emits the source of a spoken request once its answer has been completely spoken – the screen that
+     * asked then listens again (conversation mode, like Gemini).
+     */
+    val voiceTurnDone = MutableSharedFlow<String>(extraBufferCapacity = 2)
+
+    init {
+        speaker.onIdle = {
+            if (awaitSpeechEnd && !busy) {
+                awaitSpeechEnd = false
+                voiceSource?.let { voiceTurnDone.tryEmit(it) }
+            }
+        }
+    }
 
     private var job: Job? = null
 
@@ -82,6 +106,7 @@ class ChatSession(app: Application) {
 
     private val agentUi = object : AgentUi {
         override fun assistantTurnStarted() = ui {
+            if (speakTurn) splitter.flush()
             currentText = null
             currentThinking = null
         }
@@ -90,6 +115,7 @@ class ChatSession(app: Application) {
             val target = currentText ?: ChatItem.Assistant().also { currentText = it; items += it }
             target.text.value += text
             currentThinking = null
+            if (speakTurn) splitter.add(text)
         }
 
         override fun thinkingDelta(text: String) = ui {
@@ -99,6 +125,7 @@ class ChatSession(app: Application) {
 
         override fun toolStarted(id: String, name: String, summary: String, input: JSONObject?) = ui {
             items += ChatItem.Tool(id, name, summary, if (input != null) tools.diffPreview(name, input) else emptyList())
+            if (speakTurn) splitter.flush()
             currentText = null
             currentThinking = null
         }
@@ -114,7 +141,13 @@ class ChatSession(app: Application) {
 
         override suspend fun approve(name: String, summary: String, details: String): Boolean {
             val req = ApprovalRequest(name, summary, details, CompletableDeferred())
-            ui { pendingApproval = req }
+            ui {
+                pendingApproval = req
+                if (speakTurn) {
+                    splitter.flush()
+                    speaker.say("Bitte bestätige auf dem Bildschirm: $summary")
+                }
+            }
             return try {
                 req.result.await()
             } finally {
@@ -130,38 +163,63 @@ class ChatSession(app: Application) {
         req.result.complete(allow)
     }
 
-    fun send(text: String = draft) {
+    /**
+     * Sends a request. [voiceFrom] = the screen that recorded it by voice ("chat" / "assist"); the answer is
+     * then also spoken (if enabled) and phrased for listening.
+     */
+    fun send(text: String = draft, voiceFrom: String? = null) {
         val msg = text.trim()
         if (msg.isEmpty() || busy) return
         draft = ""
         items += ChatItem.User(msg)
-        val firstNew = items.size
         busy = true
         busySince = SystemClock.elapsedRealtime()
+        stopSpeaking()
+        splitter.reset()
+        val spoken = voiceFrom != null
+        speakTurn = spoken && settings.voiceReply
+        voiceSource = voiceFrom
+        speaker.rate = settings.speechRate
         job = scope.launch {
+            var error: String? = null
             try {
-                engine.run(msg, agentUi)
+                engine.run(msg, agentUi, spoken)
             } catch (e: Exception) {
                 // Closing the stream on stop surfaces as an I/O error; report it as a stop.
                 if (e is CancellationException || !isActive) ui { items += ChatItem.Notice("Unterbrochen.") }
-                else ui { items += ChatItem.Notice(describe(e), isError = true) }
+                else {
+                    val d = describe(e)
+                    error = d
+                    ui { items += ChatItem.Notice(d, isError = true) }
+                }
             } finally {
                 ui {
                     busy = false
                     pendingApproval?.result?.complete(false)
                     pendingApproval = null
-                    val reply = items.drop(firstNew).filterIsInstance<ChatItem.Assistant>()
-                        .joinToString("\n") { it.text.value }.trim()
-                    if (reply.isNotEmpty()) replies.tryEmit(reply)
+                    if (speakTurn) {
+                        splitter.flush()
+                        error?.let { speaker.say("Das hat nicht geklappt. $it") }
+                        speakTurn = false
+                        if (speaker.speaking) awaitSpeechEnd = true
+                        else voiceSource?.let { voiceTurnDone.tryEmit(it) }
+                    }
                 }
             }
         }
+    }
+
+    fun stopSpeaking() {
+        awaitSpeechEnd = false
+        speaker.stop()
     }
 
     fun stop() {
         pendingApproval?.result?.complete(false)
         job?.cancel()
         engine.abortStream()
+        speakTurn = false
+        stopSpeaking()
     }
 
     fun newChat() {

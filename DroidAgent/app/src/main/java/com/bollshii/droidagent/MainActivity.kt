@@ -43,6 +43,18 @@ class MainActivity : ComponentActivity() {
     private val chat get() = chatSession
     private val files: FilesViewModel by viewModels()
 
+    override fun onResume() {
+        super.onResume()
+        // Restart background features that Android may have stopped (allowed while the app is in front).
+        val s = chat.settings
+        if (s.hotwordEnabled && !com.bollshii.droidagent.voice.HotwordService.running) {
+            com.bollshii.droidagent.voice.HotwordService.start(this)
+        }
+        if (s.autoRebootEnabled && s.nextReboot < System.currentTimeMillis()) {
+            com.bollshii.droidagent.system.AutoReboot.schedule(this)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(

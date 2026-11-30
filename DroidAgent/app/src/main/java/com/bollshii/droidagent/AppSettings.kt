@@ -20,19 +20,65 @@ class AppSettings(context: Context) {
         get() = prefs.getString("effort", "high") ?: "high"
         set(v) = prefs.edit().putString("effort", v).apply()
 
-    /** true = ask before every changing action, false = run everything automatically */
+    /**
+     * true = ask before every changing action, false = automatic mode (default): run everything without asking.
+     * New key so that existing installs switch to automatic mode once.
+     */
     var askBeforeChanges: Boolean
-        get() = prefs.getBoolean("ask_before_changes", true)
-        set(v) = prefs.edit().putBoolean("ask_before_changes", v).apply()
+        get() = prefs.getBoolean("ask_before_changes_v2", false)
+        set(v) = prefs.edit().putBoolean("ask_before_changes_v2", v).apply()
 
     var useRoot: Boolean
         get() = prefs.getBoolean("use_root", false)
         set(v) = prefs.edit().putBoolean("use_root", v).apply()
 
-    /** Read answers aloud when the agent is used as voice assistant. */
+    /** Answer spoken requests with speech (like Gemini), in the assistant panel and in the chat. */
     var voiceReply: Boolean
         get() = prefs.getBoolean("voice_reply", true)
         set(v) = prefs.edit().putBoolean("voice_reply", v).apply()
+
+    /** After a spoken answer, listen again automatically (conversation mode). */
+    var continueConversation: Boolean
+        get() = prefs.getBoolean("voice_continue", true)
+        set(v) = prefs.edit().putBoolean("voice_continue", v).apply()
+
+    /** Text-to-speech rate, 1.0 = normal. */
+    var speechRate: Float
+        get() = prefs.getFloat("speech_rate", 1.0f)
+        set(v) = prefs.edit().putFloat("speech_rate", v).apply()
+
+    /** Listen for "Hey Bollshii" in the background. */
+    var hotwordEnabled: Boolean
+        get() = prefs.getBoolean("hotword", false)
+        set(v) = prefs.edit().putBoolean("hotword", v).apply()
+
+    /** Keep listening for the wake word while the screen is off (uses more battery). */
+    var hotwordScreenOff: Boolean
+        get() = prefs.getBoolean("hotword_screen_off", false)
+        set(v) = prefs.edit().putBoolean("hotword_screen_off", v).apply()
+
+    /** Restart the phone automatically every [autoRebootDays] days at [autoRebootHour] o'clock. */
+    var autoRebootEnabled: Boolean
+        get() = prefs.getBoolean("auto_reboot", false)
+        set(v) = prefs.edit().putBoolean("auto_reboot", v).apply()
+
+    var autoRebootDays: Int
+        get() = prefs.getInt("auto_reboot_days", 3)
+        set(v) = prefs.edit().putInt("auto_reboot_days", v).apply()
+
+    var autoRebootHour: Int
+        get() = prefs.getInt("auto_reboot_hour", 4)
+        set(v) = prefs.edit().putInt("auto_reboot_hour", v).apply()
+
+    /** Time (epoch ms) of the next scheduled restart, 0 = none. */
+    var nextReboot: Long
+        get() = prefs.getLong("next_reboot", 0L)
+        set(v) = prefs.edit().putLong("next_reboot", v).apply()
+
+    /** How often the pending restart was postponed because the phone was in use. */
+    var rebootPostponed: Int
+        get() = prefs.getInt("reboot_postponed", 0)
+        set(v) = prefs.edit().putInt("reboot_postponed", v).apply()
 
     var workDir: String
         get() = prefs.getString("work_dir", STORAGE_ROOT) ?: STORAGE_ROOT

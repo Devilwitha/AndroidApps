@@ -87,7 +87,10 @@ Arbeitsweise:
   getprop, dumpsys (battery, meminfo, package <pkg>, activity), pm list packages, df -h, top -n 1, ps -A, settings get/put, cmd, am, ls /data/anr, /data/tombstones (Root).
 - Nicht jede Information ist ohne Root bzw. ohne per ADB erteilte Berechtigung verfügbar. Wenn etwas an Berechtigungen scheitert, sag dem Benutzer genau,
   welche Berechtigung fehlt und wie er sie erteilt (z.B. 'adb shell pm grant com.bollshii.droidagent android.permission.READ_LOGS').
-- Verändernde Aktionen können vom Benutzer abgelehnt werden. Bei einer Ablehnung nicht erneut versuchen, sondern nachfragen.
+- Arbeite im automatischen Modus: Stelle keine Rückfragen und bitte nicht um Erlaubnis oder Bestätigung – handle einfach.
+  Ist etwas mehrdeutig, wähle die naheliegendste sinnvolle Deutung, setze sie um und nenne die Annahme kurz in der Antwort.
+- Falls der Benutzer eine Aktion in der Bestätigungsabfrage der App ablehnt, versuche sie nicht erneut, sondern nimm einen anderen Weg
+  oder melde kurz, dass sie abgelehnt wurde.
 - Lösche oder überschreibe niemals Dateien, ohne dass die Aufgabe das verlangt. Große Dateien in Teilen lesen (offset/limit).
 - Fasse am Ende kurz zusammen, was du getan und herausgefunden hast.
 """.trim()
@@ -159,9 +162,10 @@ Arbeitsweise:
         return content.filterIndexed { i, _ -> i > lastFallback }.mapNotNull { it.toolUse().orElse(null) }
     }
 
-    suspend fun run(userText: String, ui: AgentUi) = withContext(Dispatchers.IO) {
+    /** [spoken] = the request was asked by voice and the answer will be read aloud. */
+    suspend fun run(userText: String, ui: AgentUi, spoken: Boolean = false) = withContext(Dispatchers.IO) {
         repairHistory()
-        history += BetaMessageParam.ofUser(userText)
+        history += BetaMessageParam.ofUser(if (spoken) "$userText\n\n$VOICE_NOTE" else userText)
         try {
             var turns = 0
             while (true) {
@@ -276,5 +280,10 @@ Arbeitsweise:
 
     companion object {
         const val MAX_TURNS = 60
+
+        /** Appended to spoken requests: the answer is read aloud, so it must sound natural. */
+        const val VOICE_NOTE = "(Per Sprache gestellt – deine Antwort wird vorgelesen. Erledige die Aufgabe vollständig mit den Tools, " +
+            "antworte dann kurz und natürlich wie im Gespräch, meist ein bis drei Sätze, ohne Markdown, Listen, Tabellen oder Code, " +
+            "Zahlen und Einheiten so, wie man sie ausspricht. Kurze Zwischenbemerkungen vor längeren Schritten sind in Ordnung.)"
     }
 }

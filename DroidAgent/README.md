@@ -84,7 +84,23 @@ Optional: Mit dem Secret `ANTHROPIC_API_KEY` läuft zusätzlich ein echter Agent
 
 DroidAgent lässt sich wie Gemini oder Bixby als **digitaler Assistent** festlegen: In der App unter **Einstellungen → Sprachassistent → Als Standard-Assistent festlegen** im Menü „Digitaler Assistent“ DroidAgent auswählen. Auf Samsung-Geräten zusätzlich: Einstellungen → Erweiterte Funktionen → Seitentaste → Gedrückt halten → „Digitaler Assistent“.
 
-Danach öffnet langes Drücken der Home- bzw. Seitentaste ein Assistenten-Fenster über der aktuellen App. Es hört sofort zu (Spracherkennung des Geräts), führt die Aufgabe mit allen Tools aus und liest die Antwort vor. Der Verlauf ist derselbe wie im Chat. Im Chat gibt es zusätzlich ein Mikrofon für die Spracheingabe.
+Danach öffnet langes Drücken der Home- bzw. Seitentaste ein Assistenten-Fenster über der aktuellen App. Es hört sofort zu (Spracherkennung des Geräts), führt die Aufgabe mit allen Tools aus und antwortet gesprochen. Der Verlauf ist derselbe wie im Chat. Im Chat gibt es zusätzlich ein Mikrofon für die Spracheingabe.
+
+**Gesprochene Antworten wie bei Gemini:** Wer per Sprache fragt, bekommt die Antwort auch gesprochen, im Assistenten-Fenster und im Chat. Die Sprachausgabe beginnt schon, während Claude noch schreibt, also Satz für Satz. Claude formuliert dann kurz und wie im Gespräch, ohne Markdown. Code wird nicht vorgelesen, und Musik wird währenddessen leiser gestellt. Danach hört DroidAgent automatisch wieder zu (Gesprächsmodus). Wer hineinspricht, unterbricht die Antwort. Einstellbar sind Sprechtempo und Stimme (Sprachausgabe des Systems).
+
+**„Hey Bollshii“:** Unter Einstellungen → „Hey Bollshii“ einschalten. Die App hört dann im Hintergrund auf das Aktivierungswort (Dienst mit dauerhafter Benachrichtigung, nach Möglichkeit Offline-Spracherkennung) und öffnet das Assistenten-Fenster. „Hey Bollshii, wie voll ist mein Akku?“ führt den Auftrag gleich aus. Damit sich das Fenster aus dem Hintergrund öffnen darf, braucht die App „Über anderen Apps einblenden“. Für den Dauerbetrieb sollte sie außerdem vom Akku-Sparen ausgenommen sein. Das echte „Hey Google“ nutzt einen Stromspar-Chip, den nur Systemapps verwenden dürfen. DroidAgent hört daher über das normale Mikrofon mit, und das kostet mehr Akku. Standardmäßig hört es nur bei eingeschaltetem Display zu.
+
+## Automatischer Modus
+
+Standardmäßig handelt der Agent ohne Rückfragen: Er führt Änderungen sofort aus, und wenn etwas mehrdeutig ist, wählt er die naheliegendste Deutung und nennt sie kurz. Wer vorher gefragt werden möchte, schaltet unter Einstellungen → Agent „Vor Änderungen fragen“ ein.
+
+## Automatischer Neustart
+
+Unter Einstellungen → „Automatischer Neustart“ startet DroidAgent das Handy alle N Tage (Standard 3) zur gewählten Uhrzeit neu (Standard 4:00). Wird das Handy gerade benutzt, wartet der Neustart jeweils 30 Minuten. Nach jedem Neustart wird neu geplant. Android erlaubt normalen Apps keinen Neustart, nötig ist eines davon:
+
+- **Root:** „Root verwenden“ einschalten.
+- **Geräteinhaber (ohne Root):** `adb shell dpm set-device-owner com.bollshii.droidagent/.system.AdminReceiver`. Das geht nur, wenn auf dem Handy kein Konto angemeldet ist. Entfernen lässt es sich in der App mit „Geräteinhaber entfernen“.
+- **Samsung:** Die eingebaute Funktion unter Einstellungen → Gerätewartung → Automatische Optimierung → Automatischer Neustart braucht keine App.
 
 ## Chat-Darstellung
 

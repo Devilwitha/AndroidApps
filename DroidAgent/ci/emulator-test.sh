@@ -50,6 +50,18 @@ if ! adb shell dumpsys activity activities | grep -q "AssistActivity"; then
   touch "$FAILED"
 fi
 
+echo "== Wake word with command (\"Hey Bollshii, …\") =="
+# What the wake word service does after hearing "Hey Bollshii, wie voll ist mein Akku": open the panel with the command.
+adb shell am start -n "$PKG/.voice.AssistActivity" --ez wake true --es query "wie voll ist mein Akku" || true
+sleep 6
+adb exec-out screencap -p > "$OUT/wakeword.png"
+if adb shell pidof "$PKG" > /dev/null; then
+  echo "Aktivierungswort mit Auftrag: Fenster geöffnet, kein Absturz." >> "$OUT/assistant-role.txt"
+else
+  echo "Aktivierungswort mit Auftrag: App ABGESTÜRZT." >> "$OUT/assistant-role.txt"
+  touch "$FAILED"
+fi
+
 adb logcat -d -b crash > "$OUT/crash.log" || true
 
 # Never commit the API key, even if a log happened to contain it.

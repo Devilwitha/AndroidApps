@@ -164,7 +164,8 @@ fun SettingsScreen(settings: AppSettings, tools: AgentTools, modifier: Modifier 
             Section("Agent") {
                 SwitchRow(
                     "Vor Änderungen fragen",
-                    "Schreiben, Löschen, Verschieben, Shell-Befehle und Gerätesteuerung erst nach Bestätigung ausführen.",
+                    "Aus = automatischer Modus (Standard): Der Agent handelt sofort, ohne nachzufragen. " +
+                        "An = Schreiben, Löschen, Shell-Befehle und Gerätesteuerung erst nach Bestätigung.",
                     ask,
                 ) { ask = it; settings.askBeforeChanges = it }
                 SwitchRow(
@@ -220,11 +221,12 @@ fun SettingsScreen(settings: AppSettings, tools: AgentTools, modifier: Modifier 
                 OutlinedButton(onClick = {
                     ctx.startActivity(Intent(ctx, com.bollshii.droidagent.voice.AssistActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }) { Text("Assistent jetzt testen") }
-                var voiceReply by remember { mutableStateOf(settings.voiceReply) }
-                SwitchRow("Antworten vorlesen", "Im Assistenten-Fenster werden Antworten per Sprachausgabe vorgelesen.", voiceReply) {
-                    voiceReply = it; settings.voiceReply = it
-                }
+                VoiceReplySettings(settings)
             }
+
+            HotwordSection(settings, refresh)
+
+            AutoRebootSection(settings, refresh)
 
             Section("Berechtigungen") {
                 val status = remember(refresh) { tools.permissionStatus() }
@@ -294,7 +296,7 @@ fun SettingsScreen(settings: AppSettings, tools: AgentTools, modifier: Modifier 
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+internal fun Section(title: String, content: @Composable () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
@@ -305,7 +307,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun StatusRow(label: String, ok: Boolean) {
+internal fun StatusRow(label: String, ok: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             if (ok) Icons.Default.CheckCircle else Icons.Default.Close, null,
@@ -318,7 +320,7 @@ private fun StatusRow(label: String, ok: Boolean) {
 }
 
 @Composable
-private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title)
