@@ -89,7 +89,7 @@ jobs:
           git add Build/ci/BUILD-ERROR.md
           git commit -m "Build-Fehler DroidAgent (${GITHUB_SHA::7}) [skip ci]"
           for i in 1 2 3; do
-            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
             sleep 5
           done
 
@@ -110,7 +110,7 @@ jobs:
           fi
           git commit -m "Build DroidAgent.apk (${GITHUB_SHA::7}) [skip ci]"
           for i in 1 2 3; do
-            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
             sleep 5
           done
 
@@ -204,7 +204,7 @@ jobs:
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "CI-Ergebnis DroidAgent (${GITHUB_SHA::7}) [skip ci]"
           for i in 1 2 3; do
-            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
             sleep 5
           done
 

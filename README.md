@@ -1,5 +1,8 @@
 # AndroidApps
 
-Fertige Apps liegen in [Build/](Build/) (`Build/*.apk`).
+Fertige Apps liegen in [Build/](Build/) und als Download unter **Releases**. Jede App wird bei jedem Push automatisch gebaut, im Emulator getestet und veröffentlicht.
 
-- [DroidAgent](DroidAgent/) – KI-Agent (Claude) für Android: Dateien ansehen/bearbeiten/erstellen, Logs analysieren, Shell, Apps und Gerät steuern. APK: `Build/DroidAgent.apk`
+| App | Beschreibung | APK |
+|---|---|---|
+| [DroidAgent](DroidAgent/) | KI-Agent (Claude) für Android: Dateien ansehen, bearbeiten und erstellen, Logs analysieren, Shell, Apps und Gerät steuern | `Build/DroidAgent.apk` |
+| [DroidIsland](DroidIsland/) | Animierte Island im iPhone-Stil um die Frontkamera: Benachrichtigungen, Musik, Laden, Lautlos | `Build/DroidIsland.apk` |

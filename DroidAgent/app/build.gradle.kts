@@ -24,7 +24,8 @@ android {
     // Release signing: locally from keystore.properties (not in git), in CI from environment variables
     // (GitHub secrets). Without either, the debug key is used.
     val keystoreProps = Properties().apply {
-        val f = rootProject.file("keystore.properties")
+        // Shared by all apps of the repo: <repo>/keystore.properties (not in git)
+        val f = rootProject.file("../keystore.properties")
         if (f.exists()) f.inputStream().use { load(it) }
     }
     fun signingValue(prop: String, env: String): String? =

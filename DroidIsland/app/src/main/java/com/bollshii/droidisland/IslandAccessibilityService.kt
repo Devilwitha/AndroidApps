@@ -1,0 +1,201 @@
+package com.bollshii.droidisland
+
+import android.accessibilityservice.AccessibilityService
+import android.app.ActivityOptions
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
+import android.graphics.PixelFormat
+import android.media.AudioManager
+import android.os.BatteryManager
+import android.os.Build
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import androidx.compose.ui.platform.ComposeView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.bollshii.droidisland.ui.IslandRoot
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/**
+ * Draws the island as an accessibility overlay at the top of the screen, around the front camera.
+ * Android starts this service by itself and keeps it running (also after a reboot).
+ */
+class IslandAccessibilityService : AccessibilityService() {
+
+    private lateinit var wm: WindowManager
+    private var view: ComposeView? = null
+    private var owner: OverlayOwner? = null
+    private val scope = MainScope()
+    private lateinit var controller: IslandController
+
+    private val params = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        title = "DroidIsland"
+    }
+
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val cfg = IslandSettings.config.value
+            when (intent.action) {
+                Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED -> if (cfg.charging) {
+                    IslandBus.alerts.tryEmit(ChargingAlert(batteryLevel(), intent.action == Intent.ACTION_POWER_CONNECTED))
+                }
+                AudioManager.RINGER_MODE_CHANGED_ACTION -> if (cfg.ringer) {
+                    val mode = intent.getIntExtra(AudioManager.EXTRA_RINGER_MODE, AudioManager.RINGER_MODE_NORMAL)
+                    IslandBus.alerts.tryEmit(
+                        RingerAlert(silent = mode != AudioManager.RINGER_MODE_NORMAL, vibrate = mode == AudioManager.RINGER_MODE_VIBRATE)
+                    )
+                }
+                Demo.ACTION -> Demo.trigger(this@IslandAccessibilityService, intent.getStringExtra("type") ?: "notification")
+            }
+        }
+    }
+
+    private fun batteryLevel(): Int =
+        getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+
+    override fun onServiceConnected() {
+        IslandSettings.init(this)
+        wm = getSystemService(WindowManager::class.java)
+        controller = IslandController(scope, ::openIntent)
+        attach()
+        scope.launch { IslandSettings.config.collect { updatePosition() } }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+            addAction(Demo.ACTION)
+        }
+        ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        IslandBus.serviceRunning = true
+    }
+
+    private fun attach() {
+        val o = OverlayOwner().also { it.start() }
+        owner = o
+        val v = ComposeView(this).apply {
+            setViewTreeLifecycleOwner(o)
+            setViewTreeSavedStateRegistryOwner(o)
+            setContent { IslandRoot(controller) }
+            setOnTouchListener { _, e ->
+                if (e.action == MotionEvent.ACTION_OUTSIDE) controller.collapse()
+                false
+            }
+        }
+        view = v
+        wm.addView(v, params)
+    }
+
+    private fun updatePosition() {
+        val v = view ?: return
+        val cfg = IslandSettings.config.value
+        val metrics = wm.currentWindowMetrics
+        val density = resources.displayMetrics.density
+        val screenW = metrics.bounds.width()
+        val idleH = cfg.idleHeight * density
+        val cutout = metrics.windowInsets.displayCutout?.boundingRectTop?.takeIf { !it.isEmpty }
+        val baseX: Int
+        val baseY: Int
+        if (cutout != null && cutout.width() < screenW / 2) {
+            // Center the pill on the front camera.
+            baseX = cutout.centerX() - screenW / 2
+            baseY = (cutout.centerY() - idleH / 2).toInt()
+        } else {
+            val sbId = resources.getIdentifier("status_bar_height", "dimen", "android")
+            val sb = if (sbId > 0) resources.getDimensionPixelSize(sbId) else (24 * density).toInt()
+            baseX = 0
+            baseY = ((sb - idleH) / 2).toInt()
+        }
+        params.x = baseX + (cfg.offsetX * density).toInt()
+        params.y = maxOf(0, baseY + (cfg.offsetY * density).toInt())
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        v.visibility = if (landscape && cfg.hideLandscape) android.view.View.GONE else android.view.View.VISIBLE
+        try {
+            wm.updateViewLayout(v, params)
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updatePosition()
+    }
+
+    private fun openIntent(alert: NotificationAlert) {
+        val pi = alert.intent ?: return
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                val opts = ActivityOptions.makeBasic()
+                    .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                pi.send(this, 0, null, null, null, null, opts.toBundle())
+            } else {
+                pi.send()
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onInterrupt() {}
+
+    override fun onDestroy() {
+        IslandBus.serviceRunning = false
+        try {
+            unregisterReceiver(receiver)
+        } catch (_: Exception) {
+        }
+        view?.let {
+            try {
+                wm.removeView(it)
+            } catch (_: Exception) {
+            }
+        }
+        view = null
+        owner?.destroy()
+        scope.cancel()
+        super.onDestroy()
+    }
+}
+
+/** Minimal lifecycle + saved state owner so Compose can run inside a window that is not an activity. */
+private class OverlayOwner : SavedStateRegistryOwner {
+    private val registry = LifecycleRegistry(this)
+    private val savedState = SavedStateRegistryController.create(this)
+    override val lifecycle: Lifecycle get() = registry
+    override val savedStateRegistry: SavedStateRegistry get() = savedState.savedStateRegistry
+
+    fun start() {
+        savedState.performRestore(null)
+        registry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+        registry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+        registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+    }
+
+    fun destroy() {
+        registry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+    }
+}
