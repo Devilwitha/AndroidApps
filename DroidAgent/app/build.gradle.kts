@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -16,11 +18,31 @@ android {
         versionName = "1.0"
     }
 
+    // Release signing: locally from keystore.properties (not in git), in CI from environment variables
+    // (GitHub secrets). Without either, the debug key is used.
+    val keystoreProps = Properties().apply {
+        val f = rootProject.file("keystore.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    fun signingValue(prop: String, env: String): String? =
+        System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystoreProps.getProperty(prop)
+    val releaseStoreFile = signingValue("storeFile", "DROIDAGENT_KEYSTORE_FILE")
+
+    signingConfigs {
+        if (releaseStoreFile != null && file(releaseStoreFile).exists()) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = signingValue("storePassword", "DROIDAGENT_KEYSTORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "DROIDAGENT_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "DROIDAGENT_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Signed with the debug key so the release APK installs without extra setup.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

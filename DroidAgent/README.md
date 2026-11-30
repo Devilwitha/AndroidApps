@@ -58,3 +58,18 @@ Die fertige APK für die Installation entsteht mit `./gradlew assembleRelease` u
 - Claude-Anbindung über das offizielle Anthropic Java SDK (`com.anthropic:anthropic-java`), Messages API (Beta-Namespace) mit Streaming und eigenem Agent-Loop auf dem Gerät, adaptivem Denken, Prompt-Caching und serverseitigen Refusal-Fallbacks (`fallbacks: "default"`; bei Haiku nicht verfügbar)
 - Der API-Key wird nur in den privaten SharedPreferences der App gespeichert.
 - Der Chatverlauf liegt nur im Arbeitsspeicher und wird nicht dauerhaft gespeichert.
+
+## Automatischer Build bei jedem Push
+
+Der Workflow [.github/workflows/build-droidagent.yml](../.github/workflows/build-droidagent.yml) baut die App bei jedem Push, der `DroidAgent/` ändert. Die APK erscheint als Artefakt im Actions-Tab und wird als `Build/DroidAgent.apk` zurück ins Repo committet.
+
+Damit alle Builds denselben Signaturschlüssel haben (sonst lässt sich ein Update nicht über die installierte Version installieren), braucht das Repo vier Secrets unter **Settings → Secrets and variables → Actions**:
+
+| Secret | Inhalt |
+|---|---|
+| `DROIDAGENT_KEYSTORE_BASE64` | Keystore als Base64 |
+| `DROIDAGENT_KEYSTORE_PASSWORD` | Keystore-Passwort |
+| `DROIDAGENT_KEY_ALIAS` | `droidagent` |
+| `DROIDAGENT_KEY_PASSWORD` | Key-Passwort |
+
+Fehlen die Secrets, baut der Workflow trotzdem und lädt die APK als Artefakt hoch, überschreibt `Build/DroidAgent.apk` aber nicht. Lokal liest Gradle den Schlüssel aus `DroidAgent/keystore.properties` (nicht im Git).
