@@ -33,4 +33,5 @@ adb logcat -d -b crash > "$OUT/crash.log" || true
 if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
   for f in "$OUT"/*.log "$OUT"/*.txt; do [ -f "$f" ] && sed -i "s/${ANTHROPIC_API_KEY}/***/g" "$f"; done
 fi
+touch "$OUT/done"
 exit 0

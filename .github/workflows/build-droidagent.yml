@@ -26,8 +26,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
+      # The Android SDK is preinstalled on GitHub's Ubuntu runners (ANDROID_HOME); missing parts are fetched by Gradle.
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Signaturschlüssel aus GitHub-Secrets laden
@@ -118,6 +117,7 @@ jobs:
   test:
     # Boots an Android emulator, runs the instrumented tests, launches the app and stores
     # the results (RESULT.md, screenshots, logs) in Build/ci/.
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -161,7 +161,10 @@ jobs:
             echo
             echo "Commit ${GITHUB_SHA::7} · $(date -u '+%Y-%m-%d %H:%M UTC') · Android 14 Emulator (Pixel 6)"
             echo
-            if [ -f test-failed ]; then echo "**Status: FEHLGESCHLAGEN**"; else echo "**Status: OK**"; fi
+            if [ ! -f ci-out/done ] || [ -z "$(find DroidAgent/app/build/outputs/androidTest-results -name 'TEST-*.xml' 2>/dev/null)" ]; then
+              touch test-failed
+              echo "**Status: UNVOLLSTÄNDIG** (Lauf abgebrochen oder Gradle-Fehler – siehe gradle-test.log)"
+            elif [ -f test-failed ]; then echo "**Status: FEHLGESCHLAGEN**"; else echo "**Status: OK**"; fi
             echo
             cat ci-out/app-running.txt 2>/dev/null || echo "App-Start nicht geprüft."
             echo
