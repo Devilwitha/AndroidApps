@@ -74,6 +74,7 @@ class AssistActivity : ComponentActivity() {
     private var hint by mutableStateOf<String?>(null)
     private var firstItem = 0
     private var keepSpeaking = false
+    private var autoListen = false
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) listen() else hint = "Ohne Mikrofon-Berechtigung kannst du hier tippen."
@@ -97,14 +98,15 @@ class AssistActivity : ComponentActivity() {
                 session.send(text, voiceFrom = SOURCE)
             },
             onListening = { listening = it },
-            onError = { hint = it },
+            // Silence after automatically listening again just ends the conversation quietly.
+            onError = { hint = if (autoListen && it.startsWith("Nichts")) null else it },
         )
 
         // Conversation mode: after the spoken answer, listen again.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 session.voiceTurnDone.collect { from ->
-                    if (from == SOURCE && session.settings.continueConversation) startListening()
+                    if (from == SOURCE && session.settings.continueConversation) startListening(auto = true)
                 }
             }
         }
@@ -210,8 +212,9 @@ class AssistActivity : ComponentActivity() {
         super.onPause()
     }
 
-    private fun startListening() {
+    private fun startListening(auto: Boolean = false) {
         if (chatSession.busy) return
+        autoListen = auto
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) listen()
         else micPermission.launch(Manifest.permission.RECORD_AUDIO)
     }

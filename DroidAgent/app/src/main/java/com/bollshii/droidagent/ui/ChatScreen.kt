@@ -62,13 +62,14 @@ fun ChatScreen(vm: ChatSession, modifier: Modifier = Modifier) {
     val listState = rememberLazyListState()
     var listening by remember { mutableStateOf(false) }
     var micHint by remember { mutableStateOf<String?>(null) }
+    var autoListen by remember { mutableStateOf(false) }
     val speech = remember {
         SpeechInput(
             ctx,
             onPartial = { vm.draft = it },
             onFinal = { vm.draft = ""; micHint = null; vm.send(it, voiceFrom = "chat") },
             onListening = { listening = it },
-            onError = { micHint = it },
+            onError = { micHint = if (autoListen && it.startsWith("Nichts")) null else it },
         )
     }
     DisposableEffect(Unit) { onDispose { speech.stop() } }
@@ -84,6 +85,7 @@ fun ChatScreen(vm: ChatSession, modifier: Modifier = Modifier) {
                     ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                 ) {
                     micHint = null
+                    autoListen = true
                     speech.start()
                 }
             }
@@ -144,7 +146,7 @@ fun ChatScreen(vm: ChatSession, modifier: Modifier = Modifier) {
                         if (listening) {
                             speech.stop(); listening = false
                         } else if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                            vm.stopSpeaking(); micHint = null; speech.start()
+                            vm.stopSpeaking(); micHint = null; autoListen = false; speech.start()
                         } else {
                             micPermission.launch(Manifest.permission.RECORD_AUDIO)
                         }

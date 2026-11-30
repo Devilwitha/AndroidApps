@@ -52,7 +52,8 @@ fi
 
 echo "== Wake word with command (\"Hey Bollshii, …\") =="
 # What the wake word service does after hearing "Hey Bollshii, wie voll ist mein Akku": open the panel with the command.
-adb shell am start -n "$PKG/.voice.AssistActivity" --ez wake true --es query "wie voll ist mein Akku" || true
+# (inner quotes: adb shell would otherwise split the command at the spaces)
+adb shell "am start -n $PKG/.voice.AssistActivity --ez wake true --es query 'wie voll ist mein Akku'" || true
 sleep 6
 adb exec-out screencap -p > "$OUT/wakeword.png"
 if adb shell pidof "$PKG" > /dev/null; then

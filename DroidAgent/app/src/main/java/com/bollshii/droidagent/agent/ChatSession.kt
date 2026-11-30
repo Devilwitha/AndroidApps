@@ -201,8 +201,11 @@ class ChatSession(app: Application) {
                         splitter.flush()
                         error?.let { speaker.say("Das hat nicht geklappt. $it") }
                         speakTurn = false
-                        if (speaker.speaking) awaitSpeechEnd = true
-                        else voiceSource?.let { voiceTurnDone.tryEmit(it) }
+                        // After an error the conversation ends instead of listening again.
+                        if (error == null) {
+                            if (speaker.speaking) awaitSpeechEnd = true
+                            else voiceSource?.let { voiceTurnDone.tryEmit(it) }
+                        }
                     }
                 }
             }
@@ -238,6 +241,7 @@ class ChatSession(app: Application) {
             else -> "API-Fehler ${e.statusCode()}: ${e.message}"
         }
         is AnthropicIoException -> "Netzwerkfehler: ${e.message}"
+        is IllegalStateException -> e.message ?: "Unbekannter Fehler."
         else -> "${e.javaClass.simpleName}: ${e.message}"
     }
 }
