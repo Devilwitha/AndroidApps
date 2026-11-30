@@ -198,8 +198,13 @@ class AssistActivity : ComponentActivity() {
     /** "Hey Bollshii, <command>" sends the command right away; otherwise start listening. */
     private fun handle(intent: Intent?) {
         val query = intent?.getStringExtra(EXTRA_QUERY)?.trim().orEmpty()
-        if (query.isNotEmpty() && !chatSession.busy) chatSession.send(query, voiceFrom = SOURCE)
-        else startListening()
+        if (query.isNotEmpty() && !chatSession.busy) {
+            input.stop()
+            hint = null
+            chatSession.send(query, voiceFrom = SOURCE)
+        } else {
+            startListening()
+        }
     }
 
     override fun onResume() {
