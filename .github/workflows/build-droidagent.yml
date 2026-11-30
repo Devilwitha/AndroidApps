@@ -33,13 +33,27 @@ jobs:
       - name: Signaturschlüssel aus GitHub-Secrets laden
         env:
           KEYSTORE_BASE64: ${{ secrets.DROIDAGENT_KEYSTORE_BASE64 }}
+          STORE_PW: ${{ secrets.DROIDAGENT_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.DROIDAGENT_KEY_ALIAS }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "DROIDAGENT_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-          else
+          LOG="$RUNNER_TEMP/build.log"
+          if [ -z "$KEYSTORE_BASE64" ]; then
             echo "::warning::Secret DROIDAGENT_KEYSTORE_BASE64 fehlt – APK wird mit einem wechselnden Debug-Schlüssel signiert und lässt sich nicht als Update installieren."
+            exit 0
           fi
+          # Tolerate line breaks/spaces copied into the secret.
+          if ! printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/release.jks" 2>/dev/null; then
+            echo "Signatur: DROIDAGENT_KEYSTORE_BASE64 ist kein gültiges Base64." | tee "$LOG"
+            exit 1
+          fi
+          for s in STORE_PW KEY_ALIAS; do
+            if [ -z "${!s}" ]; then echo "Signatur: Secret für $s fehlt (DROIDAGENT_KEYSTORE_PASSWORD / DROIDAGENT_KEY_ALIAS)." | tee "$LOG"; exit 1; fi
+          done
+          if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$STORE_PW" -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+            echo "Signatur: Keystore, Passwort oder Alias passen nicht zusammen (Secrets prüfen, ohne Leerzeichen/Anführungszeichen)." | tee "$LOG"
+            exit 1
+          fi
+          echo "DROIDAGENT_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
       - name: APK bauen
         working-directory: DroidAgent
@@ -49,7 +63,36 @@ jobs:
           DROIDAGENT_KEY_PASSWORD: ${{ secrets.DROIDAGENT_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/build.log"
+          exit ${PIPESTATUS[0]}
+
+      - name: Build-Fehler nach Build/ci committen
+        if: failure() && github.event_name == 'push'
+        run: |
+          mkdir -p Build/ci
+          {
+            echo "# Build-Fehler DroidAgent"
+            echo
+            echo "Commit ${GITHUB_SHA::7} · $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo
+            echo '```'
+            if [ -f "$RUNNER_TEMP/build.log" ]; then
+              grep -E "^e: |error:|FAILURE|What went wrong|^> |Exception" "$RUNNER_TEMP/build.log" | head -80
+              echo "----- Ende des Logs -----"
+              tail -120 "$RUNNER_TEMP/build.log"
+            else
+              echo "Kein Build-Log – ein Setup-Schritt (Checkout/Java/Android SDK/Gradle) ist fehlgeschlagen."
+            fi
+            echo '```'
+          } > Build/ci/BUILD-ERROR.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Build/ci/BUILD-ERROR.md
+          git commit -m "Build-Fehler DroidAgent (${GITHUB_SHA::7}) [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            sleep 5
+          done
 
       - uses: actions/upload-artifact@v4
         with:
@@ -67,8 +110,10 @@ jobs:
             exit 0
           fi
           git commit -m "Build DroidAgent.apk (${GITHUB_SHA::7}) [skip ci]"
-          git pull --rebase origin "${GITHUB_REF_NAME}"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          for i in 1 2 3; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            sleep 5
+          done
 
   test:
     # Boots an Android emulator, runs the instrumented tests, launches the app and stores
