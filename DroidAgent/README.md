@@ -1,0 +1,60 @@
+# DroidAgent
+
+Ein KI-Agent für Android, der wie Claude Code auf dem PC direkt auf dem Handy arbeitet: Du schreibst im Chat eine Aufgabe, und Claude erledigt sie selbst mit Tools. Es kann Dateien ansehen, erstellen und bearbeiten, Shell-Befehle ausführen, Logs analysieren, Apps starten und Gerätefunktionen steuern. Dazu gibt es einen Dateimanager im Stil des Windows Explorers mit eingebautem Texteditor.
+
+## Funktionen
+
+**Agent (Chat)**
+- Claude (Standard: Opus 5.5) mit Streaming, sichtbaren Tool-Aufrufen und kurzen Zusammenfassungen seiner Überlegungen
+- Tools: `list_directory`, `read_file`, `write_file`, `edit_file`, `create_directory`, `delete_path`, `move_path`, `copy_path`, `search_files`, `file_info`, `run_shell`, `read_logcat`, `device_info`, `list_apps`, `launch_app`, `open_intent`, `device_control` (Lautstärke, Helligkeit, Taschenlampe, Vibration, Zwischenablage), `http_request`
+- Bestätigung vor verändernden Aktionen (abschaltbar), „Immer erlauben“ pro Tool und Sitzung
+- Root-Modus: `su` für Shell-Befehle; Datei-Tools greifen bei fehlenden Rechten automatisch auf Root zurück
+- Stopp-Knopf und Neuer Chat; bei Ablehnung durch die Sicherheitsfilter springt automatisch ein Fallback-Modell ein
+
+**Dateien**
+- Ordner durchsuchen, versteckte Dateien, Home und `/`
+- Neue Datei oder neuer Ordner, Umbenennen, Kopieren, Ausschneiden, Einfügen, Löschen, Eigenschaften
+- Textdateien im Editor bearbeiten, andere Dateien mit passenden Apps öffnen oder teilen
+- „Agent fragen“ für eine Datei oder einen Ordner, aktuellen Ordner als Arbeitsordner des Agenten setzen
+
+## Einrichtung
+
+1. APK installieren (siehe unten) und die App öffnen.
+2. **„Mit Claude-Konto anmelden“** antippen. Die Claude-Plattform (platform.claude.com) öffnet sich im In-App-Browser: anmelden wie auf der Webseite, **Create Key** wählen und den Key kopieren. Zurück in der App wird er aus der Zwischenablage übernommen, geprüft und die Zwischenablage geleert. (Alternativ den Key in den Einstellungen von Hand einfügen.) Hinweis: API-Nutzung wird über die Plattform abgerechnet, nicht über ein claude.ai-Abo.
+3. **Zugriff auf alle Dateien erteilen** antippen und für DroidAgent erlauben.
+4. Optional, für mehr Zugriff ohne Root: USB-Debugging einschalten, das Handy an den PC anschließen und ausführen:
+   ```
+   adb shell pm grant com.bollshii.droidagent android.permission.READ_LOGS
+   adb shell pm grant com.bollshii.droidagent android.permission.WRITE_SECURE_SETTINGS
+   adb shell pm grant com.bollshii.droidagent android.permission.DUMP
+   adb shell appops set com.bollshii.droidagent GET_USAGE_STATS allow
+   adb shell am force-stop com.bollshii.droidagent
+   ```
+   `READ_LOGS` gibt die Logs aller Apps frei (ohne diese Berechtigung sieht die App nur ihre eigenen Logs), `DUMP` erlaubt `dumpsys`, `WRITE_SECURE_SETTINGS` erlaubt `settings put secure/global`.
+5. Auf gerooteten Geräten: **Root verwenden** einschalten und **Root prüfen** antippen.
+
+## Was ohne Root geht und was nicht
+
+Android isoliert jede App. Ohne Root sieht der Agent:
+- den internen Speicher (`/storage/emulated/0`), sobald „Alle Dateien“ erteilt ist (außer `Android/data` und `Android/obb` anderer Apps)
+- Logs aller Apps und `dumpsys`, nachdem die ADB-Berechtigungen oben erteilt sind
+- Shell-Befehle mit den Rechten der App (`getprop`, `pm list packages`, `df`, `ps`, `settings get` …)
+
+Nur mit Root erreichbar: `/data`, die Daten anderer Apps, `/data/anr`, `/data/tombstones` und das Ändern von Systemdateien.
+
+## Bauen
+
+Voraussetzungen: JDK 17 und das Android SDK (Plattform 35). In `local.properties` den SDK-Pfad eintragen (`sdk.dir=C:/Pfad/zum/sdk`), dann:
+
+```
+./gradlew assembleDebug
+```
+
+Die APK liegt danach unter `app/build/outputs/apk/debug/app-debug.apk`. Installieren mit `adb install -r app/build/outputs/apk/debug/app-debug.apk` oder die Datei aufs Handy kopieren und öffnen („Unbekannte Apps installieren“ erlauben).
+
+## Technik
+
+- Kotlin, Jetpack Compose (Material 3), minSdk 26 (Android 8), targetSdk 35
+- Claude-Anbindung über das offizielle Anthropic Java SDK (`com.anthropic:anthropic-java`), Messages API (Beta-Namespace) mit Streaming und eigenem Agent-Loop auf dem Gerät, adaptivem Denken, Prompt-Caching und serverseitigen Refusal-Fallbacks (`fallbacks: "default"`; bei Haiku nicht verfügbar)
+- Der API-Key wird nur in den privaten SharedPreferences der App gespeichert.
+- Der Chatverlauf liegt nur im Arbeitsspeicher und wird nicht dauerhaft gespeichert.
