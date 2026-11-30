@@ -1,6 +1,6 @@
 name: Build DroidAgent
 
-# Builds the app on every push that changes it and stores the APK in Build/DroidAgent.apk.
+# Builds and tests the app on every push that changes it, stores the APK in Build/ and publishes it as a GitHub release.
 on:
   push:
     paths:
@@ -211,3 +211,26 @@ jobs:
       - name: Job fehlschlagen lassen, wenn Tests fehlschlagen
         if: always()
         run: test ! -f test-failed
+
+  release:
+    # Publishes the APK as a GitHub release asset (plain .apk download, no zip) once build and tests passed.
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DroidAgent-apk
+          path: out
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: droidagent-v1.0.${{ github.run_number }}
+          name: DroidAgent 1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ github.ref_name != 'main' }}
+          make_latest: ${{ github.ref_name == 'main' }}
+          files: out/DroidAgent.apk
+          body: |
+            **DroidAgent.apk** unten herunterladen und auf dem Handy öffnen (Installation aus unbekannten Quellen erlauben).
+
+            Branch `${{ github.ref_name }}` · Commit ${{ github.sha }} · Build und Emulator-Tests bestanden.
