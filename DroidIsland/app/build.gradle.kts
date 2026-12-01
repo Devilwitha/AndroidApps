@@ -59,6 +59,8 @@ android {
     buildFeatures {
         compose = true
     }
+    // In-app updater from the GitHub releases, shared by all apps of the repo.
+    sourceSets["main"].java.srcDir("../../Shared/updater")
 }
 
 // Every release build is copied to <repo>/Build/DroidIsland.apk.

@@ -80,6 +80,20 @@ class MainActivity : ComponentActivity() {
                     if (error == null) tab = 0
                 }
 
+                // New version on GitHub? Point to Settings → Update (the button there installs it).
+                LaunchedEffect(Unit) {
+                    val updater = com.bollshii.update.Updater(this@MainActivity, "droidagent", "DroidAgent.apk")
+                    if (!updater.autoCheck) return@LaunchedEffect
+                    val r = try {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { updater.latest() }
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (updater.isNewer(r)) {
+                        Toast.makeText(this@MainActivity, "DroidAgent ${r?.name} ist verfügbar – Einstellungen → Update", Toast.LENGTH_LONG).show()
+                    }
+                }
+
                 val editPath = editing
                 if (editPath != null) {
                     EditorScreen(File(editPath)) {

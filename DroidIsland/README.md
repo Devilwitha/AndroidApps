@@ -28,9 +28,18 @@ Langes Drücken schließt die Island. Bei einem Tipp außerhalb klappt die groß
 
 **„Eingeschränkte Einstellung“ / ausgegraut?** Ab Android 13 sperrt Android Bedienungshilfen und Benachrichtigungszugriff für Apps, die aus einer APK-Datei installiert wurden. So gibst du sie frei: App-Info → oben rechts ⋮ → **Eingeschränkte Einstellungen zulassen**, dann erneut aktivieren.
 
+## Update aus der App
+
+Unter **Einstellungen → Update** prüft die App die GitHub-Releases. Ist eine neuere Version da, lädt **„Jetzt aktualisieren“** die APK herunter und installiert sie.
+
+- Beim ersten Mal fragt Android nach „Unbekannte Apps installieren“ und nach einer Bestätigung. Ab Android 12 laufen spätere Updates danach ohne Rückfrage durch.
+- Ist „Beim Öffnen automatisch prüfen“ an, sucht die App bei jedem Öffnen nach einer neuen Version.
+- Solange das Repo privat ist, braucht die App einen **GitHub-Token** zum Lesen der Releases. Du legst ihn auf github.com an: Settings → Developer settings → Fine-grained tokens, nur dieses Repo, Berechtigung „Contents: Read-only“. Dann trägst du ihn in der App ein. Er bleibt nur auf dem Handy gespeichert. Bei einem öffentlichen Repo ist kein Token nötig.
+- Der Updater-Code liegt gemeinsam für alle Apps in `Shared/updater`.
+
 ## Datenschutz
 
-DroidIsland liest keine Bildschirminhalte. Die Bedienungshilfe dient nur dazu, die Island über allen Apps zu zeichnen. Benachrichtigungen werden nur angezeigt und nicht gespeichert oder versendet. Die App braucht keine Internet-Berechtigung.
+DroidIsland liest keine Bildschirminhalte. Die Bedienungshilfe dient nur dazu, die Island über allen Apps zu zeichnen. Benachrichtigungen werden nur angezeigt und nicht gespeichert oder versendet. Die Internet-Berechtigung dient nur dem Update aus der App: Sie fragt die GitHub-Releases dieses Repos ab und lädt die neue APK. Sonst sendet die App nichts.
 
 ## Bauen
 

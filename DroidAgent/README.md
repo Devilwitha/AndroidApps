@@ -59,6 +59,15 @@ Die fertige APK für die Installation entsteht mit `./gradlew assembleRelease` u
 - Der API-Key wird nur in den privaten SharedPreferences der App gespeichert.
 - Der Chatverlauf liegt nur im Arbeitsspeicher und wird nicht dauerhaft gespeichert.
 
+## Update aus der App
+
+Unter **Einstellungen → Update** prüft die App die GitHub-Releases. Ist eine neuere Version da, lädt **„Jetzt aktualisieren“** die APK herunter und installiert sie.
+
+- Beim ersten Mal fragt Android nach „Unbekannte Apps installieren“ und nach einer Bestätigung. Ab Android 12 laufen spätere Updates danach ohne Rückfrage durch.
+- Ist „Beim Öffnen automatisch prüfen“ an, sucht die App bei jedem Öffnen nach einer neuen Version.
+- Solange das Repo privat ist, braucht die App einen **GitHub-Token** zum Lesen der Releases. Du legst ihn auf github.com an: Settings → Developer settings → Fine-grained tokens, nur dieses Repo, Berechtigung „Contents: Read-only“. Dann trägst du ihn in der App ein. Er bleibt nur auf dem Handy gespeichert. Bei einem öffentlichen Repo ist kein Token nötig.
+- Der Updater-Code liegt gemeinsam für alle Apps in `Shared/updater`.
+
 ## Automatischer Build bei jedem Push
 
 Der Workflow [.github/workflows/build-droidagent.yml](../.github/workflows/build-droidagent.yml) baut die App bei jedem Push, der `DroidAgent/` ändert. Die APK erscheint als Artefakt im Actions-Tab und wird als `Build/DroidAgent.apk` zurück ins Repo committet.

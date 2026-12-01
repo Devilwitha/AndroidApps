@@ -59,6 +59,8 @@ import com.bollshii.droidagent.ApiKeyLogin
 import com.bollshii.droidagent.AppSettings
 import com.bollshii.droidagent.agent.AgentTools
 import com.bollshii.droidagent.agent.Shell
+import com.bollshii.update.UpdatePanel
+import com.bollshii.update.Updater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -266,6 +268,10 @@ fun SettingsScreen(settings: AppSettings, tools: AgentTools, modifier: Modifier 
                         Text("App-Info öffnen")
                     }
                 }
+            }
+
+            Section("Update") {
+                UpdatePanel(remember { Updater(ctx, "droidagent", "DroidAgent.apk") })
             }
 
             Section("Mehr Zugriff ohne Root (per PC/ADB)") {

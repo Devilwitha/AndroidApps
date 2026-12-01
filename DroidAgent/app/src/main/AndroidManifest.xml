@@ -148,5 +148,10 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Result of the in-app update (Shared/updater) -->
+        <receiver
+            android:name="com.bollshii.update.UpdateReceiver"
+            android:exported="false" />
     </application>
 </manifest>

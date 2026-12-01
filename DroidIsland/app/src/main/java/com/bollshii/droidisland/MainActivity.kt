@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.bollshii.update.UpdatePanel
+import com.bollshii.update.Updater
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -136,6 +138,10 @@ private fun SettingsScreen() {
                         open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)))
                     }) { Text("App-Info öffnen") }
                 }
+            }
+
+            Section("Update") {
+                UpdatePanel(remember { Updater(ctx, "droidisland", "DroidIsland.apk") })
             }
 
             Section("Ausprobieren") {

@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "DroidAgent/**"
+      - "Shared/**"
       - ".github/workflows/build-droidagent.yml"
   workflow_dispatch:
 
