@@ -37,8 +37,12 @@ demo charging; shot 4-laden 1.5
 sleep 3
 demo ringer; shot 5-lautlos 1.2
 sleep 3
-demo unfold; shot 5b-aufklappen 1.2
-sleep 3
+adb logcat -c || true
+demo unfold; shot 5b-aufklappen-1 0.4
+shot 5b-aufklappen-2 0.6
+shot 5b-aufklappen-3 1.0
+adb logcat -d > "$OUT/logcat-aufklappen.txt" || true
+sleep 2
 demo media; shot 6-musik 1.5
 demo expand; shot 7-musik-gross 1.5
 sleep 9

@@ -62,7 +62,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -354,23 +353,19 @@ private fun AlertContent(a: Alert) {
 /** Two display halves on a hinge: the right one swings open (or shut) like the phone itself. */
 @Composable
 private fun FoldGlyph(opened: Boolean, color: Color) {
-    val angle = remember { Animatable(if (opened) -180f else 0f) }
+    // 0 = folded onto the left half, 1 = fully open. Plain 2D (width), no 3D layer rotation.
+    val open = remember { Animatable(if (opened) 0f else 1f) }
     LaunchedEffect(opened) {
-        angle.snapTo(if (opened) -180f else 0f)
+        open.snapTo(if (opened) 0f else 1f)
         delay(180) // start once the island has grown
-        angle.animateTo(if (opened) 0f else -180f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow))
+        open.animateTo(if (opened) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow))
     }
-    val density = LocalDensity.current.density
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.width(24.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(11.dp, 20.dp).clip(RoundedCornerShape(3.dp)).background(color.copy(alpha = 0.45f)))
         Box(Modifier.size(1.5.dp, 20.dp).background(Color(0xFF3A3A3C)))
         Box(
-            Modifier.size(11.dp, 20.dp)
-                .graphicsLayer {
-                    rotationY = angle.value
-                    transformOrigin = TransformOrigin(0f, 0.5f) // the hinge
-                    cameraDistance = 10f * density
-                }
+            Modifier.height(20.dp)
+                .width(11.dp * open.value.coerceIn(0f, 1.15f))
                 .clip(RoundedCornerShape(3.dp))
                 .background(color)
         )
