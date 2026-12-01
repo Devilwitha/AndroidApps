@@ -1,6 +1,7 @@
 package com.bollshii.droidisland
 
 import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
 import android.app.ActivityOptions
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -19,6 +20,9 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.animation.LinearInterpolator
+import android.view.animation.OvershootInterpolator
+import androidx.core.animation.doOnEnd
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -103,6 +107,13 @@ class IslandAccessibilityService : AccessibilityService() {
         controller = IslandController(scope, ::openIntent)
         attach()
         scope.launch { IslandSettings.config.collect { updatePosition() } }
+        scope.launch {
+            IslandBus.foldDemo.collect { opened ->
+                // Pretend the camera was a third of the screen to the side.
+                val side = (if (opened) -1 else 1) * screenWidth * 0.3f
+                startTravel(anchorX + side, anchorY.toFloat())
+            }
+        }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
@@ -139,7 +150,10 @@ class IslandAccessibilityService : AccessibilityService() {
         val isLarge = isLargeScreen(screenW, metrics.bounds.height(), density)
         val wasLarge = large
         large = isLarge
-        if (wasLarge != null && wasLarge != isLarge) onFoldChanged(opened = isLarge)
+        // Where the island is right now (before the switch), to glide from there.
+        val prevW = screenWidth
+        val prevX = travelX ?: params.x.toFloat()
+        val prevY = travelY ?: params.y.toFloat()
         val idleH = cfg.idleHeight * density
         val cutout = metrics.windowInsets.displayCutout?.boundingRectTop?.takeIf { !it.isEmpty }
         val baseX: Int
@@ -158,8 +172,15 @@ class IslandAccessibilityService : AccessibilityService() {
         val offY = if (isLarge) cfg.offsetYLarge else cfg.offsetY
         anchorX = baseX + (offX * density).toInt()
         screenWidth = screenW
-        params.x = clampX(lastWidth)
-        params.y = maxOf(0, baseY + (offY * density).toInt())
+        anchorY = maxOf(0, baseY + (offY * density).toInt())
+        if (wasLarge != null && wasLarge != isLarge && prevW > 0 && shouldAnimateFold(opened = isLarge)) {
+            // Same relative spot on the new screen (the outer camera is centered), then glide to the new camera.
+            startTravel(prevX * screenW / prevW, prevY)
+        }
+        if (travel?.isRunning != true) {
+            params.x = clampX(lastWidth)
+            params.y = anchorY
+        }
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         v.visibility = if (landscape && cfg.hideLandscape) android.view.View.GONE else android.view.View.VISIBLE
         try {
@@ -168,24 +189,70 @@ class IslandAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Phone opened (inner screen) or closed (cover screen): play the fold animation. */
-    private fun onFoldChanged(opened: Boolean) {
-        if (!IslandSettings.config.value.foldAnimation) return
-        // Closing usually turns the screen off – no point animating into the dark.
-        if (!opened && !getSystemService(PowerManager::class.java).isInteractive) return
-        IslandBus.alerts.tryEmit(FoldAlert(opened, batteryLevel()))
+    private fun shouldAnimateFold(opened: Boolean): Boolean {
+        if (!IslandSettings.config.value.foldAnimation) return false
+        // Closing usually turns the screen off - no point animating into the dark.
+        return opened || getSystemService(PowerManager::class.java).isInteractive
+    }
+
+    /**
+     * Fold opened/closed: the island glides fluidly from where the old screen's camera was to the new
+     * camera - translucent at first, stretched like a drop while moving (see IslandRoot), then solid.
+     */
+    private fun startTravel(fromX: Float, fromY: Float) {
+        travel?.cancel()
+        travelX = fromX
+        travelY = fromY
+        IslandBus.travel.value = 0f
+        applyTravel()
+        val ease = OvershootInterpolator(0.9f)
+        travel = ValueAnimator.ofFloat(0f, 1f).apply {
+            startDelay = 120 // the new screen is just turning on
+            duration = 900
+            interpolator = LinearInterpolator()
+            addUpdateListener { a ->
+                val t = a.animatedValue as Float
+                val e = ease.getInterpolation(t)
+                travelX = fromX + (anchorX - fromX) * e
+                travelY = fromY + (anchorY - fromY) * e
+                IslandBus.travel.value = t
+                applyTravel()
+            }
+            doOnEnd {
+                travelX = null
+                travelY = null
+                IslandBus.travel.value = 1f
+                applyTravel()
+            }
+            start()
+        }
+    }
+
+    private fun applyTravel() {
+        val v = view ?: return
+        params.x = clampX(lastWidth)
+        params.y = maxOf(0, (travelY ?: anchorY.toFloat()).toInt())
+        try {
+            wm.updateViewLayout(v, params)
+        } catch (_: Exception) {
+        }
     }
 
     /** Horizontal center of the pill relative to the screen center: on the camera, but never off screen. */
     private var anchorX = 0
+    private var anchorY = 0
     private var screenWidth = 0
     private var lastWidth = 0
+    private var travel: ValueAnimator? = null
+    private var travelX: Float? = null
+    private var travelY: Float? = null
 
     private fun clampX(width: Int): Int {
-        if (screenWidth == 0) return anchorX
+        val center = travelX?.toInt() ?: anchorX
+        if (screenWidth == 0) return center
         val margin = (8 * resources.displayMetrics.density).toInt()
         val range = ((screenWidth - width) / 2 - margin).coerceAtLeast(0)
-        return anchorX.coerceIn(-range, range)
+        return center.coerceIn(-range, range)
     }
 
     /** Called by the island on every size change (also during the spring animation). */
@@ -226,6 +293,7 @@ class IslandAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         IslandBus.serviceRunning = false
+        travel?.cancel()
         try {
             getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
         } catch (_: Exception) {

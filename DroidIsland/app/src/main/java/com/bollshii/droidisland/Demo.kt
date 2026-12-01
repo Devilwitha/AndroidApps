@@ -41,12 +41,7 @@ object Demo {
                 ChargingAlert(ctx.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), true)
             )
             "ringer" -> IslandBus.alerts.tryEmit(RingerAlert(silent = true, vibrate = false))
-            "unfold", "fold" -> IslandBus.alerts.tryEmit(
-                FoldAlert(
-                    opened = type == "unfold",
-                    level = ctx.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY),
-                )
-            )
+            "unfold", "fold" -> IslandBus.foldDemo.tryEmit(type == "unfold")
             "media" -> startDemoMedia()
             "expand" -> {
                 if (IslandBus.media.value == null) startDemoMedia()

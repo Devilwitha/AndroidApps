@@ -130,9 +130,6 @@ data class NotificationAlert(
 
 data class ChargingAlert(val level: Int, val charging: Boolean, override val durationMs: Long = 2600) : Alert
 
-/** The foldable was opened (inner screen) or closed (cover screen). */
-data class FoldAlert(val opened: Boolean, val level: Int, override val durationMs: Long = 2400) : Alert
-
 data class RingerAlert(val silent: Boolean, val vibrate: Boolean, override val durationMs: Long = 2000) : Alert
 
 /** Large screen = inner display of an opened Fold (or a tablet): smallest side at least 600 dp. */
@@ -144,6 +141,12 @@ object IslandBus {
     val media = MutableStateFlow<MediaInfo?>(null)
     val alerts = MutableSharedFlow<Alert>(extraBufferCapacity = 16)
     val expandMediaRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Fold transition progress: 0 = just switched screens, 1 = settled on the camera. */
+    val travel = MutableStateFlow(1f)
+
+    /** Demo of the fold transition (true = unfold) for phones without a hinge. */
+    val foldDemo = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
 
     @Volatile
     var controls: MediaControls? = null
