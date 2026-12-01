@@ -3,6 +3,7 @@ package com.bollshii.droidisland.ui
 import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -19,6 +20,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -73,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bollshii.droidisland.Alert
 import com.bollshii.droidisland.ChargingAlert
+import com.bollshii.droidisland.FoldAlert
 import com.bollshii.droidisland.IslandBus
 import com.bollshii.droidisland.IslandController
 import com.bollshii.droidisland.IslandSettings
@@ -87,6 +91,7 @@ private val Green = Color(0xFF34C759)
 private val Orange = Color(0xFFFF9F0A)
 private val Red = Color(0xFFFF453A)
 private val Gray = Color(0xFF9A9AA2)
+private val Blue = Color(0xFF0A84FF)
 
 @Composable
 fun IslandRoot(c: IslandController, onWidth: (Int) -> Unit = {}) {
@@ -103,14 +108,16 @@ fun IslandRoot(c: IslandController, onWidth: (Int) -> Unit = {}) {
         hasMedia -> Mode.MEDIA_COMPACT
         else -> Mode.IDLE
     }
+    // On the wide inner screen of a Fold (or a tablet) a full-width island would look stretched.
+    val wideW = minOf(screenW - 16.dp, 440.dp)
     val idleW = cfg.idleWidth.dp
     val idleH = cfg.idleHeight.dp
     val (targetW, targetH) = when (mode) {
         Mode.IDLE -> idleW to idleH
         Mode.MEDIA_COMPACT -> (idleW + 120.dp) to idleH
         Mode.ALERT_COMPACT -> (idleW + 170.dp) to (idleH + 4.dp)
-        Mode.ALERT_WIDE -> (screenW - 16.dp) to 80.dp
-        Mode.MEDIA_EXPANDED -> (screenW - 16.dp) to 196.dp
+        Mode.ALERT_WIDE -> wideW to 80.dp
+        Mode.MEDIA_EXPANDED -> wideW to 196.dp
     }
     // Springy, slightly overshooting size changes give the "liquid" feel.
     val sizeSpring = spring<Dp>(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow)
@@ -119,6 +126,28 @@ fun IslandRoot(c: IslandController, onWidth: (Int) -> Unit = {}) {
     val hidden = mode == Mode.IDLE && !cfg.showIdle
     val alpha by animateFloatAsState(if (hidden) 0f else 1f, tween(250), label = "alpha")
     val corner = minOf(h / 2, 42.dp)
+
+    // Fold opened/closed: the island bursts out of the camera with a bouncy scale and a glow ring.
+    val pop = remember { Animatable(1f) }
+    val glow = remember { Animatable(0f) }
+    LaunchedEffect(alert) {
+        if (alert is FoldAlert) {
+            pop.snapTo(0.2f)
+            glow.snapTo(1f)
+            pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessLow))
+        } else {
+            pop.snapTo(1f) // never stay shrunk if the animation was interrupted
+        }
+    }
+    LaunchedEffect(alert) {
+        if (alert is FoldAlert) {
+            delay(250)
+            glow.animateTo(0f, tween(1400))
+        } else {
+            glow.snapTo(0f)
+        }
+    }
+    val glowColor = if ((alert as? FoldAlert)?.opened == false) Color.White else Blue
     // Report the animated width (not the measured one) so the service can keep the island on screen.
     val density = LocalDensity.current
     SideEffect { onWidth(with(density) { w.roundToPx() }) }
@@ -127,9 +156,14 @@ fun IslandRoot(c: IslandController, onWidth: (Int) -> Unit = {}) {
         Modifier
             // requiredSize: never let the (possibly narrower) window frame squeeze the island.
             .requiredSize(w, h)
-            .graphicsLayer { this.alpha = alpha }
+            .graphicsLayer {
+                this.alpha = alpha
+                scaleX = pop.value
+                scaleY = pop.value
+            }
             .clip(RoundedCornerShape(corner))
             .background(Color.Black)
+            .border(2.dp, glowColor.copy(alpha = glow.value * 0.9f), RoundedCornerShape(corner))
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { c.onTap() }, onLongPress = { c.onLongPress() })
             },
@@ -285,6 +319,18 @@ private fun AlertContent(a: Alert) {
             BatteryGlyph(a.level, color, a.charging)
         }
 
+        is FoldAlert -> Row(
+            Modifier.fillMaxSize().padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val color = if (a.opened) Blue else Color.White
+            FoldGlyph(a.opened, color)
+            Spacer(Modifier.width(10.dp))
+            Text(if (a.opened) "Aufgeklappt" else "Zugeklappt", color = color, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text("${a.level} %", color = if (a.level <= 20) Red else Gray, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+
         is RingerAlert -> Row(
             Modifier.fillMaxSize().padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -300,6 +346,32 @@ private fun AlertContent(a: Alert) {
             Spacer(Modifier.weight(1f))
             Text(label, color = color, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
+    }
+}
+
+/** Two display halves on a hinge: the right one swings open (or shut) like the phone itself. */
+@Composable
+private fun FoldGlyph(opened: Boolean, color: Color) {
+    val angle = remember { Animatable(if (opened) -180f else 0f) }
+    LaunchedEffect(opened) {
+        angle.snapTo(if (opened) -180f else 0f)
+        delay(180) // start once the island has grown
+        angle.animateTo(if (opened) 0f else -180f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow))
+    }
+    val density = LocalDensity.current.density
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(11.dp, 20.dp).clip(RoundedCornerShape(3.dp)).background(color.copy(alpha = 0.45f)))
+        Box(Modifier.size(1.5.dp, 20.dp).background(Color(0xFF3A3A3C)))
+        Box(
+            Modifier.size(11.dp, 20.dp)
+                .graphicsLayer {
+                    rotationY = angle.value
+                    transformOrigin = TransformOrigin(0f, 0.5f) // the hinge
+                    cameraDistance = 10f * density
+                }
+                .clip(RoundedCornerShape(3.dp))
+                .background(color)
+        )
     }
 }
 

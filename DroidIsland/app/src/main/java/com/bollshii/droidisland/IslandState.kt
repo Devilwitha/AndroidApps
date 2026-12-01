@@ -14,12 +14,17 @@ data class IslandConfig(
     val idleHeight: Int = 34,
     val offsetX: Int = 0,
     val offsetY: Int = 0,
+    /** Position on a large screen (inner display of a Fold, tablet) – the camera sits elsewhere there. */
+    val offsetXLarge: Int = 0,
+    val offsetYLarge: Int = 0,
     val alertSeconds: Int = 4,
     val notifications: Boolean = true,
     val media: Boolean = true,
     val charging: Boolean = true,
     val ringer: Boolean = true,
     val hideLandscape: Boolean = true,
+    /** Animation when a foldable is opened or closed. */
+    val foldAnimation: Boolean = true,
 )
 
 object IslandSettings {
@@ -37,12 +42,15 @@ object IslandSettings {
             idleHeight = p.getInt("idleHeight", d.idleHeight),
             offsetX = p.getInt("offsetX", d.offsetX),
             offsetY = p.getInt("offsetY", d.offsetY),
+            offsetXLarge = p.getInt("offsetXLarge", d.offsetXLarge),
+            offsetYLarge = p.getInt("offsetYLarge", d.offsetYLarge),
             alertSeconds = p.getInt("alertSeconds", d.alertSeconds),
             notifications = p.getBoolean("notifications", d.notifications),
             media = p.getBoolean("media", d.media),
             charging = p.getBoolean("charging", d.charging),
             ringer = p.getBoolean("ringer", d.ringer),
             hideLandscape = p.getBoolean("hideLandscape", d.hideLandscape),
+            foldAnimation = p.getBoolean("foldAnimation", d.foldAnimation),
         )
     }
 
@@ -55,12 +63,15 @@ object IslandSettings {
             ?.putInt("idleHeight", c.idleHeight)
             ?.putInt("offsetX", c.offsetX)
             ?.putInt("offsetY", c.offsetY)
+            ?.putInt("offsetXLarge", c.offsetXLarge)
+            ?.putInt("offsetYLarge", c.offsetYLarge)
             ?.putInt("alertSeconds", c.alertSeconds)
             ?.putBoolean("notifications", c.notifications)
             ?.putBoolean("media", c.media)
             ?.putBoolean("charging", c.charging)
             ?.putBoolean("ringer", c.ringer)
             ?.putBoolean("hideLandscape", c.hideLandscape)
+            ?.putBoolean("foldAnimation", c.foldAnimation)
             ?.apply()
     }
 }
@@ -99,7 +110,14 @@ data class NotificationAlert(
 
 data class ChargingAlert(val level: Int, val charging: Boolean, override val durationMs: Long = 2600) : Alert
 
+/** The foldable was opened (inner screen) or closed (cover screen). */
+data class FoldAlert(val opened: Boolean, val level: Int, override val durationMs: Long = 2400) : Alert
+
 data class RingerAlert(val silent: Boolean, val vibrate: Boolean, override val durationMs: Long = 2000) : Alert
+
+/** Large screen = inner display of an opened Fold (or a tablet): smallest side at least 600 dp. */
+fun isLargeScreen(widthPx: Int, heightPx: Int, density: Float): Boolean =
+    minOf(widthPx, heightPx) / density >= 600f
 
 /** In-process bus between the notification listener, the overlay service and the settings screen. */
 object IslandBus {

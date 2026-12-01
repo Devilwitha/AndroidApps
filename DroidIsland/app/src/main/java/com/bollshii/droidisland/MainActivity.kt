@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -50,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -92,6 +94,10 @@ private fun SettingsScreen() {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
     val a11y = remember(refresh) { isAccessibilityEnabled(ctx) }
     val notif = remember(refresh) { isNotificationAccessEnabled(ctx) }
+    // Galaxy Z Fold & co. report a hinge sensor; the position is stored per screen (cover / inner).
+    val foldable = remember { Build.VERSION.SDK_INT >= 30 && ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE) }
+    val conf = LocalConfiguration.current
+    val large = isLargeScreen(conf.screenWidthDp, conf.screenHeightDp, 1f)
     val battery = remember(refresh) { ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName) }
 
     fun open(intent: Intent) {
@@ -140,6 +146,8 @@ private fun SettingsScreen() {
                     OutlinedButton(onClick = { Demo.trigger(ctx, "ringer") }) { Text("Lautlos") }
                     OutlinedButton(onClick = { Demo.trigger(ctx, "media") }) { Text("Musik") }
                     OutlinedButton(onClick = { Demo.trigger(ctx, "expand") }) { Text("Musik groß") }
+                    OutlinedButton(onClick = { Demo.trigger(ctx, "unfold") }) { Text("Aufklappen") }
+                    OutlinedButton(onClick = { Demo.trigger(ctx, "fold") }) { Text("Zuklappen") }
                 }
             }
 
@@ -150,14 +158,28 @@ private fun SettingsScreen() {
                 Toggle("Laden", cfg.charging) { v -> IslandSettings.update { it.copy(charging = v) } }
                 Toggle("Lautlos / Vibration", cfg.ringer) { v -> IslandSettings.update { it.copy(ringer = v) } }
                 Toggle("Im Querformat ausblenden", cfg.hideLandscape) { v -> IslandSettings.update { it.copy(hideLandscape = v) } }
+                Toggle("Animation beim Auf- und Zuklappen (Fold)", cfg.foldAnimation) { v -> IslandSettings.update { it.copy(foldAnimation = v) } }
             }
 
             Section("Größe & Position") {
                 Text("Die Island richtet sich automatisch an der Frontkamera aus. Hier kannst du sie feinjustieren.", style = MaterialTheme.typography.bodySmall)
                 Dial("Breite", cfg.idleWidth, 60..220, "dp") { v -> IslandSettings.update { it.copy(idleWidth = v) } }
                 Dial("Höhe", cfg.idleHeight, 20..56, "dp") { v -> IslandSettings.update { it.copy(idleHeight = v) } }
-                Dial("Horizontal", cfg.offsetX, -150..150, "dp") { v -> IslandSettings.update { it.copy(offsetX = v) } }
-                Dial("Vertikal", cfg.offsetY, -40..80, "dp") { v -> IslandSettings.update { it.copy(offsetY = v) } }
+                if (foldable || large) {
+                    Text(
+                        if (large) "Position gilt für den Innenbildschirm (aufgeklappt). Zum Einstellen des Außendisplays zuklappen."
+                        else "Position gilt für das Außendisplay (zugeklappt). Zum Einstellen des Innenbildschirms aufklappen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                if (large) {
+                    Dial("Horizontal", cfg.offsetXLarge, -400..400, "dp") { v -> IslandSettings.update { it.copy(offsetXLarge = v) } }
+                    Dial("Vertikal", cfg.offsetYLarge, -40..80, "dp") { v -> IslandSettings.update { it.copy(offsetYLarge = v) } }
+                } else {
+                    Dial("Horizontal", cfg.offsetX, -150..150, "dp") { v -> IslandSettings.update { it.copy(offsetX = v) } }
+                    Dial("Vertikal", cfg.offsetY, -40..80, "dp") { v -> IslandSettings.update { it.copy(offsetY = v) } }
+                }
                 Dial("Anzeigedauer", cfg.alertSeconds, 2..10, "s") { v -> IslandSettings.update { it.copy(alertSeconds = v) } }
                 OutlinedButton(onClick = {
                     IslandSettings.update { IslandConfig() }

@@ -8,9 +8,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
@@ -40,6 +44,19 @@ class IslandAccessibilityService : AccessibilityService() {
     private var owner: OverlayOwner? = null
     private val scope = MainScope()
     private lateinit var controller: IslandController
+    private val main = Handler(Looper.getMainLooper())
+
+    /** Whether the island is on a large screen (opened Fold); null until first measured. */
+    private var large: Boolean? = null
+
+    // On a Galaxy Z Fold, opening or closing switches the display panel; the display changes size.
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) {}
+        override fun onDisplayRemoved(displayId: Int) {}
+        override fun onDisplayChanged(displayId: Int) {
+            updatePosition()
+        }
+    }
 
     private val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT,
@@ -91,6 +108,7 @@ class IslandAccessibilityService : AccessibilityService() {
             addAction(Demo.ACTION)
         }
         ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, main)
         IslandBus.serviceRunning = true
     }
 
@@ -116,6 +134,10 @@ class IslandAccessibilityService : AccessibilityService() {
         val metrics = wm.currentWindowMetrics
         val density = resources.displayMetrics.density
         val screenW = metrics.bounds.width()
+        val isLarge = isLargeScreen(screenW, metrics.bounds.height(), density)
+        val wasLarge = large
+        large = isLarge
+        if (wasLarge != null && wasLarge != isLarge) onFoldChanged(opened = isLarge)
         val idleH = cfg.idleHeight * density
         val cutout = metrics.windowInsets.displayCutout?.boundingRectTop?.takeIf { !it.isEmpty }
         val baseX: Int
@@ -130,16 +152,26 @@ class IslandAccessibilityService : AccessibilityService() {
             baseX = 0
             baseY = ((sb - idleH) / 2).toInt()
         }
-        anchorX = baseX + (cfg.offsetX * density).toInt()
+        val offX = if (isLarge) cfg.offsetXLarge else cfg.offsetX
+        val offY = if (isLarge) cfg.offsetYLarge else cfg.offsetY
+        anchorX = baseX + (offX * density).toInt()
         screenWidth = screenW
         params.x = clampX(lastWidth)
-        params.y = maxOf(0, baseY + (cfg.offsetY * density).toInt())
+        params.y = maxOf(0, baseY + (offY * density).toInt())
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         v.visibility = if (landscape && cfg.hideLandscape) android.view.View.GONE else android.view.View.VISIBLE
         try {
             wm.updateViewLayout(v, params)
         } catch (_: Exception) {
         }
+    }
+
+    /** Phone opened (inner screen) or closed (cover screen): play the fold animation. */
+    private fun onFoldChanged(opened: Boolean) {
+        if (!IslandSettings.config.value.foldAnimation) return
+        // Closing usually turns the screen off – no point animating into the dark.
+        if (!opened && !getSystemService(PowerManager::class.java).isInteractive) return
+        IslandBus.alerts.tryEmit(FoldAlert(opened, batteryLevel()))
     }
 
     /** Horizontal center of the pill relative to the screen center: on the camera, but never off screen. */
@@ -192,6 +224,10 @@ class IslandAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         IslandBus.serviceRunning = false
+        try {
+            getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
+        } catch (_: Exception) {
+        }
         try {
             unregisterReceiver(receiver)
         } catch (_: Exception) {
