@@ -1,2 +1,0 @@
-DroidIsland läuft, keine Abstürze.
-com.bollshii.droidisland/com.bollshii.droidisland.IslandAccessibilityService
