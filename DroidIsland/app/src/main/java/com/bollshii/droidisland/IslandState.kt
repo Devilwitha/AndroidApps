@@ -23,6 +23,16 @@ data class IslandConfig(
     val charging: Boolean = true,
     val ringer: Boolean = true,
     val hideLandscape: Boolean = true,
+    /** Maximum width of the large views (notification, music) in dp. */
+    val wideMaxWidth: Int = 440,
+    /** Height of the large notification view. */
+    val notifHeight: Int = 80,
+    /** Height of the large music view. */
+    val mediaHeight: Int = 196,
+    /** Corner radius of the large views. */
+    val wideCorner: Int = 42,
+    /** How long the large music view stays open without touching it. */
+    val mediaExpandSeconds: Int = 8,
     /** Animation when a foldable is opened or closed. */
     val foldAnimation: Boolean = true,
 )
@@ -51,6 +61,11 @@ object IslandSettings {
             ringer = p.getBoolean("ringer", d.ringer),
             hideLandscape = p.getBoolean("hideLandscape", d.hideLandscape),
             foldAnimation = p.getBoolean("foldAnimation", d.foldAnimation),
+            wideMaxWidth = p.getInt("wideMaxWidth", d.wideMaxWidth),
+            notifHeight = p.getInt("notifHeight", d.notifHeight),
+            mediaHeight = p.getInt("mediaHeight", d.mediaHeight),
+            wideCorner = p.getInt("wideCorner", d.wideCorner),
+            mediaExpandSeconds = p.getInt("mediaExpandSeconds", d.mediaExpandSeconds),
         )
     }
 
@@ -72,6 +87,11 @@ object IslandSettings {
             ?.putBoolean("ringer", c.ringer)
             ?.putBoolean("hideLandscape", c.hideLandscape)
             ?.putBoolean("foldAnimation", c.foldAnimation)
+            ?.putInt("wideMaxWidth", c.wideMaxWidth)
+            ?.putInt("notifHeight", c.notifHeight)
+            ?.putInt("mediaHeight", c.mediaHeight)
+            ?.putInt("wideCorner", c.wideCorner)
+            ?.putInt("mediaExpandSeconds", c.mediaExpandSeconds)
             ?.apply()
     }
 }

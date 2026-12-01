@@ -186,6 +186,31 @@ private fun SettingsScreen() {
                 }) { Text("Zurücksetzen") }
             }
 
+            Section("Große Ansicht") {
+                Text(
+                    "Benachrichtigungen und die große Musikansicht. Mit „Benachrichtigung“ und „Musik groß“ oben siehst du die Änderung sofort.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Dial("Maximale Breite", cfg.wideMaxWidth, 240..800, "dp") { v -> IslandSettings.update { it.copy(wideMaxWidth = v) } }
+                Text(
+                    "Höchstens so breit wie der Bildschirm. Große Werte = volle Breite, z. B. über den ganzen Innenbildschirm des Fold.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Dial("Höhe Benachrichtigung", cfg.notifHeight, 64..140, "dp") { v -> IslandSettings.update { it.copy(notifHeight = v) } }
+                Dial("Höhe Musikansicht", cfg.mediaHeight, 170..280, "dp") { v -> IslandSettings.update { it.copy(mediaHeight = v) } }
+                Dial("Eckenrundung", cfg.wideCorner, 12..48, "dp") { v -> IslandSettings.update { it.copy(wideCorner = v) } }
+                Dial("Musikansicht offen halten", cfg.mediaExpandSeconds, 4..30, "s") { v -> IslandSettings.update { it.copy(mediaExpandSeconds = v) } }
+                OutlinedButton(onClick = {
+                    val d = IslandConfig()
+                    IslandSettings.update {
+                        it.copy(
+                            wideMaxWidth = d.wideMaxWidth, notifHeight = d.notifHeight, mediaHeight = d.mediaHeight,
+                            wideCorner = d.wideCorner, mediaExpandSeconds = d.mediaExpandSeconds,
+                        )
+                    }
+                }) { Text("Große Ansicht zurücksetzen") }
+            }
+
             Text(
                 "Tippen auf die Island öffnet die Benachrichtigung bzw. die Musiksteuerung. Langes Drücken schließt sie.",
                 style = MaterialTheme.typography.bodySmall,

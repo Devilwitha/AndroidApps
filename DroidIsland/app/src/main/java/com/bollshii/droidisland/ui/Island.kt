@@ -109,15 +109,15 @@ fun IslandRoot(c: IslandController, onWidth: (Int) -> Unit = {}) {
         else -> Mode.IDLE
     }
     // On the wide inner screen of a Fold (or a tablet) a full-width island would look stretched.
-    val wideW = minOf(screenW - 16.dp, 440.dp)
+    val wideW = minOf(screenW - 16.dp, cfg.wideMaxWidth.dp)
     val idleW = cfg.idleWidth.dp
     val idleH = cfg.idleHeight.dp
     val (targetW, targetH) = when (mode) {
         Mode.IDLE -> idleW to idleH
         Mode.MEDIA_COMPACT -> (idleW + 120.dp) to idleH
         Mode.ALERT_COMPACT -> (idleW + 170.dp) to (idleH + 4.dp)
-        Mode.ALERT_WIDE -> wideW to 80.dp
-        Mode.MEDIA_EXPANDED -> wideW to 196.dp
+        Mode.ALERT_WIDE -> wideW to cfg.notifHeight.dp
+        Mode.MEDIA_EXPANDED -> wideW to cfg.mediaHeight.dp
     }
     // Springy, slightly overshooting size changes give the "liquid" feel.
     val sizeSpring = spring<Dp>(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow)
@@ -150,7 +150,10 @@ fun IslandRoot(c: IslandController, onWidth: (Int) -> Unit = {}) {
     // Scale via the size itself: graphicsLayer scale does not redraw reliably in the overlay window.
     val drawW = w * pop.value
     val drawH = h * pop.value
-    val drawCorner = minOf(drawH / 2, 42.dp)
+    // The small pill stays fully round; the corner setting is for the large views.
+    val isWide = mode == Mode.ALERT_WIDE || mode == Mode.MEDIA_EXPANDED
+    val cornerMax by animateDpAsState(if (isWide) cfg.wideCorner.dp else 100.dp, tween(300), label = "corner")
+    val drawCorner = minOf(drawH / 2, cornerMax)
     // Report the animated width (not the measured one) so the service can keep the island on screen.
     val density = LocalDensity.current
     SideEffect { onWidth(with(density) { drawW.roundToPx() }) }
