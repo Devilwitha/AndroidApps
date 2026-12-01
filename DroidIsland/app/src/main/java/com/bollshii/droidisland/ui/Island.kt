@@ -125,7 +125,6 @@ fun IslandRoot(c: IslandController, onWidth: (Int) -> Unit = {}) {
     val h by animateDpAsState(targetH, sizeSpring, label = "h")
     val hidden = mode == Mode.IDLE && !cfg.showIdle
     val alpha by animateFloatAsState(if (hidden) 0f else 1f, tween(250), label = "alpha")
-    val corner = minOf(h / 2, 42.dp)
 
     // Fold opened/closed: the island bursts out of the camera with a bouncy scale and a glow ring.
     val pop = remember { Animatable(1f) }
@@ -148,22 +147,22 @@ fun IslandRoot(c: IslandController, onWidth: (Int) -> Unit = {}) {
         }
     }
     val glowColor = if ((alert as? FoldAlert)?.opened == false) Color.White else Blue
+    // Scale via the size itself: graphicsLayer scale does not redraw reliably in the overlay window.
+    val drawW = w * pop.value
+    val drawH = h * pop.value
+    val drawCorner = minOf(drawH / 2, 42.dp)
     // Report the animated width (not the measured one) so the service can keep the island on screen.
     val density = LocalDensity.current
-    SideEffect { onWidth(with(density) { w.roundToPx() }) }
+    SideEffect { onWidth(with(density) { drawW.roundToPx() }) }
 
     Box(
         Modifier
             // requiredSize: never let the (possibly narrower) window frame squeeze the island.
-            .requiredSize(w, h)
-            .graphicsLayer {
-                this.alpha = alpha
-                scaleX = pop.value
-                scaleY = pop.value
-            }
-            .clip(RoundedCornerShape(corner))
+            .requiredSize(drawW, drawH)
+            .graphicsLayer { this.alpha = alpha }
+            .clip(RoundedCornerShape(drawCorner))
             .background(Color.Black)
-            .border(2.dp, glowColor.copy(alpha = glow.value * 0.9f), RoundedCornerShape(corner))
+            .border(2.dp, glowColor.copy(alpha = glow.value * 0.9f), RoundedCornerShape(drawCorner))
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { c.onTap() }, onLongPress = { c.onLongPress() })
             },
