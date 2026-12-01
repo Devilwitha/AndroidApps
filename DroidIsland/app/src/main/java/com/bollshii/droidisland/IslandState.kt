@@ -145,8 +145,8 @@ object IslandBus {
     /** Fold transition progress: 0 = just switched screens, 1 = settled on the camera. */
     val travel = MutableStateFlow(1f)
 
-    /** Demo of the fold transition (true = unfold) for phones without a hinge. */
-    val foldDemo = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+    /** Demo of the fold transition for phones without a hinge: (unfold?, slow-motion factor). */
+    val foldDemo = MutableSharedFlow<Pair<Boolean, Float>>(extraBufferCapacity = 1)
 
     @Volatile
     var controls: MediaControls? = null

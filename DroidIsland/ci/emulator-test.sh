@@ -38,11 +38,12 @@ sleep 3
 demo ringer; shot 5-lautlos 1.2
 sleep 3
 adb logcat -c || true
-demo unfold; shot 5b-aufklappen-1 0.1
-shot 5b-aufklappen-2 0.2
-shot 5b-aufklappen-3 0.4
+# Slow motion (6x), otherwise the transition is over before the first screenshot is taken.
+demo unfold-slow; shot 5b-aufklappen-1 0.3
+shot 5b-aufklappen-2 0.3
+shot 5b-aufklappen-3 0.3
 adb logcat -d > "$OUT/logcat-aufklappen.txt" || true
-sleep 2
+sleep 6
 demo media; shot 6-musik 1.5
 demo expand; shot 7-musik-gross 1.5
 sleep 9

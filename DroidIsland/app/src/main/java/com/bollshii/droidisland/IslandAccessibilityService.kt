@@ -110,11 +110,11 @@ class IslandAccessibilityService : AccessibilityService() {
         attach()
         scope.launch { IslandSettings.config.collect { updatePosition() } }
         scope.launch {
-            IslandBus.foldDemo.collect { opened ->
+            IslandBus.foldDemo.collect { (opened, slow) ->
                 // Pretend the camera was a third of the screen to the side.
                 val side = (if (opened) -1 else 1) * screenWidth * 0.3f
-                if (opened) veil?.play()
-                startTravel(anchorX + side, anchorY.toFloat())
+                if (opened) veil?.play(slow)
+                startTravel(anchorX + side, anchorY.toFloat(), slow)
             }
         }
         val filter = IntentFilter().apply {
@@ -203,7 +203,7 @@ class IslandAccessibilityService : AccessibilityService() {
      * Fold opened/closed: the island glides fluidly from where the old screen's camera was to the new
      * camera - translucent at first, stretched like a drop while moving (see IslandRoot), then solid.
      */
-    private fun startTravel(fromX: Float, fromY: Float) {
+    private fun startTravel(fromX: Float, fromY: Float, slow: Float = 1f) {
         travel?.cancel()
         travelX = fromX
         travelY = fromY
@@ -212,7 +212,7 @@ class IslandAccessibilityService : AccessibilityService() {
         val ease = OvershootInterpolator(0.9f)
         travel = ValueAnimator.ofFloat(0f, 1f).apply {
             startDelay = 120 // the new screen is just turning on
-            duration = 900
+            duration = (900 * slow).toLong()
             interpolator = LinearInterpolator()
             addUpdateListener { a ->
                 val t = a.animatedValue as Float

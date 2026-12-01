@@ -41,7 +41,9 @@ object Demo {
                 ChargingAlert(ctx.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), true)
             )
             "ringer" -> IslandBus.alerts.tryEmit(RingerAlert(silent = true, vibrate = false))
-            "unfold", "fold" -> IslandBus.foldDemo.tryEmit(type == "unfold")
+            "unfold", "fold" -> IslandBus.foldDemo.tryEmit((type == "unfold") to 1f)
+            // Slow motion, so the CI emulator (slow screenshots) can capture the transition.
+            "unfold-slow" -> IslandBus.foldDemo.tryEmit(true to 6f)
             "media" -> startDemoMedia()
             "expand" -> {
                 if (IslandBus.media.value == null) startDemoMedia()
