@@ -38,9 +38,9 @@ sleep 3
 demo ringer; shot 5-lautlos 1.2
 sleep 3
 adb logcat -c || true
-demo unfold; shot 5b-aufklappen-1 0.4
-shot 5b-aufklappen-2 0.6
-shot 5b-aufklappen-3 1.0
+demo unfold; shot 5b-aufklappen-1 0.1
+shot 5b-aufklappen-2 0.2
+shot 5b-aufklappen-3 0.4
 adb logcat -d > "$OUT/logcat-aufklappen.txt" || true
 sleep 2
 demo media; shot 6-musik 1.5

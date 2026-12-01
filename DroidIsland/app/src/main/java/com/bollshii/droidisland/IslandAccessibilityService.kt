@@ -48,6 +48,7 @@ class IslandAccessibilityService : AccessibilityService() {
     private var owner: OverlayOwner? = null
     private val scope = MainScope()
     private lateinit var controller: IslandController
+    private var veil: FoldVeil? = null
     private val main = Handler(Looper.getMainLooper())
 
     /** Whether the island is on a large screen (opened Fold); null until first measured. */
@@ -105,12 +106,14 @@ class IslandAccessibilityService : AccessibilityService() {
         IslandSettings.init(this)
         wm = getSystemService(WindowManager::class.java)
         controller = IslandController(scope, ::openIntent)
+        veil = FoldVeil(this, wm)
         attach()
         scope.launch { IslandSettings.config.collect { updatePosition() } }
         scope.launch {
             IslandBus.foldDemo.collect { opened ->
                 // Pretend the camera was a third of the screen to the side.
                 val side = (if (opened) -1 else 1) * screenWidth * 0.3f
+                if (opened) veil?.play()
                 startTravel(anchorX + side, anchorY.toFloat())
             }
         }
@@ -175,6 +178,7 @@ class IslandAccessibilityService : AccessibilityService() {
         anchorY = maxOf(0, baseY + (offY * density).toInt())
         if (wasLarge != null && wasLarge != isLarge && prevW > 0 && shouldAnimateFold(opened = isLarge)) {
             // Same relative spot on the new screen (the outer camera is centered), then glide to the new camera.
+            if (isLarge) veil?.play() // screen content flows in from the hinge
             startTravel(prevX * screenW / prevW, prevY)
         }
         if (travel?.isRunning != true) {
@@ -294,6 +298,7 @@ class IslandAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         IslandBus.serviceRunning = false
         travel?.cancel()
+        veil?.stop()
         try {
             getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
         } catch (_: Exception) {
