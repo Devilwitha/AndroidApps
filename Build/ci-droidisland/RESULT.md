@@ -1,6 +1,6 @@
 # CI-Ergebnis DroidIsland
 
-Commit 18b999d · 2026-12-01 22:21 UTC · Android 14 Emulator (Pixel 6)
+Commit f71590f · 2026-12-01 22:43 UTC · Android 14 Emulator (Pixel 6)
 
 **Status: OK**
 
@@ -13,7 +13,9 @@ Screenshots:
 - 3-benachrichtigung.png
 - 4-laden.png
 - 5-lautlos.png
-- 5b-aufklappen.png
+- 5b-aufklappen-1.png
+- 5b-aufklappen-2.png
+- 5b-aufklappen-3.png
 - 6-musik.png
 - 7-musik-gross.png
 - 8-echte-benachrichtigung.png
