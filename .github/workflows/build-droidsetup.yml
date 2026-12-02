@@ -55,7 +55,7 @@ jobs:
           path: Build/DroidSetup.exe
 
       - name: EXE nach Build/ committen
-        if: ${{ github.event_name == 'push' }}
+        if: ${{ github.event_name != 'pull_request' }}
         shell: bash
         run: |
           git checkout -- DroidSetup/DroidSetup.cs

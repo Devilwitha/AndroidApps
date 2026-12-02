@@ -67,7 +67,7 @@ jobs:
           path: Build/DroidIsland.apk
 
       - name: APK nach Build/ committen
-        if: ${{ env.DROIDAGENT_KEYSTORE_FILE != '' && github.event_name == 'push' }}
+        if: ${{ env.DROIDAGENT_KEYSTORE_FILE != '' && github.event_name != 'pull_request' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -80,7 +80,7 @@ jobs:
           done
 
       - name: Build-Fehler nach Build/ci-droidisland committen
-        if: failure() && github.event_name == 'push'
+        if: failure() && github.event_name != 'pull_request'
         run: |
           mkdir -p Build/ci-droidisland
           {
@@ -165,7 +165,7 @@ jobs:
           path: Build/ci-droidisland/
 
       - name: Ergebnis nach Build/ci-droidisland committen
-        if: always() && github.event_name == 'push'
+        if: always() && github.event_name != 'pull_request'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

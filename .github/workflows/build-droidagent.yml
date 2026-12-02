@@ -68,7 +68,7 @@ jobs:
           exit ${PIPESTATUS[0]}
 
       - name: Build-Fehler nach Build/ci committen
-        if: failure() && github.event_name == 'push'
+        if: failure() && github.event_name != 'pull_request'
         run: |
           mkdir -p Build/ci
           {
@@ -210,7 +210,7 @@ jobs:
             DroidAgent/app/build/reports/androidTests/
 
       - name: Ergebnis nach Build/ci committen
-        if: always() && github.event_name == 'push'
+        if: always() && github.event_name != 'pull_request'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

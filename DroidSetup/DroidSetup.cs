@@ -309,15 +309,19 @@ namespace DroidSetup
         public static Asset LatestOwn(string tagPrefix, string apkName, string token)
         {
             var releases = Json(GetString("https://api.github.com/repos/" + Repo + "/releases?per_page=50", token)) as object[];
+            // GitHub does not list releases strictly by version: take the highest build number.
+            Asset best = null;
             if (releases != null)
             {
                 foreach (Dictionary<string, object> r in releases)
                 {
+                    if (r.ContainsKey("draft") && true.Equals(r["draft"])) continue;
                     if (!Convert.ToString(r["tag_name"]).StartsWith(tagPrefix + "-v")) continue;
                     var a = Assets(r).FirstOrDefault(x => x.Name == apkName);
-                    if (a != null) return a;
+                    if (a != null && (best == null || a.Build > best.Build)) best = a;
                 }
             }
+            if (best != null) return best;
             throw new Exception("Keine Version von " + apkName + " auf GitHub gefunden.");
         }
 
