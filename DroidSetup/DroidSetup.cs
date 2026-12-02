@@ -32,6 +32,24 @@ namespace DroidSetup
         // Replaced by the GitHub workflow with the run number.
         public const string Build = "0";
 
+        // Read-only GitHub token (GitHub secret UPDATE_TOKEN), reversed + Base64, filled in by the workflow only.
+        const string EmbeddedTokenEnc = "";
+
+        public static string EmbeddedToken
+        {
+            get
+            {
+                if (EmbeddedTokenEnc.Length == 0) return "";
+                try
+                {
+                    var chars = Encoding.UTF8.GetString(Convert.FromBase64String(EmbeddedTokenEnc)).ToCharArray();
+                    Array.Reverse(chars);
+                    return new string(chars).Trim();
+                }
+                catch { return ""; }
+            }
+        }
+
         [STAThread]
         static void Main()
         {
@@ -502,6 +520,7 @@ namespace DroidSetup
             token.Margin = new Padding(3, 4, 3, 3);
             token.Text = Store.Token;
             token.Leave += (s, e) => Store.Token = token.Text.Trim();
+            if (Program.EmbeddedToken.Length > 0) SetCue(token, "eingebaut – nur für eigenen Token ausfüllen");
             var link = new LinkLabel { Text = "Token erstellen", AutoSize = true, Margin = new Padding(3, 7, 3, 3) };
             link.LinkClicked += (s, e) => Process.Start("https://github.com/settings/personal-access-tokens/new");
             src2.Controls.Add(srcGithub);
@@ -510,9 +529,10 @@ namespace DroidSetup
             col.Controls.Add(src2);
             bool haveLocal = File.Exists(Path.Combine(folder.Text, "DroidAgent.apk")) || File.Exists(Path.Combine(folder.Text, "DroidIsland.apk"));
             srcFolder.Checked = haveLocal;
-            srcGithub.Checked = !haveLocal;
+            srcGithub.Checked = !haveLocal || Program.EmbeddedToken.Length > 0;
+            srcFolder.Checked = !srcGithub.Checked;
             col.Controls.Add(Hint("Termux kommt immer direkt von GitHub (termux/termux-app). Für DroidAgent/DroidIsland von GitHub braucht es einen Token, " +
-                "solange das Repo privat ist (Fine-grained, nur dieses Repo, Contents: Read-only). Er wird verschlüsselt nur auf diesem PC gespeichert."));
+                "solange das Repo privat ist – in den GitHub-Builds ist er eingebaut. Ein eigener Token (Fine-grained, nur dieses Repo, Contents: Read-only) hat Vorrang und wird verschlüsselt nur auf diesem PC gespeichert."));
 
             var buttons = Row();
             buttons.Controls.Add(Btn("1. Apps installieren", () => Busy("Installieren", InstallSelected)));
@@ -637,6 +657,13 @@ namespace DroidSetup
 
         string S() { return serial == null ? "" : "-s " + serial + " "; }
 
+        /// <summary>Own token from the field, otherwise the one built in by the workflow.</summary>
+        string Tok()
+        {
+            string own = Ui(() => token.Text.Trim());
+            return own.Length > 0 ? own : Program.EmbeddedToken;
+        }
+
         void NeedDevice()
         {
             if (adb.Exe == null) throw new Exception("ADB fehlt.");
@@ -750,7 +777,7 @@ namespace DroidSetup
             Net.Asset a;
             try
             {
-                a = Net.LatestOwn("droidsetup", "DroidSetup.exe", Ui(() => token.Text.Trim()));
+                a = Net.LatestOwn("droidsetup", "DroidSetup.exe", Tok());
             }
             catch (Exception e)
             {
@@ -780,7 +807,7 @@ namespace DroidSetup
             string exe = Application.ExecutablePath;
             string fresh = exe + ".new", old = exe + ".old";
             Log("Lade DroidSetup 1.0." + a.Build + " …");
-            Net.Download(a.ApiUrl, fresh, Ui(() => token.Text.Trim()), "application/octet-stream", p => Log("  " + p + " %"));
+            Net.Download(a.ApiUrl, fresh, Tok(), "application/octet-stream", p => Log("  " + p + " %"));
             if (new FileInfo(fresh).Length < 10000) throw new Exception("Download unvollständig.");
             if (File.Exists(old)) File.Delete(old);
             File.Move(exe, old);
@@ -817,8 +844,8 @@ namespace DroidSetup
             Log("» Nach Updates suchen");
             CheckSelfUpdate(false);
             if (adb.Exe == null || serial == null) { Log("  Kein Gerät verbunden – App-Versionen auf dem Handy nicht geprüft."); return; }
-            string tok = Ui(() => token.Text.Trim());
-            Store.Token = tok;
+            string tok = Tok();
+            Store.Token = Ui(() => token.Text.Trim());
             var outdated = new List<string>();
             foreach (var app in new[] { new[] { "DroidAgent", AgentPkg }, new[] { "DroidIsland", IslandPkg } })
             {
@@ -870,8 +897,8 @@ namespace DroidSetup
         {
             bool fromGithub = Ui(() => srcGithub.Checked);
             string dir = Ui(() => folder.Text.Trim());
-            string tok = Ui(() => token.Text.Trim());
-            Store.Token = tok;
+            string tok = Tok();
+            Store.Token = Ui(() => token.Text.Trim());
             if (label == "Termux" || label == "Termux:API")
             {
                 string localName = label == "Termux" ? "termux-app" : "termux-api";

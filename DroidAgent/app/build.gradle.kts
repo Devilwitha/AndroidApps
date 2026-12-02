@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -18,6 +19,10 @@ android {
         val ciBuild = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
         versionCode = ciBuild ?: 1
         versionName = "1.0" + (ciBuild?.let { ".$it" } ?: "")
+        // Read-only GitHub token for the in-app updater: GitHub secret UPDATE_TOKEN, injected by CI only (never in git).
+        // Stored reversed + Base64 so it is not a plain token string in the APK.
+        val updateToken = System.getenv("UPDATE_TOKEN").orEmpty().trim()
+        resValue("string", "update_token_enc", Base64.getEncoder().encodeToString(updateToken.reversed().toByteArray()))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

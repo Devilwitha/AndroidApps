@@ -33,7 +33,20 @@ class Updater(context: Context, private val tagPrefix: String, private val apkNa
     private val ctx = context.applicationContext
     private val prefs = ctx.getSharedPreferences("updater", Context.MODE_PRIVATE)
 
-    /** Read-only GitHub token – only needed while the repo is private. */
+    /** Token built into the app by CI (GitHub secret UPDATE_TOKEN); empty in local builds. */
+    private val builtInToken: String = try {
+        val id = context.resources.getIdentifier("update_token_enc", "string", context.packageName)
+        if (id == 0) "" else String(android.util.Base64.decode(context.getString(id), android.util.Base64.DEFAULT)).reversed().trim()
+    } catch (_: Exception) {
+        ""
+    }
+
+    val hasBuiltInToken: Boolean get() = builtInToken.isNotBlank()
+
+    /** The user's own token wins over the built-in one. */
+    private val effectiveToken: String get() = token.ifBlank { builtInToken }
+
+    /** Own read-only GitHub token – only needed while the repo is private and no token is built in. */
     var token: String
         get() = prefs.getString("token", "") ?: ""
         set(v) = prefs.edit().putString("token", v.trim()).apply()
@@ -129,7 +142,7 @@ class Updater(context: Context, private val tagPrefix: String, private val apkNa
             conn.setRequestProperty("Accept", accept)
             conn.setRequestProperty("User-Agent", "AndroidApps-Updater")
             conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-            if (url.host == "api.github.com" && token.isNotBlank()) conn.setRequestProperty("Authorization", "Bearer $token")
+            if (url.host == "api.github.com" && effectiveToken.isNotBlank()) conn.setRequestProperty("Authorization", "Bearer $effectiveToken")
             val code = try {
                 conn.responseCode
             } catch (e: IOException) {
@@ -146,7 +159,7 @@ class Updater(context: Context, private val tagPrefix: String, private val apkNa
                     conn.disconnect()
                     throw IOException(
                         when {
-                            code == 404 && token.isBlank() -> "Das Repo ist privat: unten einen GitHub-Token eintragen (oder das Repo öffentlich machen)."
+                            code == 404 && effectiveToken.isBlank() -> "Das Repo ist privat: unten einen GitHub-Token eintragen (oder das Repo öffentlich machen)."
                             code == 404 -> "Der Token hat keinen Zugriff auf $REPO (Berechtigung „Contents: Read“ nötig)."
                             code == 401 -> "GitHub-Token ungültig oder abgelaufen."
                             code == 403 || code == 429 -> "GitHub-Limit erreicht – bitte später erneut versuchen."

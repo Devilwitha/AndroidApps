@@ -45,7 +45,7 @@ fun UpdatePanel(updater: Updater) {
     var progress by remember { mutableStateOf<Float?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var token by remember { mutableStateOf(updater.token) }
-    var showToken by remember { mutableStateOf(updater.token.isBlank()) }
+    var showToken by remember { mutableStateOf(updater.token.isBlank() && !updater.hasBuiltInToken) }
     var autoCheck by remember { mutableStateOf(updater.autoCheck) }
     val installStatus by Updater.installStatus.collectAsState()
 
@@ -118,7 +118,7 @@ fun UpdatePanel(updater: Updater) {
             OutlinedTextField(
                 value = token,
                 onValueChange = { token = it.trim(); updater.token = token },
-                label = { Text("GitHub-Token (nur bei privatem Repo)") },
+                label = { Text(if (updater.hasBuiltInToken) "Eigener GitHub-Token (optional)" else "GitHub-Token (nur bei privatem Repo)") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -137,7 +137,12 @@ fun UpdatePanel(updater: Updater) {
                 }
             }) { Text("Token auf GitHub erstellen") }
         } else {
-            TextButton(onClick = { showToken = true }) { Text("GitHub-Token ändern") }
+            if (updater.hasBuiltInToken && token.isBlank()) {
+                Text("Der Zugang zu GitHub ist in die App eingebaut.", style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = { showToken = true }) {
+                Text(if (token.isBlank()) "Eigenen GitHub-Token verwenden" else "GitHub-Token ändern")
+            }
         }
     }
 }

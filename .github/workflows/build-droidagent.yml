@@ -58,6 +58,7 @@ jobs:
       - name: APK bauen
         working-directory: DroidAgent
         env:
+          UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
           DROIDAGENT_KEYSTORE_PASSWORD: ${{ secrets.DROIDAGENT_KEYSTORE_PASSWORD }}
           DROIDAGENT_KEY_ALIAS: ${{ secrets.DROIDAGENT_KEY_ALIAS }}
           DROIDAGENT_KEY_PASSWORD: ${{ secrets.DROIDAGENT_KEY_PASSWORD }}
