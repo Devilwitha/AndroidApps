@@ -1,2 +1,0 @@
-Standard-Assistent: ja (com.bollshii.droidagent)
-Aktivierungswort mit Auftrag: Fenster geöffnet, kein Absturz.

@@ -1,31 +1,8 @@
 # CI-Ergebnis DroidAgent
 
-Commit 18b999d · 2026-12-01 22:32 UTC · Android 14 Emulator (Pixel 6)
+Commit c3f13d5 · 2026-12-02 17:24 UTC · Android 14 Emulator (Pixel 6)
 
-**Status: OK**
+**Status: UNVOLLSTÄNDIG** – das Test-Skript lief nicht: Der Emulator ist nicht gestartet oder der Lauf wurde abgebrochen.
 
-App läuft nach dem Start (kein Absturz).
+App-Start nicht geprüft.
 
-Standard-Assistent: ja (com.bollshii.droidagent)
-Aktivierungswort mit Auftrag: Fenster geöffnet, kein Absturz.
-
-tests=18 failures=0 errors=0 skipped=1 
-
-- ApiTest.realAgentCreatesFile
-- ApiTest.agentLoopReachesApi
-- ApiTest.invalidKeyIsRejectedByApi
-- ToolsTest.toolSchemasBuildWithSdk
-- ToolsTest.fileRoundTrip
-- ToolsTest.shellLogcatDeviceApps
-- ToolsTest.invalidInputIsReportedAsError
-- UiTest.allTabsRender
-- UiTest.renderLauncherIcon
-- VoiceTests.codeAndMarkdownAreNotReadAloud
-- VoiceTests.wakeWordIsRecognizedInManySpellings
-- VoiceTests.ordinaryTalkDoesNotWakeTheAssistant
-- VoiceTests.listNumbersDoNotCutSentences
-- VoiceTests.wakeWordServiceStartsAndStops
-- VoiceTests.restartIsPlannedDaysAheadAtTheChosenHour
-- VoiceTests.autoModeIsTheDefault
-- VoiceTests.speakerFinishesSpeaking
-- VoiceTests.streamedTextIsSpokenSentenceBySentence

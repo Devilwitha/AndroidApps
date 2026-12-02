@@ -1,1 +1,0 @@
-App läuft nach dem Start (kein Absturz).
