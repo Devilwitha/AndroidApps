@@ -1013,7 +1013,7 @@ namespace DroidSetup
             Step("Über anderen Apps anzeigen", "appops set " + p + " SYSTEM_ALERT_WINDOW allow");
             Step("Einstellungen ändern", "appops set " + p + " WRITE_SETTINGS allow");
             Step("Akku-Optimierung aus", "dumpsys deviceidle whitelist +" + p);
-            if (Installed(TermuxPkg)) Step("Termux steuern (RUN_COMMAND)", "pm grant " + p + " com.termux.permission.RUN_COMMAND");
+            if (Installed(TermuxPkg)) GrantTermuxPermission();
             else Log("  – Termux nicht installiert, Termux-Recht übersprungen");
             Shell("am force-stop " + p);
             Log("  DroidAgent wurde beendet, damit die Rechte greifen – einfach neu öffnen.");
@@ -1056,6 +1056,31 @@ namespace DroidSetup
             }
         }
 
+        const string TermuxHome = "/data/data/com.termux/files/home";
+        const string TermuxPrefix = "/data/data/com.termux/files/usr";
+
+        /// <summary>Runs a bash command as the Termux app (run-as works with the debug builds from GitHub).</summary>
+        AdbResult TermuxRun(string bash, int timeoutMs = 120000)
+        {
+            if (bash.Contains("'") || bash.Contains("\"")) throw new ArgumentException("Keine Anführungszeichen im Termux-Befehl");
+            string env = "env -i HOME=" + TermuxHome + " PREFIX=" + TermuxPrefix + " PATH=" + TermuxPrefix + "/bin TMPDIR=" + TermuxPrefix +
+                         "/tmp LANG=en_US.UTF-8 TERM=dumb DEBIAN_FRONTEND=noninteractive";
+            return adb.Run(S() + "shell run-as " + TermuxPkg + " " + env + " " + TermuxPrefix + "/bin/bash -c '" + bash + "'", timeoutMs);
+        }
+
+        /// <summary>Grants DroidAgent the Termux permission and checks that it really is granted.</summary>
+        bool GrantTermuxPermission()
+        {
+            Shell("pm grant " + AgentPkg + " com.termux.permission.RUN_COMMAND");
+            bool ok = Shell("dumpsys package " + AgentPkg + " | grep com.termux.permission.RUN_COMMAND").Output.Contains("granted=true");
+            if (ok) { Log("  ✓ DroidAgent darf Termux steuern"); return true; }
+            int build = InstalledBuild(AgentPkg);
+            Log("  ✗ DroidAgent darf Termux noch nicht steuern" + (build > 0 && build < 22
+                ? " – DroidAgent 1.0." + build + " ist zu alt (Termux-Unterstützung ab 1.0.22). Erst aktualisieren („Nach Updates suchen“), dann Schritt 4 wiederholen."
+                : " – Termux muss vor DroidAgent installiert sein. DroidAgent neu installieren oder in DroidAgent → Einstellungen → Termux & ADB „Termux-Zugriff erlauben“."));
+            return false;
+        }
+
         void SetupTermux()
         {
             NeedDevice();
@@ -1065,46 +1090,87 @@ namespace DroidSetup
                 Install("Termux");
                 if (!Installed(TermuxPkg)) throw new Exception("Termux konnte nicht installiert werden.");
             }
-            if (Installed(AgentPkg)) Step("DroidAgent darf Termux steuern", "pm grant " + AgentPkg + " com.termux.permission.RUN_COMMAND");
+            if (Installed(AgentPkg)) GrantTermuxPermission();
+            else Log("  – DroidAgent nicht installiert");
             Step("Termux: Akku-Optimierung aus", "dumpsys deviceidle whitelist +" + TermuxPkg);
 
             Log("  Starte Termux …");
             Shell("input keyevent 224"); // wake up
             Shell("am start -n com.termux/.app.TermuxActivity");
-            // Debug builds from GitHub allow run-as: wait exactly until the first-start setup is done.
             bool runAs = Shell("run-as " + TermuxPkg + " id").Output.Contains("uid=");
-            if (runAs)
+            if (!runAs)
             {
-                Log("  Warte, bis Termux die Ersteinrichtung abgeschlossen hat …");
-                for (int i = 0; i < 90; i++)
+                SetupTermuxByTyping();
+                return;
+            }
+            Log("  Warte, bis Termux die Ersteinrichtung abgeschlossen hat …");
+            bool ready = false;
+            for (int i = 0; i < 120 && !ready; i++)
+            {
+                ready = Shell("run-as " + TermuxPkg + " ls " + TermuxPrefix + "/bin/apt").Ok;
+                if (!ready) Thread.Sleep(1000);
+            }
+            if (!ready) throw new Exception("Termux hat die Ersteinrichtung nicht abgeschlossen. Termux am Handy öffnen, warten bis die Eingabezeile erscheint, dann Schritt 4 wiederholen.");
+
+            var props = TermuxRun("mkdir -p ~/.termux && (grep -q ^allow-external-apps ~/.termux/termux.properties 2>/dev/null || echo allow-external-apps=true >> ~/.termux/termux.properties) && grep allow-external-apps ~/.termux/termux.properties");
+            Log((props.Output.Contains("allow-external-apps=true") ? "  ✓ " : "  ✗ ") + "Termux erlaubt Befehle von DroidAgent" + (props.Ok ? "" : " – " + FirstLine(props.Output)));
+
+            if (!TermuxRun("command -v adb").Ok)
+            {
+                Log("  Installiere adb in Termux (android-tools, dauert 1–3 Minuten) …");
+                var inst = TermuxRun("apt-get update -q && apt-get install -y -q -o Dpkg::Options::=--force-confnew android-tools", 900000);
+                if (!TermuxRun("command -v adb").Ok)
                 {
-                    if (Shell("run-as " + TermuxPkg + " ls files/usr/bin/bash").Ok) break;
-                    Thread.Sleep(1000);
+                    Log("  ✗ Installation fehlgeschlagen:");
+                    Log(string.Join("\n", inst.Output.Split('\n').Reverse().Take(12).Reverse()));
+                    Log("    Von Hand in Termux: pkg install -y android-tools");
+                    return;
                 }
-                Thread.Sleep(2000);
             }
-            else
-            {
-                Log("  Warte 25 s auf die Ersteinrichtung von Termux …");
-                Thread.Sleep(25000);
-            }
+            Log("  ✓ adb ist in Termux installiert");
 
             Log("  Schalte ADB über TCP (Port 5555) ein …");
-            var t = adb.Run(S() + "tcpip 5555", 30000);
-            LogResult(t);
+            LogResult(adb.Run(S() + "tcpip 5555", 30000));
             Thread.Sleep(3000);
             adb.Run(S() + "wait-for-device", 30000);
 
-            Log("  Tippe die Einrichtung in Termux ein …");
+            Log("  Termux verbindet sich mit dem Handy – jetzt am Handy bei „USB-Debugging zulassen?“");
+            Log("  „Immer zulassen“ ankreuzen und „Zulassen“ tippen.");
+            TermuxRun("adb start-server >/dev/null 2>&1; adb connect 127.0.0.1:5555", 30000);
+            bool connected = false;
+            for (int i = 0; i < 45 && !connected; i++)
+            {
+                Thread.Sleep(2000);
+                var d = TermuxRun("adb connect 127.0.0.1:5555 >/dev/null 2>&1; adb devices", 20000).Output;
+                connected = d.Split('\n').Any(l => l.StartsWith("127.0.0.1:5555") && l.TrimEnd().EndsWith("device"));
+            }
+            if (connected)
+            {
+                var who = TermuxRun("adb -s 127.0.0.1:5555 shell id -un", 20000).Output.Trim();
+                Log("  ✓ Termux hat ADB-Rechte (Benutzer: " + who + ")");
+                Log("  Fertig. In DroidAgent → Einstellungen → Termux & ADB „Verbindung testen“.");
+            }
+            else
+            {
+                Log("  ✗ Termux ist nicht mit ADB verbunden. Wurde die Abfrage am Handy bestätigt? Schritt 4 einfach wiederholen.");
+            }
+            Log("  Hinweis: Nach einem Neustart des Handys ist Port 5555 wieder zu – dann hier Schritt 4 erneut ausführen.");
+        }
+
+        /// <summary>Fallback for Termux builds without run-as (F-Droid / Play): type the setup into Termux.</summary>
+        void SetupTermuxByTyping()
+        {
+            Log("  Termux erlaubt kein run-as (keine GitHub-Version) – tippe die Einrichtung ein …");
+            Thread.Sleep(25000);
+            LogResult(adb.Run(S() + "tcpip 5555", 30000));
+            Thread.Sleep(3000);
+            adb.Run(S() + "wait-for-device", 30000);
             Shell("am start -n com.termux/.app.TermuxActivity");
             Thread.Sleep(1500);
             TypeLine("mkdir -p ~/.termux && echo allow-external-apps=true >> ~/.termux/termux.properties; termux-reload-settings; " +
                      "pkg install -y android-tools && adb connect 127.0.0.1:5555 && adb devices");
-            Log("  ✓ Befehl an Termux gesendet. Jetzt am Handy:");
-            Log("    1. Warten, bis Termux android-tools installiert hat (ca. 1 Minute).");
-            Log("    2. Bei „USB-Debugging zulassen?“ „Immer von diesem Computer zulassen“ ankreuzen und „Zulassen“ tippen.");
-            Log("    3. In DroidAgent → Einstellungen → Termux & ADB → „Verbindung testen“.");
-            Log("  Hinweis: Nach einem Neustart des Handys ist Port 5555 wieder zu – dann hier „ADB-WLAN (tcpip 5555)“ im Terminal-Tab drücken.");
+            Log("  Befehl an Termux gesendet. Am Handy warten, bis android-tools installiert ist, dann die Abfrage");
+            Log("  „USB-Debugging zulassen?“ mit „Immer zulassen“ bestätigen. Hat das Tippen nicht geklappt: den Befehl oben von Hand in Termux eingeben.");
         }
 
         void DeviceInfo()
