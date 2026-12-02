@@ -248,6 +248,19 @@ namespace DroidSetup
 
         public static void Download(string url, string file, string token, string accept, Action<int> progress)
         {
+            for (int attempt = 1; ; attempt++)
+            {
+                try { DownloadOnce(url, file, token, accept, progress); return; }
+                catch (Exception e)
+                {
+                    if (attempt >= 3 || e.Message.Contains("401") || e.Message.Contains("404")) throw;
+                    Thread.Sleep(2000 * attempt);
+                }
+            }
+        }
+
+        static void DownloadOnce(string url, string file, string token, string accept, Action<int> progress)
+        {
             string tmp = file + ".part";
             using (var resp = Open(url, token, accept))
             using (var input = resp.GetResponseStream())
@@ -310,24 +323,36 @@ namespace DroidSetup
             }
         }
 
-        /// <summary>Newest release of this repo whose tag starts with prefix and that has the APK.</summary>
-        public static Asset LatestOwn(string tagPrefix, string apkName, string token)
+        /// <summary>Newest release of this repo whose tag starts with prefix and that has the file.</summary>
+        public static Asset LatestOwn(string tagPrefix, string fileName, string token)
         {
-            var releases = Json(GetString("https://api.github.com/repos/" + Repo + "/releases?per_page=50", token)) as object[];
-            // GitHub does not list releases strictly by version: take the highest build number.
-            Asset best = null;
-            if (releases != null)
+            // GitHub's release list can lag behind by hours; the tags are always current. So: newest tags
+            // first, then fetch exactly that release.
+            var refs = Json(GetString("https://api.github.com/repos/" + Repo + "/git/matching-refs/tags/" + tagPrefix + "-v", token)) as object[];
+            var tags = new List<KeyValuePair<int, string>>();
+            if (refs != null)
             {
-                foreach (Dictionary<string, object> r in releases)
+                foreach (Dictionary<string, object> r in refs)
                 {
-                    if (r.ContainsKey("draft") && true.Equals(r["draft"])) continue;
-                    if (!Convert.ToString(r["tag_name"]).StartsWith(tagPrefix + "-v")) continue;
-                    var a = Assets(r).FirstOrDefault(x => x.Name == apkName);
-                    if (a != null && (best == null || a.Build > best.Build)) best = a;
+                    string tag = Convert.ToString(r["ref"]).Replace("refs/tags/", "");
+                    if (!tag.StartsWith(tagPrefix + "-v")) continue;
+                    int b = BuildOf(tag);
+                    if (b > 0) tags.Add(new KeyValuePair<int, string>(b, tag));
                 }
             }
-            if (best != null) return best;
-            throw new Exception("Keine Version von " + apkName + " auf GitHub gefunden.");
+            Exception last = null;
+            foreach (var t in tags.OrderByDescending(x => x.Key).Take(8))
+            {
+                Dictionary<string, object> rel;
+                try { rel = Json(GetString("https://api.github.com/repos/" + Repo + "/releases/tags/" + t.Value, token)) as Dictionary<string, object>; }
+                catch (Exception e) { last = e; continue; } // tag without release (build still running or failed)
+                if (rel == null || (rel.ContainsKey("draft") && true.Equals(rel["draft"]))) continue;
+                var a = Assets(rel).FirstOrDefault(x => x.Name == fileName);
+                if (a != null) return a;
+            }
+            if (tags.Count == 0) throw new Exception("Keine Version von " + fileName + " auf GitHub gefunden.");
+            if (last != null && last.Message.Contains("Token")) throw last;
+            throw new Exception("Kein fertiges Release von " + fileName + " auf GitHub gefunden.");
         }
 
         /// <summary>Latest release asset of a public repository (Termux) that matches.</summary>

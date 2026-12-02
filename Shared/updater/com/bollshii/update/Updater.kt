@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -63,23 +64,32 @@ class Updater(context: Context, private val tagPrefix: String, private val apkNa
 
     /** The newest release of this app, or null if there is none. Throws IOException with a readable message. */
     fun latest(): Release? {
-        val arr = JSONArray(request("$API/releases?per_page=50").use { it.inputStream.bufferedReader().readText() })
-        var best: Release? = null
-        for (i in 0 until arr.length()) {
-            val r = arr.getJSONObject(i)
+        // GitHub's release list can lag behind by hours; the tags are always current. So: newest tags
+        // first, then fetch exactly that release.
+        val refs = JSONArray(read("$API/git/matching-refs/tags/$tagPrefix-v"))
+        val tags = (0 until refs.length()).mapNotNull { i ->
+            val tag = refs.getJSONObject(i).optString("ref").removePrefix("refs/tags/")
+            if (!tag.startsWith("$tagPrefix-v")) null else tag.substringAfterLast('.').toIntOrNull()?.let { it to tag }
+        }.sortedByDescending { it.first }
+        var lastError: IOException? = null
+        for ((build, tag) in tags.take(8)) {
+            val r = try {
+                JSONObject(read("$API/releases/tags/$tag"))
+            } catch (e: IOException) {
+                lastError = e // tag without release (build still running or failed)
+                continue
+            }
             if (r.optBoolean("draft")) continue
-            val tag = r.optString("tag_name")
-            if (!tag.startsWith("$tagPrefix-v")) continue
-            val build = tag.substringAfterLast('.').toIntOrNull() ?: continue
             val assets = r.getJSONArray("assets")
             val asset = (0 until assets.length()).map { assets.getJSONObject(it) }
                 .firstOrNull { it.optString("name") == apkName } ?: continue
-            if (best == null || build > best.build) {
-                best = Release(build, r.optString("name", tag), r.optString("body", ""), asset.getString("url"), asset.optLong("size"))
-            }
+            return Release(build, r.optString("name", tag), r.optString("body", ""), asset.getString("url"), asset.optLong("size"))
         }
-        return best
+        if (lastError != null && lastError.message.orEmpty().contains("Token")) throw lastError
+        return null
     }
+
+    private fun read(url: String): String = request(url).use { it.inputStream.bufferedReader().readText() }
 
     /** Downloads the APK of [r] into the cache. [onProgress] gets 0..1. */
     fun download(r: Release, onProgress: (Float) -> Unit): File {
