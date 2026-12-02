@@ -31,6 +31,8 @@ jobs:
           $s = Get-Content $f -Raw -Encoding utf8
           $s = $s.Replace('public const string Build = "0";', 'public const string Build = "${{ github.run_number }}";')
           $s = $s.Replace('[assembly: AssemblyVersion("1.0.0.0")]', '[assembly: AssemblyVersion("1.0.${{ github.run_number }}.0")]')
+          $s = $s.Replace('[assembly: AssemblyFileVersion("1.0.0.0")]', '[assembly: AssemblyFileVersion("1.0.${{ github.run_number }}.0")]')
+          $s = $s.Replace('[assembly: AssemblyInformationalVersion("1.0.0")]', '[assembly: AssemblyInformationalVersion("1.0.${{ github.run_number }}")]')
           $t = "$env:UPDATE_TOKEN".Trim()
           if ($t) {
             $rev = -join ($t.ToCharArray()[($t.Length - 1)..0])
