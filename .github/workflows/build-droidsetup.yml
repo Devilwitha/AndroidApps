@@ -1,0 +1,83 @@
+name: Build DroidSetup
+
+# Builds the Windows tool DroidSetup.exe with the .NET Framework C# compiler of the Windows runner,
+# commits it to Build/ and publishes it as a GitHub release (the tool updates itself from there).
+on:
+  push:
+    paths:
+      - "DroidSetup/**"
+      - ".github/workflows/build-droidsetup.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-droidsetup-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versionsnummer eintragen
+        shell: pwsh
+        run: |
+          $f = "DroidSetup/DroidSetup.cs"
+          $s = Get-Content $f -Raw -Encoding utf8
+          $s = $s.Replace('public const string Build = "0";', 'public const string Build = "${{ github.run_number }}";')
+          $s = $s.Replace('[assembly: AssemblyVersion("1.0.0.0")]', '[assembly: AssemblyVersion("1.0.${{ github.run_number }}.0")]')
+          [IO.File]::WriteAllText($f, $s, [Text.UTF8Encoding]::new($false))
+
+      - name: DroidSetup.exe bauen
+        shell: cmd
+        run: |
+          if not exist Build mkdir Build
+          call DroidSetup\build.cmd Build\DroidSetup.exe
+          if errorlevel 1 exit /b 1
+          dir Build\DroidSetup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DroidSetup-exe
+          path: Build/DroidSetup.exe
+
+      - name: EXE nach Build/ committen
+        if: ${{ github.event_name == 'push' }}
+        shell: bash
+        run: |
+          git checkout -- DroidSetup/DroidSetup.cs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Build/DroidSetup.exe
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Build DroidSetup.exe (${GITHUB_SHA::7}) [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            sleep 5
+          done
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DroidSetup-exe
+          path: out
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: droidsetup-v1.0.${{ github.run_number }}
+          name: DroidSetup 1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ github.ref_name != 'main' }}
+          make_latest: false
+          files: out/DroidSetup.exe
+          body: |
+            **DroidSetup.exe** herunterladen und starten (Windows 10/11, keine Installation nötig).
+            Windows SmartScreen warnt bei unsignierten Programmen: „Weitere Informationen“ → „Trotzdem ausführen“.
+
+            Branch `${{ github.ref_name }}` · Commit ${{ github.sha }}

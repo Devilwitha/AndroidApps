@@ -22,7 +22,7 @@ Ein KI-Agent für Android, der wie Claude Code auf dem PC direkt auf dem Handy a
 1. APK installieren (siehe unten) und die App öffnen.
 2. **„Mit Claude-Konto anmelden“** antippen. Die Claude-Plattform (platform.claude.com) öffnet sich im In-App-Browser: anmelden wie auf der Webseite, **Create Key** wählen und den Key kopieren. Zurück in der App wird er aus der Zwischenablage übernommen, geprüft und die Zwischenablage geleert. (Alternativ den Key in den Einstellungen von Hand einfügen.) Hinweis: API-Nutzung wird über die Plattform abgerechnet, nicht über ein claude.ai-Abo.
 3. **Zugriff auf alle Dateien erteilen** antippen und für DroidAgent erlauben.
-4. Optional, für mehr Zugriff ohne Root: USB-Debugging einschalten, das Handy an den PC anschließen und ausführen:
+4. Optional, für mehr Zugriff ohne Root: am einfachsten mit dem Windows-Programm [DroidSetup](../DroidSetup/) („DroidAgent-Rechte erteilen“). Von Hand: USB-Debugging einschalten, das Handy an den PC anschließen und ausführen:
    ```
    adb shell pm grant com.bollshii.droidagent android.permission.READ_LOGS
    adb shell pm grant com.bollshii.droidagent android.permission.WRITE_SECURE_SETTINGS
@@ -32,6 +32,14 @@ Ein KI-Agent für Android, der wie Claude Code auf dem PC direkt auf dem Handy a
    ```
    `READ_LOGS` gibt die Logs aller Apps frei (ohne diese Berechtigung sieht die App nur ihre eigenen Logs), `DUMP` erlaubt `dumpsys`, `WRITE_SECURE_SETTINGS` erlaubt `settings put secure/global`.
 5. Auf gerooteten Geräten: **Root verwenden** einschalten und **Root prüfen** antippen.
+
+## Termux und ADB auf dem Handy
+
+Mit Termux bekommt der Agent zwei weitere Werkzeuge:
+- **`termux_shell`** führt Befehle in Termux aus, mit python, git, curl, ffmpeg und allen anderen Termux-Paketen (`pkg install`).
+- **`adb_shell`** führt Befehle mit ADB-Shell-Rechten aus, über eine lokale ADB-Verbindung in Termux. Damit bedient der Agent das Handy selbst: `uiautomator dump` liest den Bildschirminhalt, `input tap/swipe/text` tippt und wischt, `screencap` macht Bildschirmfotos. Außerdem kann er `pm grant`, `settings put` und `cmd` ausführen. All das geht ohne PC und ohne Root.
+
+Beide Werkzeuge fragen vor jedem Befehl wie `run_shell` nach Bestätigung, außer im automatischen Modus. Einrichtung: [DroidSetup](../DroidSetup/) → „Termux + ADB für DroidAgent“. Von Hand: Termux von GitHub installieren und in DroidAgent unter Einstellungen → Termux & ADB den Zugriff erlauben. Dann den dort angezeigten Befehl einmal in Termux ausführen und am PC `adb tcpip 5555` eingeben. „Verbindung testen“ zeigt, ob alles klappt. Nach einem Neustart des Handys muss `adb tcpip 5555` erneut ausgeführt werden. Alternativ koppelst du Termux einmal über Drahtloses Debugging.
 
 ## Was ohne Root geht und was nicht
 

@@ -1,0 +1,1095 @@
+// DroidSetup – Windows tool for the apps in this repository.
+// Gets ADB, connects the phone (USB or Wi-Fi), installs DroidAgent, DroidIsland and Termux, grants the
+// rights that only ADB can give, sets up Termux + local ADB for DroidAgent and offers a small ADB terminal.
+//
+// Written for the C# 5 compiler of the .NET Framework (csc.exe, part of every Windows 10/11), so it runs
+// without installing anything. Build: build.cmd (locally) or the GitHub workflow build-droidsetup.yml.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Net;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+
+[assembly: AssemblyTitle("DroidSetup")]
+[assembly: AssemblyProduct("DroidSetup")]
+[assembly: AssemblyVersion("1.0.0.0")]
+
+namespace DroidSetup
+{
+    static class Program
+    {
+        // Replaced by the GitHub workflow with the run number.
+        public const string Build = "0";
+
+        [STAThread]
+        static void Main()
+        {
+            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.Run(new MainForm());
+        }
+    }
+
+    /// <summary>Result of one adb call.</summary>
+    class AdbResult
+    {
+        public int ExitCode;
+        public string Output;
+        public bool Ok { get { return ExitCode == 0; } }
+    }
+
+    /// <summary>Finds or downloads adb.exe and runs it.</summary>
+    class Adb
+    {
+        public string Exe;
+        readonly Action<string> log;
+
+        public Adb(Action<string> log) { this.log = log; }
+
+        static string DataDir
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DroidSetup"); }
+        }
+
+        public bool Find()
+        {
+            var candidates = new List<string>();
+            string exeDir = AppDomain.CurrentDomain.BaseDirectory;
+            candidates.Add(Path.Combine(exeDir, "platform-tools", "adb.exe"));
+            candidates.Add(Path.Combine(DataDir, "platform-tools", "adb.exe"));
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            candidates.Add(Path.Combine(local, "Android", "Sdk", "platform-tools", "adb.exe"));
+            foreach (var env in new[] { "ANDROID_HOME", "ANDROID_SDK_ROOT" })
+            {
+                string v = Environment.GetEnvironmentVariable(env);
+                if (!string.IsNullOrEmpty(v)) candidates.Add(Path.Combine(v, "platform-tools", "adb.exe"));
+            }
+            string path = Environment.GetEnvironmentVariable("PATH") ?? "";
+            foreach (var dir in path.Split(';'))
+            {
+                if (dir.Trim().Length == 0) continue;
+                try { candidates.Add(Path.Combine(dir.Trim(), "adb.exe")); } catch { }
+            }
+            foreach (var c in candidates)
+            {
+                if (File.Exists(c)) { Exe = c; return true; }
+            }
+            return false;
+        }
+
+        /// <summary>Downloads Google's platform-tools (adb) into %LOCALAPPDATA%\DroidSetup.</summary>
+        public void Download()
+        {
+            Directory.CreateDirectory(DataDir);
+            string zip = Path.Combine(DataDir, "platform-tools.zip");
+            log("Lade ADB (Android platform-tools) von Google herunter …");
+            Net.Download("https://dl.google.com/android/repository/platform-tools-latest-windows.zip", zip, null, null, null);
+            string target = Path.Combine(DataDir, "platform-tools");
+            if (Directory.Exists(target)) Directory.Delete(target, true);
+            ZipFile.ExtractToDirectory(zip, DataDir);
+            File.Delete(zip);
+            Exe = Path.Combine(target, "adb.exe");
+            log("ADB bereit: " + Exe);
+        }
+
+        public AdbResult Run(string args, int timeoutMs = 120000)
+        {
+            var psi = new ProcessStartInfo(Exe, args)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8,
+            };
+            var sb = new StringBuilder();
+            using (var p = new Process { StartInfo = psi })
+            {
+                DataReceivedEventHandler h = (s, e) => { if (e.Data != null) lock (sb) sb.AppendLine(e.Data); };
+                p.OutputDataReceived += h;
+                p.ErrorDataReceived += h;
+                p.Start();
+                p.BeginOutputReadLine();
+                p.BeginErrorReadLine();
+                bool done = p.WaitForExit(timeoutMs);
+                if (!done)
+                {
+                    try { p.Kill(); } catch { }
+                    lock (sb) sb.AppendLine("(Abbruch nach " + timeoutMs / 1000 + " s)");
+                    return new AdbResult { ExitCode = -1, Output = sb.ToString().TrimEnd() };
+                }
+                p.WaitForExit();
+                lock (sb) return new AdbResult { ExitCode = p.ExitCode, Output = sb.ToString().TrimEnd() };
+            }
+        }
+
+        /// <summary>Runs adb and writes its raw stdout into a file (screenshots).</summary>
+        public bool RunToFile(string args, string file)
+        {
+            var psi = new ProcessStartInfo(Exe, args)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            using (var p = Process.Start(psi))
+            using (var fs = File.Create(file))
+            {
+                p.ErrorDataReceived += (s, e) => { };
+                p.BeginErrorReadLine();
+                p.StandardOutput.BaseStream.CopyTo(fs);
+                p.WaitForExit(60000);
+                return p.ExitCode == 0;
+            }
+        }
+    }
+
+    /// <summary>HTTP downloads and GitHub release lookups.</summary>
+    static class Net
+    {
+        public const string Repo = "Devilwitha/AndroidApps";
+
+        static HttpWebRequest Request(string url, string token, string accept)
+        {
+            var r = (HttpWebRequest)WebRequest.Create(url);
+            r.UserAgent = "DroidSetup";
+            r.AllowAutoRedirect = false;
+            r.Timeout = 60000;
+            r.ReadWriteTimeout = 300000;
+            if (accept != null) r.Accept = accept;
+            // The token only goes to api.github.com, never to the download servers it redirects to.
+            if (!string.IsNullOrEmpty(token) && r.RequestUri.Host == "api.github.com")
+                r.Headers["Authorization"] = "Bearer " + token;
+            return r;
+        }
+
+        static HttpWebResponse Open(string url, string token, string accept)
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                HttpWebResponse resp;
+                try
+                {
+                    resp = (HttpWebResponse)Request(url, token, accept).GetResponse();
+                }
+                catch (WebException e)
+                {
+                    var er = e.Response as HttpWebResponse;
+                    if (er == null) throw;
+                    int code = (int)er.StatusCode;
+                    if (code >= 300 && code < 400 && er.Headers["Location"] != null)
+                    {
+                        url = new Uri(new Uri(url), er.Headers["Location"]).ToString();
+                        er.Close();
+                        continue;
+                    }
+                    er.Close();
+                    if (code == 404 && url.Contains("api.github.com/repos/" + Repo))
+                        throw new Exception("GitHub: Repository nicht gefunden (404). Das Repo ist privat – im Feld „Token“ einen GitHub-Token mit Leserecht (Contents: Read-only) eintragen.");
+                    if (code == 401) throw new Exception("GitHub: Token ungültig oder abgelaufen (401).");
+                    if (code == 403) throw new Exception("GitHub: Zugriff verweigert oder Limit erreicht (403). Token prüfen oder später erneut versuchen.");
+                    throw new Exception("HTTP " + code + " bei " + url);
+                }
+                int c = (int)resp.StatusCode;
+                if (c >= 300 && c < 400 && resp.Headers["Location"] != null)
+                {
+                    url = new Uri(new Uri(url), resp.Headers["Location"]).ToString();
+                    resp.Close();
+                    continue;
+                }
+                return resp;
+            }
+            throw new Exception("Zu viele Weiterleitungen: " + url);
+        }
+
+        public static string GetString(string url, string token)
+        {
+            using (var resp = Open(url, token, "application/vnd.github+json"))
+            using (var rd = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                return rd.ReadToEnd();
+        }
+
+        public static void Download(string url, string file, string token, string accept, Action<int> progress)
+        {
+            string tmp = file + ".part";
+            using (var resp = Open(url, token, accept))
+            using (var input = resp.GetResponseStream())
+            using (var fs = File.Create(tmp))
+            {
+                long total = resp.ContentLength;
+                long done = 0;
+                int last = -1;
+                var buf = new byte[81920];
+                int n;
+                while ((n = input.Read(buf, 0, buf.Length)) > 0)
+                {
+                    fs.Write(buf, 0, n);
+                    done += n;
+                    if (total > 0 && progress != null)
+                    {
+                        int pct = (int)(done * 100 / total);
+                        if (pct / 10 != last / 10) { last = pct; progress(pct); }
+                    }
+                }
+            }
+            if (File.Exists(file)) File.Delete(file);
+            File.Move(tmp, file);
+        }
+
+        static object Json(string s) { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(s); }
+
+        /// <summary>A downloadable asset of a GitHub release.</summary>
+        public class Asset
+        {
+            public string Release;
+            public string Name;
+            public string ApiUrl;
+            public string BrowserUrl;
+            /// <summary>Build number from the tag (droidagent-v1.0.17 -> 17).</summary>
+            public int Build;
+        }
+
+        static int BuildOf(string tag)
+        {
+            int n;
+            int dot = tag.LastIndexOf('.');
+            return dot >= 0 && int.TryParse(tag.Substring(dot + 1), out n) ? n : 0;
+        }
+
+        static IEnumerable<Asset> Assets(Dictionary<string, object> release)
+        {
+            var list = release["assets"] as object[];
+            if (list == null) yield break;
+            foreach (Dictionary<string, object> a in list)
+            {
+                yield return new Asset
+                {
+                    Release = Convert.ToString(release["name"]),
+                    Build = BuildOf(Convert.ToString(release["tag_name"])),
+                    Name = Convert.ToString(a["name"]),
+                    ApiUrl = Convert.ToString(a["url"]),
+                    BrowserUrl = Convert.ToString(a["browser_download_url"]),
+                };
+            }
+        }
+
+        /// <summary>Newest release of this repo whose tag starts with prefix and that has the APK.</summary>
+        public static Asset LatestOwn(string tagPrefix, string apkName, string token)
+        {
+            var releases = Json(GetString("https://api.github.com/repos/" + Repo + "/releases?per_page=50", token)) as object[];
+            if (releases != null)
+            {
+                foreach (Dictionary<string, object> r in releases)
+                {
+                    if (!Convert.ToString(r["tag_name"]).StartsWith(tagPrefix + "-v")) continue;
+                    var a = Assets(r).FirstOrDefault(x => x.Name == apkName);
+                    if (a != null) return a;
+                }
+            }
+            throw new Exception("Keine Version von " + apkName + " auf GitHub gefunden.");
+        }
+
+        /// <summary>Latest release asset of a public repository (Termux) that matches.</summary>
+        public static Asset LatestPublic(string repo, Func<string, bool> match)
+        {
+            var r = Json(GetString("https://api.github.com/repos/" + repo + "/releases/latest", null)) as Dictionary<string, object>;
+            var a = r == null ? null : Assets(r).FirstOrDefault(x => match(x.Name));
+            if (a == null) throw new Exception("Keine passende Datei in den Releases von " + repo + " gefunden.");
+            return a;
+        }
+    }
+
+    /// <summary>Settings of the tool (token encrypted for the current Windows user).</summary>
+    static class Store
+    {
+        static string Dir
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DroidSetup"); }
+        }
+
+        public static string Token
+        {
+            get
+            {
+                try
+                {
+                    string f = Path.Combine(Dir, "token.bin");
+                    if (!File.Exists(f)) return "";
+                    return Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(f), null, DataProtectionScope.CurrentUser));
+                }
+                catch { return ""; }
+            }
+            set
+            {
+                try
+                {
+                    Directory.CreateDirectory(Dir);
+                    string f = Path.Combine(Dir, "token.bin");
+                    if (string.IsNullOrEmpty(value)) { if (File.Exists(f)) File.Delete(f); return; }
+                    File.WriteAllBytes(f, ProtectedData.Protect(Encoding.UTF8.GetBytes(value), null, DataProtectionScope.CurrentUser));
+                }
+                catch { }
+            }
+        }
+    }
+
+    class MainForm : Form
+    {
+        const string AgentPkg = "com.bollshii.droidagent";
+        const string IslandPkg = "com.bollshii.droidisland";
+        const string TermuxPkg = "com.termux";
+        const string IslandA11y = IslandPkg + "/" + IslandPkg + ".IslandAccessibilityService";
+        const string IslandListener = IslandPkg + "/" + IslandPkg + ".IslandNotificationListener";
+
+        readonly Adb adb;
+        readonly RichTextBox log = new RichTextBox();
+        readonly ComboBox devices = new ComboBox();
+        readonly Label status = new Label();
+        readonly TextBox pairAddr = new TextBox(), pairCode = new TextBox(), connectAddr = new TextBox();
+        readonly CheckBox chkAgent = new CheckBox(), chkIsland = new CheckBox(), chkTermux = new CheckBox(), chkTermuxApi = new CheckBox();
+        readonly RadioButton srcFolder = new RadioButton(), srcGithub = new RadioButton();
+        readonly TextBox folder = new TextBox(), token = new TextBox(), command = new TextBox();
+        readonly List<Control> actions = new List<Control>();
+        readonly List<string> history = new List<string>();
+        int historyPos;
+        string serial;
+
+        public MainForm()
+        {
+            adb = new Adb(Log);
+            Text = "DroidSetup – ADB & App-Installation" + (Program.Build != "0" ? " (1.0." + Program.Build + ")" : "");
+            Font = new Font("Segoe UI", 9.5f);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ClientSize = new Size(960, 800);
+            MinimumSize = new Size(760, 560);
+            StartPosition = FormStartPosition.CenterScreen;
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            BuildUi();
+            Shown += (s, e) => Busy("Start", Startup);
+        }
+
+        // ---------------------------------------------------------------- UI
+
+        Button Btn(string text, Action onClick, bool isAction = true)
+        {
+            var b = new Button { Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(6, 2, 6, 2), Margin = new Padding(3) };
+            b.Click += (s, e) => onClick();
+            if (isAction) actions.Add(b);
+            return b;
+        }
+
+        static Label Lbl(string text)
+        {
+            return new Label { Text = text, AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
+        }
+
+        static FlowLayoutPanel Row()
+        {
+            return new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Dock = DockStyle.Top, Margin = new Padding(0) };
+        }
+
+        static Label Hint(string text)
+        {
+            return new Label { Text = text, AutoSize = true, MaximumSize = new Size(880, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 2, 3, 6) };
+        }
+
+        void BuildUi()
+        {
+            // --- device bar
+            var top = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, Padding = new Padding(8, 6, 8, 0) };
+            var r1 = Row();
+            devices.DropDownStyle = ComboBoxStyle.DropDownList;
+            devices.Width = 380;
+            devices.Margin = new Padding(3, 5, 3, 3);
+            devices.SelectedIndexChanged += (s, e) =>
+            {
+                var item = devices.SelectedItem as string;
+                serial = item == null ? null : item.Split(' ')[0];
+            };
+            r1.Controls.Add(Lbl("Gerät:"));
+            r1.Controls.Add(devices);
+            r1.Controls.Add(Btn("Aktualisieren", () => Busy("Geräte", RefreshDevices)));
+            status.AutoSize = true;
+            status.Margin = new Padding(8, 8, 3, 3);
+            r1.Controls.Add(status);
+            top.Controls.Add(r1);
+
+            var r2 = Row();
+            pairAddr.Width = 150; pairCode.Width = 80; connectAddr.Width = 150;
+            SetCue(pairAddr, "IP:Port");
+            SetCue(pairCode, "Code");
+            SetCue(connectAddr, "IP:Port");
+            r2.Controls.Add(Lbl("WLAN koppeln:"));
+            r2.Controls.Add(pairAddr);
+            r2.Controls.Add(pairCode);
+            r2.Controls.Add(Btn("Koppeln", () => Busy("Koppeln", Pair)));
+            r2.Controls.Add(Lbl("   Verbinden:"));
+            r2.Controls.Add(connectAddr);
+            r2.Controls.Add(Btn("Verbinden", () => Busy("Verbinden", Connect)));
+            top.Controls.Add(r2);
+            top.Controls.Add(Hint("USB: Am Handy Entwickleroptionen → USB-Debugging an, Kabel anschließen, Abfrage am Handy erlauben. " +
+                "Samsung braucht unter Windows evtl. den Samsung-USB-Treiber. WLAN: Entwickleroptionen → Drahtloses Debugging → " +
+                "„Gerät mit Kopplungscode koppeln“, dann IP:Port und Code oben eintragen."));
+
+            // --- tabs
+            var tabs = new TabControl { Dock = DockStyle.Fill };
+            tabs.TabPages.Add(SetupTab());
+            tabs.TabPages.Add(TerminalTab());
+
+            // --- log
+            log.Dock = DockStyle.Fill;
+            log.ReadOnly = true;
+            log.BackColor = Color.FromArgb(24, 24, 28);
+            log.ForeColor = Color.FromArgb(225, 225, 225);
+            log.Font = new Font("Consolas", 9.5f);
+            log.BorderStyle = BorderStyle.None;
+            log.WordWrap = true;
+
+            var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterWidth = 6 };
+            split.Panel1.Controls.Add(tabs);
+            split.Panel2.Controls.Add(log);
+            Controls.Add(split);
+            Controls.Add(top);
+            Load += (s, e) => { try { split.SplitterDistance = (int)(split.Height * 0.66); } catch { } };
+        }
+
+        TabPage SetupTab()
+        {
+            var page = new TabPage("Apps & Einrichtung") { AutoScroll = true, Padding = new Padding(8) };
+            var col = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1 };
+
+            var apps = Row();
+            chkAgent.Text = "DroidAgent"; chkAgent.Checked = true;
+            chkIsland.Text = "DroidIsland"; chkIsland.Checked = true;
+            chkTermux.Text = "Termux"; chkTermux.Checked = true;
+            chkTermuxApi.Text = "Termux:API (optional)";
+            foreach (var c in new[] { chkAgent, chkIsland, chkTermux, chkTermuxApi }) { c.AutoSize = true; c.Margin = new Padding(3, 6, 12, 3); apps.Controls.Add(c); }
+            col.Controls.Add(Lbl("Apps:"));
+            col.Controls.Add(apps);
+
+            var src1 = Row();
+            srcFolder.Text = "Aus Ordner:"; srcFolder.AutoSize = true; srcFolder.Margin = new Padding(3, 6, 3, 3);
+            folder.Width = 460;
+            folder.Margin = new Padding(3, 4, 3, 3);
+            folder.Text = DefaultFolder();
+            src1.Controls.Add(srcFolder);
+            src1.Controls.Add(folder);
+            src1.Controls.Add(Btn("…", () =>
+            {
+                using (var d = new FolderBrowserDialog { SelectedPath = folder.Text })
+                    if (d.ShowDialog(this) == DialogResult.OK) folder.Text = d.SelectedPath;
+            }, false));
+            col.Controls.Add(src1);
+
+            var src2 = Row();
+            srcGithub.Text = "Neueste Version von GitHub   Token:"; srcGithub.AutoSize = true; srcGithub.Margin = new Padding(3, 6, 3, 3);
+            token.Width = 300;
+            token.UseSystemPasswordChar = true;
+            token.Margin = new Padding(3, 4, 3, 3);
+            token.Text = Store.Token;
+            token.Leave += (s, e) => Store.Token = token.Text.Trim();
+            var link = new LinkLabel { Text = "Token erstellen", AutoSize = true, Margin = new Padding(3, 7, 3, 3) };
+            link.LinkClicked += (s, e) => Process.Start("https://github.com/settings/personal-access-tokens/new");
+            src2.Controls.Add(srcGithub);
+            src2.Controls.Add(token);
+            src2.Controls.Add(link);
+            col.Controls.Add(src2);
+            bool haveLocal = File.Exists(Path.Combine(folder.Text, "DroidAgent.apk")) || File.Exists(Path.Combine(folder.Text, "DroidIsland.apk"));
+            srcFolder.Checked = haveLocal;
+            srcGithub.Checked = !haveLocal;
+            col.Controls.Add(Hint("Termux kommt immer direkt von GitHub (termux/termux-app). Für DroidAgent/DroidIsland von GitHub braucht es einen Token, " +
+                "solange das Repo privat ist (Fine-grained, nur dieses Repo, Contents: Read-only). Er wird verschlüsselt nur auf diesem PC gespeichert."));
+
+            var buttons = Row();
+            buttons.Controls.Add(Btn("1. Apps installieren", () => Busy("Installieren", InstallSelected)));
+            buttons.Controls.Add(Btn("2. DroidAgent-Rechte erteilen", () => Busy("DroidAgent-Rechte", GrantAgent)));
+            buttons.Controls.Add(Btn("3. DroidIsland aktivieren", () => Busy("DroidIsland", ActivateIsland)));
+            buttons.Controls.Add(Btn("4. Termux + ADB für DroidAgent", () => Busy("Termux", SetupTermux)));
+            col.Controls.Add(buttons);
+            var all = Row();
+            var allBtn = Btn("Alles einrichten (1–4)", () => Busy("Alles einrichten", SetupAll));
+            allBtn.Font = new Font(Font, FontStyle.Bold);
+            all.Controls.Add(allBtn);
+            all.Controls.Add(Btn("Nach Updates suchen (DroidSetup + Apps)", () => Busy("Updates", CheckUpdates)));
+            col.Controls.Add(all);
+            col.Controls.Add(Hint("2: Logs aller Apps, Systemeinstellungen, dumpsys, Nutzungsdaten, Mikrofon, Benachrichtigungen, Termux-Steuerung, " +
+                "„Eingeschränkte Einstellungen“ freischalten, Akku-Optimierung aus.   3: Bedienungshilfe und Benachrichtigungszugriff direkt einschalten " +
+                "(umgeht die Sperre für Apps aus APK-Dateien).   4: Termux erlaubt externe Befehle, installiert adb und verbindet sich lokal mit dem Handy – " +
+                "danach kann DroidAgent das Handy ohne PC bedienen (bis zum nächsten Neustart; danach Schritt 4 erneut)."));
+
+            page.Controls.Add(col);
+            return page;
+        }
+
+        TabPage TerminalTab()
+        {
+            var page = new TabPage("ADB-Terminal") { Padding = new Padding(8) };
+            var col = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1 };
+            var r = Row();
+            r.Controls.Add(Lbl("adb"));
+            command.Width = 640;
+            command.Font = new Font("Consolas", 10f);
+            command.Margin = new Padding(3, 5, 3, 3);
+            SetCue(command, "z.B. shell pm list packages -3   (Enter = ausführen, ↑/↓ = Verlauf)");
+            command.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; RunCommand(); }
+                else if (e.KeyCode == Keys.Up && history.Count > 0) { historyPos = Math.Max(0, historyPos - 1); command.Text = history[historyPos]; command.SelectionStart = command.Text.Length; e.Handled = true; }
+                else if (e.KeyCode == Keys.Down && history.Count > 0) { historyPos = Math.Min(history.Count, historyPos + 1); command.Text = historyPos < history.Count ? history[historyPos] : ""; command.SelectionStart = command.Text.Length; e.Handled = true; }
+            };
+            r.Controls.Add(command);
+            r.Controls.Add(Btn("Ausführen", RunCommand));
+            col.Controls.Add(r);
+
+            var q = Row();
+            q.Controls.Add(Btn("Geräteinfo", () => Busy("Geräteinfo", DeviceInfo)));
+            q.Controls.Add(Btn("Bildschirmfoto", () => Busy("Bildschirmfoto", Screenshot)));
+            q.Controls.Add(Btn("Fehler-Log", () => Busy("Log", () => Shell("logcat -d -t 300 *:E", true))));
+            q.Controls.Add(Btn("Eigene Apps", () => Busy("Apps", () => Shell("pm list packages -3", true))));
+            q.Controls.Add(Btn("Akku", () => Busy("Akku", () => Shell("dumpsys battery", true))));
+            q.Controls.Add(Btn("ADB-WLAN (tcpip 5555)", () => Busy("tcpip", () => { NeedDevice(); LogResult(adb.Run(S() + "tcpip 5555")); })));
+            q.Controls.Add(Btn("Neustart", () =>
+            {
+                if (MessageBox.Show(this, "Handy jetzt neu starten?", "DroidSetup", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                    Busy("Neustart", () => { NeedDevice(); LogResult(adb.Run(S() + "reboot")); });
+            }));
+            q.Controls.Add(Btn("Log leeren", () => log.Clear(), false));
+            col.Controls.Add(q);
+            col.Controls.Add(Hint("Befehle ohne „adb“ davor eingeben – das gewählte Gerät wird automatisch benutzt. Beispiele: shell input keyevent 26 · " +
+                "shell am start -a android.settings.SETTINGS · install C:\\Pfad\\app.apk · shell settings get secure enabled_accessibility_services"));
+            page.Controls.Add(col);
+            return page;
+        }
+
+        static void SetCue(TextBox box, string cue)
+        {
+            box.HandleCreated += (s, e) => SendMessage(box.Handle, 0x1501, (IntPtr)1, cue);
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
+
+        static string DefaultFolder()
+        {
+            string exeDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+            foreach (var d in new[] { exeDir, Path.Combine(exeDir, "Build"), Path.Combine(exeDir, "..", "Build") })
+            {
+                try
+                {
+                    if (File.Exists(Path.Combine(d, "DroidAgent.apk")) || File.Exists(Path.Combine(d, "DroidIsland.apk")))
+                        return Path.GetFullPath(d);
+                }
+                catch { }
+            }
+            return exeDir;
+        }
+
+        // ---------------------------------------------------------------- plumbing
+
+        void Log(string text)
+        {
+            if (InvokeRequired) { BeginInvoke((Action)(() => Log(text))); return; }
+            log.AppendText(text + Environment.NewLine);
+            log.SelectionStart = log.TextLength;
+            log.ScrollToCaret();
+        }
+
+        void LogResult(AdbResult r)
+        {
+            if (!string.IsNullOrEmpty(r.Output)) Log(r.Output);
+            if (!r.Ok) Log("(Exit-Code " + r.ExitCode + ")");
+        }
+
+        /// <summary>Runs work in the background with all action buttons disabled.</summary>
+        void Busy(string title, Action work)
+        {
+            foreach (var c in actions) c.Enabled = false;
+            command.Enabled = false;
+            UseWaitCursor = true;
+            Task.Run(() =>
+            {
+                try { work(); }
+                catch (Exception e) { Log("✗ " + title + ": " + e.Message); }
+            }).ContinueWith(t => BeginInvoke((Action)(() =>
+            {
+                foreach (var c in actions) c.Enabled = true;
+                command.Enabled = true;
+                UseWaitCursor = false;
+                if (command.Visible) command.Focus();
+            })));
+        }
+
+        T Ui<T>(Func<T> f) { return InvokeRequired ? (T)Invoke(f) : f(); }
+
+        string S() { return serial == null ? "" : "-s " + serial + " "; }
+
+        void NeedDevice()
+        {
+            if (adb.Exe == null) throw new Exception("ADB fehlt.");
+            if (serial == null) RefreshDevices();
+            if (serial == null) throw new Exception("Kein Gerät verbunden. USB-Debugging aktivieren und am Handy erlauben, dann „Aktualisieren“.");
+        }
+
+        AdbResult Shell(string cmd, bool show = false)
+        {
+            var r = adb.Run(S() + "shell " + cmd);
+            if (show) { Log("$ " + cmd); LogResult(r); }
+            return r;
+        }
+
+        /// <summary>A shell command that is part of a setup step: logs one line with ✓/✗.</summary>
+        bool Step(string label, string cmd)
+        {
+            var r = Shell(cmd);
+            bool ok = r.Ok && !r.Output.Contains("Exception") && !r.Output.StartsWith("Error") && !r.Output.Contains("Unknown") && !r.Output.Contains("not found");
+            Log((ok ? "  ✓ " : "  ✗ ") + label + (ok || string.IsNullOrEmpty(r.Output) ? "" : " – " + FirstLine(r.Output)));
+            return ok;
+        }
+
+        static string FirstLine(string s)
+        {
+            var l = s.Split('\n').Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0) ?? "";
+            return l.Length > 160 ? l.Substring(0, 160) + "…" : l;
+        }
+
+        bool Installed(string pkg)
+        {
+            return Shell("pm path " + pkg).Output.Contains("package:");
+        }
+
+        // ---------------------------------------------------------------- actions
+
+        void Startup()
+        {
+            Log("DroidSetup" + (Program.Build != "0" ? " 1.0." + Program.Build : "") + " – Apps aus dem Repo " + Net.Repo);
+            if (!adb.Find()) adb.Download();
+            else Log("ADB: " + adb.Exe);
+            var v = adb.Run("version");
+            Log(FirstLine(v.Output));
+            adb.Run("start-server", 30000);
+            RefreshDevices();
+            CleanupOldExe();
+            CheckSelfUpdate(true);
+        }
+
+        void RefreshDevices()
+        {
+            if (adb.Exe == null) return;
+            var r = adb.Run("devices -l", 30000);
+            var list = new List<string>();
+            var problems = new List<string>();
+            foreach (var raw in r.Output.Split('\n'))
+            {
+                var line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith("List of") || line.StartsWith("*")) continue;
+                var parts = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 2) continue;
+                if (parts[1] == "device")
+                {
+                    string model = parts.FirstOrDefault(p => p.StartsWith("model:"));
+                    list.Add(parts[0] + (model != null ? "  (" + model.Substring(6).Replace('_', ' ') + ")" : ""));
+                }
+                else if (parts[1] == "unauthorized") problems.Add(parts[0] + ": am Handy die Abfrage „USB-Debugging zulassen?“ bestätigen");
+                else if (parts[1] == "offline") problems.Add(parts[0] + ": offline – Kabel neu einstecken");
+            }
+            Ui(() =>
+            {
+                string keep = serial;
+                devices.Items.Clear();
+                foreach (var d in list) devices.Items.Add(d);
+                int idx = list.FindIndex(d => keep != null && d.StartsWith(keep + " ") || d == keep);
+                if (devices.Items.Count > 0) devices.SelectedIndex = idx >= 0 ? idx : 0;
+                else serial = null;
+                status.Text = list.Count == 0 ? "kein Gerät" : list.Count + " Gerät(e) verbunden";
+                status.ForeColor = list.Count == 0 ? Color.Firebrick : Color.ForestGreen;
+                return 0;
+            });
+            foreach (var p in problems) Log("! " + p);
+            if (list.Count == 0 && problems.Count == 0) Log("Kein Gerät gefunden. USB-Debugging aktivieren und Kabel anschließen oder per WLAN verbinden.");
+            else foreach (var d in list) Log("Gerät: " + d);
+        }
+
+        void Pair()
+        {
+            string addr = Ui(() => pairAddr.Text.Trim()), code = Ui(() => pairCode.Text.Trim());
+            if (addr.Length == 0 || code.Length == 0) throw new Exception("IP:Port und Code aus „Gerät mit Kopplungscode koppeln“ eintragen.");
+            var r = adb.Run("pair " + addr + " " + code, 30000);
+            LogResult(r);
+            if (r.Output.Contains("Successfully")) Log("Gekoppelt. Jetzt die IP:Port von „Drahtloses Debugging“ (nicht die Kopplungs-Port) bei „Verbinden“ eintragen.");
+        }
+
+        void Connect()
+        {
+            string addr = Ui(() => connectAddr.Text.Trim());
+            if (addr.Length == 0) throw new Exception("IP:Port eintragen (steht unter Drahtloses Debugging).");
+            LogResult(adb.Run("connect " + addr, 30000));
+            RefreshDevices();
+        }
+
+        // ---------------------------------------------------------------- updates
+
+        /// <summary>Checks GitHub for a newer DroidSetup; on startup it only asks when there is one.</summary>
+        void CheckSelfUpdate(bool quiet)
+        {
+            int current;
+            int.TryParse(Program.Build, out current);
+            Net.Asset a;
+            try
+            {
+                a = Net.LatestOwn("droidsetup", "DroidSetup.exe", Ui(() => token.Text.Trim()));
+            }
+            catch (Exception e)
+            {
+                if (!quiet) Log("✗ Update-Prüfung DroidSetup: " + e.Message);
+                else Log("  (Update-Prüfung übersprungen: " + e.Message + ")");
+                return;
+            }
+            if (current == 0)
+            {
+                Log("DroidSetup: lokaler Build ohne Versionsnummer, neueste auf GitHub ist 1.0." + a.Build + ".");
+                return;
+            }
+            if (a.Build <= current)
+            {
+                Log("DroidSetup ist aktuell (1.0." + current + ").");
+                return;
+            }
+            Log("DroidSetup 1.0." + a.Build + " ist verfügbar (installiert: 1.0." + current + ").");
+            bool yes = Ui(() => MessageBox.Show(this, "DroidSetup 1.0." + a.Build + " ist verfügbar (du hast 1.0." + current + ").\n\nJetzt aktualisieren? Das Programm startet danach neu.",
+                "DroidSetup-Update", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes);
+            if (yes) SelfUpdate(a);
+        }
+
+        /// <summary>Downloads the new exe, swaps it with the running one (renaming a running exe is allowed) and restarts.</summary>
+        void SelfUpdate(Net.Asset a)
+        {
+            string exe = Application.ExecutablePath;
+            string fresh = exe + ".new", old = exe + ".old";
+            Log("Lade DroidSetup 1.0." + a.Build + " …");
+            Net.Download(a.ApiUrl, fresh, Ui(() => token.Text.Trim()), "application/octet-stream", p => Log("  " + p + " %"));
+            if (new FileInfo(fresh).Length < 10000) throw new Exception("Download unvollständig.");
+            if (File.Exists(old)) File.Delete(old);
+            File.Move(exe, old);
+            File.Move(fresh, exe);
+            Log("✓ Aktualisiert – starte neu …");
+            Process.Start(exe);
+            Ui(() => { Close(); return 0; });
+        }
+
+        static void CleanupOldExe()
+        {
+            try
+            {
+                string old = Application.ExecutablePath + ".old";
+                if (File.Exists(old)) File.Delete(old);
+            }
+            catch { }
+        }
+
+        /// <summary>Installed version code of an app on the phone, 0 if missing.</summary>
+        int InstalledBuild(string pkg)
+        {
+            var o = Shell("dumpsys package " + pkg + " | grep versionCode").Output;
+            int i = o.IndexOf("versionCode=");
+            if (i < 0) return 0;
+            var digits = new string(o.Substring(i + 12).TakeWhile(char.IsDigit).ToArray());
+            int n;
+            return int.TryParse(digits, out n) ? n : 0;
+        }
+
+        /// <summary>Compares DroidSetup and the apps on the phone with GitHub and offers to update what is old.</summary>
+        void CheckUpdates()
+        {
+            Log("» Nach Updates suchen");
+            CheckSelfUpdate(false);
+            if (adb.Exe == null || serial == null) { Log("  Kein Gerät verbunden – App-Versionen auf dem Handy nicht geprüft."); return; }
+            string tok = Ui(() => token.Text.Trim());
+            Store.Token = tok;
+            var outdated = new List<string>();
+            foreach (var app in new[] { new[] { "DroidAgent", AgentPkg }, new[] { "DroidIsland", IslandPkg } })
+            {
+                int have = InstalledBuild(app[1]);
+                Net.Asset a;
+                try { a = Net.LatestOwn(app[0].ToLowerInvariant(), app[0] + ".apk", tok); }
+                catch (Exception e) { Log("  ✗ " + app[0] + ": " + e.Message); continue; }
+                if (have == 0) Log("  " + app[0] + ": nicht installiert (neueste 1.0." + a.Build + ")");
+                else if (a.Build > have) { Log("  ⬆ " + app[0] + ": 1.0." + have + " → 1.0." + a.Build); outdated.Add(app[0]); }
+                else Log("  ✓ " + app[0] + ": 1.0." + have + " ist aktuell");
+            }
+            if (outdated.Count == 0) return;
+            bool yes = Ui(() => MessageBox.Show(this, "Neue Versionen: " + string.Join(", ", outdated) + "\n\nJetzt auf dem Handy aktualisieren?",
+                "App-Updates", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes);
+            if (!yes) return;
+            bool was = Ui(() => srcGithub.Checked);
+            Ui(() => { srcGithub.Checked = true; return 0; });
+            try { foreach (var app in outdated) Install(app); }
+            finally { Ui(() => { srcGithub.Checked = was; srcFolder.Checked = !was; return 0; }); }
+        }
+
+        void SetupAll()
+        {
+            InstallSelected();
+            if (Installed(AgentPkg)) GrantAgent();
+            if (Installed(IslandPkg)) ActivateIsland();
+            if (Ui(() => chkTermux.Checked)) SetupTermux();
+            Log("✓ Fertig. DroidAgent öffnen, API-Key eintragen und unter Einstellungen → Termux & ADB „Verbindung testen“.");
+        }
+
+        string Abi()
+        {
+            string abi = Shell("getprop ro.product.cpu.abi").Output.Trim();
+            return abi.Length == 0 ? "arm64-v8a" : abi;
+        }
+
+        string Cache
+        {
+            get
+            {
+                string d = Path.Combine(Path.GetTempPath(), "DroidSetup");
+                Directory.CreateDirectory(d);
+                return d;
+            }
+        }
+
+        /// <summary>Gets the APK file of one app: local folder or GitHub.</summary>
+        string GetApk(string label)
+        {
+            bool fromGithub = Ui(() => srcGithub.Checked);
+            string dir = Ui(() => folder.Text.Trim());
+            string tok = Ui(() => token.Text.Trim());
+            Store.Token = tok;
+            if (label == "Termux" || label == "Termux:API")
+            {
+                string localName = label == "Termux" ? "termux-app" : "termux-api";
+                if (!fromGithub && Directory.Exists(dir))
+                {
+                    var local = Directory.GetFiles(dir, localName + "*.apk").FirstOrDefault();
+                    if (local != null) return local;
+                }
+                string abi = Abi();
+                Net.Asset a;
+                if (label == "Termux")
+                {
+                    try { a = Net.LatestPublic("termux/termux-app", n => n.Contains("github") && n.EndsWith("_" + abi + ".apk")); }
+                    catch { a = Net.LatestPublic("termux/termux-app", n => n.Contains("github") && n.EndsWith("_universal.apk")); }
+                }
+                else a = Net.LatestPublic("termux/termux-api", n => n.EndsWith(".apk") && n.Contains("github"));
+                string file = Path.Combine(Cache, a.Name);
+                Log("  Lade " + a.Name + " (" + a.Release + ") …");
+                Net.Download(a.BrowserUrl, file, null, null, p => Log("    " + p + " %"));
+                return file;
+            }
+            string apk = label + ".apk";
+            if (!fromGithub)
+            {
+                string f = Path.Combine(dir, apk);
+                if (!File.Exists(f)) throw new Exception(apk + " nicht im Ordner " + dir + " gefunden (oder „Neueste Version von GitHub“ wählen).");
+                return f;
+            }
+            var own = Net.LatestOwn(label.ToLowerInvariant(), apk, tok);
+            string target = Path.Combine(Cache, apk);
+            Log("  Lade " + own.Release + " von GitHub …");
+            Net.Download(own.ApiUrl, target, tok, "application/octet-stream", p => Log("    " + p + " %"));
+            return target;
+        }
+
+        void Install(string label)
+        {
+            Log("» " + label);
+            string file = GetApk(label);
+            // -r replace, -g grant all runtime permissions of the manifest (e.g. Termux RUN_COMMAND for DroidAgent).
+            var r = adb.Run(S() + "install -r -g \"" + file + "\"", 600000);
+            if (r.Ok && r.Output.Contains("Success")) { Log("  ✓ " + label + " installiert"); return; }
+            Log("  ✗ " + label + ": " + FirstLine(r.Output));
+            if (r.Output.Contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE"))
+                Log("    Die installierte Version ist anders signiert. Erst deinstallieren: im Terminal „uninstall <paket>“ (Daten gehen verloren).");
+            else if (r.Output.Contains("INSTALL_FAILED_VERIFICATION_FAILURE") || r.Output.Contains("rejected"))
+                Log("    Play Protect hat blockiert. Am Handy Play Store → Profil → Play Protect → Zahnrad → „Apps mit Play Protect scannen“ kurz ausschalten und erneut installieren.");
+            else if (r.Output.Contains("INSTALL_FAILED_USER_RESTRICTED"))
+                Log("    Am Handy die Installationsabfrage bestätigen (Xiaomi/Samsung: Entwickleroptionen → „Über USB installieren“ erlauben).");
+        }
+
+        void InstallSelected()
+        {
+            NeedDevice();
+            bool agent = Ui(() => chkAgent.Checked), island = Ui(() => chkIsland.Checked), termux = Ui(() => chkTermux.Checked), api = Ui(() => chkTermuxApi.Checked);
+            if (!agent && !island && !termux && !api) throw new Exception("Keine App ausgewählt.");
+            // Termux first, so DroidAgent's install can already grant the Termux permission.
+            if (termux) Install("Termux");
+            if (api) Install("Termux:API");
+            if (agent) Install("DroidAgent");
+            if (island) Install("DroidIsland");
+        }
+
+        void GrantAgent()
+        {
+            NeedDevice();
+            if (!Installed(AgentPkg)) throw new Exception("DroidAgent ist nicht installiert.");
+            Log("» DroidAgent-Rechte");
+            string p = AgentPkg;
+            Step("Eingeschränkte Einstellungen freigeben", "appops set " + p + " ACCESS_RESTRICTED_SETTINGS allow");
+            Step("Logs aller Apps (READ_LOGS)", "pm grant " + p + " android.permission.READ_LOGS");
+            Step("Systemeinstellungen (WRITE_SECURE_SETTINGS)", "pm grant " + p + " android.permission.WRITE_SECURE_SETTINGS");
+            Step("dumpsys (DUMP)", "pm grant " + p + " android.permission.DUMP");
+            Step("Mikrofon", "pm grant " + p + " android.permission.RECORD_AUDIO");
+            Step("Benachrichtigungen", "pm grant " + p + " android.permission.POST_NOTIFICATIONS");
+            Step("Nutzungsdaten", "appops set " + p + " GET_USAGE_STATS allow");
+            Step("Alle Dateien", "appops set " + p + " MANAGE_EXTERNAL_STORAGE allow");
+            Step("Über anderen Apps anzeigen", "appops set " + p + " SYSTEM_ALERT_WINDOW allow");
+            Step("Einstellungen ändern", "appops set " + p + " WRITE_SETTINGS allow");
+            Step("Akku-Optimierung aus", "dumpsys deviceidle whitelist +" + p);
+            if (Installed(TermuxPkg)) Step("Termux steuern (RUN_COMMAND)", "pm grant " + p + " com.termux.permission.RUN_COMMAND");
+            else Log("  – Termux nicht installiert, Termux-Recht übersprungen");
+            Shell("am force-stop " + p);
+            Log("  DroidAgent wurde beendet, damit die Rechte greifen – einfach neu öffnen.");
+        }
+
+        void ActivateIsland()
+        {
+            NeedDevice();
+            if (!Installed(IslandPkg)) throw new Exception("DroidIsland ist nicht installiert.");
+            Log("» DroidIsland aktivieren");
+            Step("Eingeschränkte Einstellungen freigeben", "appops set " + IslandPkg + " ACCESS_RESTRICTED_SETTINGS allow");
+            string current = Shell("settings get secure enabled_accessibility_services").Output.Trim();
+            var list = current == "null" || current.Length == 0 ? new List<string>() : current.Split(':').Where(x => x.Length > 0).ToList();
+            if (!list.Contains(IslandA11y)) list.Add(IslandA11y);
+            Step("Bedienungshilfe einschalten", "settings put secure enabled_accessibility_services " + string.Join(":", list));
+            Step("Bedienungshilfen aktiv", "settings put secure accessibility_enabled 1");
+            Step("Benachrichtigungszugriff", "cmd notification allow_listener " + IslandListener);
+            Step("Akku-Optimierung aus", "dumpsys deviceidle whitelist +" + IslandPkg);
+            Log("  Die Island sollte jetzt oben am Bildschirm erscheinen.");
+        }
+
+        /// <summary>Types text into the app in the foreground (Termux) and presses Enter.</summary>
+        void TypeLine(string text)
+        {
+            if (text.Contains("'") || text.Contains("\"")) throw new ArgumentException("Keine Anführungszeichen im getippten Text");
+            foreach (var chunk in Chunks(text.Replace(" ", "%s"), 60))
+                Shell("input text '" + chunk + "'");
+            Shell("input keyevent 66");
+        }
+
+        static IEnumerable<string> Chunks(string s, int size)
+        {
+            for (int i = 0; i < s.Length; i += size)
+            {
+                // Never split a %s escape.
+                int len = Math.Min(size, s.Length - i);
+                if (i + len < s.Length && s[i + len - 1] == '%') len--;
+                yield return s.Substring(i, len);
+                i -= size - len;
+            }
+        }
+
+        void SetupTermux()
+        {
+            NeedDevice();
+            Log("» Termux + ADB für DroidAgent");
+            if (!Installed(TermuxPkg))
+            {
+                Install("Termux");
+                if (!Installed(TermuxPkg)) throw new Exception("Termux konnte nicht installiert werden.");
+            }
+            if (Installed(AgentPkg)) Step("DroidAgent darf Termux steuern", "pm grant " + AgentPkg + " com.termux.permission.RUN_COMMAND");
+            Step("Termux: Akku-Optimierung aus", "dumpsys deviceidle whitelist +" + TermuxPkg);
+
+            Log("  Starte Termux …");
+            Shell("input keyevent 224"); // wake up
+            Shell("am start -n com.termux/.app.TermuxActivity");
+            // Debug builds from GitHub allow run-as: wait exactly until the first-start setup is done.
+            bool runAs = Shell("run-as " + TermuxPkg + " id").Output.Contains("uid=");
+            if (runAs)
+            {
+                Log("  Warte, bis Termux die Ersteinrichtung abgeschlossen hat …");
+                for (int i = 0; i < 90; i++)
+                {
+                    if (Shell("run-as " + TermuxPkg + " ls files/usr/bin/bash").Ok) break;
+                    Thread.Sleep(1000);
+                }
+                Thread.Sleep(2000);
+            }
+            else
+            {
+                Log("  Warte 25 s auf die Ersteinrichtung von Termux …");
+                Thread.Sleep(25000);
+            }
+
+            Log("  Schalte ADB über TCP (Port 5555) ein …");
+            var t = adb.Run(S() + "tcpip 5555", 30000);
+            LogResult(t);
+            Thread.Sleep(3000);
+            adb.Run(S() + "wait-for-device", 30000);
+
+            Log("  Tippe die Einrichtung in Termux ein …");
+            Shell("am start -n com.termux/.app.TermuxActivity");
+            Thread.Sleep(1500);
+            TypeLine("mkdir -p ~/.termux && echo allow-external-apps=true >> ~/.termux/termux.properties; termux-reload-settings; " +
+                     "pkg install -y android-tools && adb connect 127.0.0.1:5555 && adb devices");
+            Log("  ✓ Befehl an Termux gesendet. Jetzt am Handy:");
+            Log("    1. Warten, bis Termux android-tools installiert hat (ca. 1 Minute).");
+            Log("    2. Bei „USB-Debugging zulassen?“ „Immer von diesem Computer zulassen“ ankreuzen und „Zulassen“ tippen.");
+            Log("    3. In DroidAgent → Einstellungen → Termux & ADB → „Verbindung testen“.");
+            Log("  Hinweis: Nach einem Neustart des Handys ist Port 5555 wieder zu – dann hier „ADB-WLAN (tcpip 5555)“ im Terminal-Tab drücken.");
+        }
+
+        void DeviceInfo()
+        {
+            NeedDevice();
+            Shell("getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release; getprop ro.product.cpu.abi; " +
+                  "dumpsys battery | grep level; wm size; wm density", true);
+            foreach (var p in new[] { AgentPkg, IslandPkg, TermuxPkg })
+            {
+                var v = Shell("dumpsys package " + p + " | grep versionName").Output.Trim();
+                Log(p + ": " + (v.Length == 0 ? "nicht installiert" : v.Split('\n')[0].Trim()));
+            }
+        }
+
+        void Screenshot()
+        {
+            NeedDevice();
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "DroidSetup");
+            Directory.CreateDirectory(dir);
+            string file = Path.Combine(dir, "screenshot_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png");
+            if (adb.RunToFile(S() + "exec-out screencap -p", file) && new FileInfo(file).Length > 0)
+            {
+                Log("✓ Bildschirmfoto: " + file);
+                Process.Start(file);
+            }
+            else Log("✗ Bildschirmfoto fehlgeschlagen");
+        }
+
+        void RunCommand()
+        {
+            string cmd = command.Text.Trim();
+            if (cmd.Length == 0) return;
+            if (cmd.StartsWith("adb ")) cmd = cmd.Substring(4).Trim();
+            if (history.Count == 0 || history[history.Count - 1] != cmd) history.Add(cmd);
+            historyPos = history.Count;
+            command.Clear();
+            Busy("adb", () =>
+            {
+                if (adb.Exe == null) throw new Exception("ADB fehlt.");
+                Log("> adb " + cmd);
+                // Commands for the adb server itself work without a selected device.
+                string first = cmd.Split(' ')[0];
+                bool global = new[] { "devices", "connect", "disconnect", "pair", "version", "kill-server", "start-server", "mdns" }.Contains(first);
+                LogResult(adb.Run((global ? "" : S()) + cmd, 600000));
+                if (global && first != "version") RefreshDevices();
+            });
+        }
+    }
+}

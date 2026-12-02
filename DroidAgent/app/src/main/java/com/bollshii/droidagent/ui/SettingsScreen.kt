@@ -274,6 +274,8 @@ fun SettingsScreen(settings: AppSettings, tools: AgentTools, modifier: Modifier 
                 UpdatePanel(remember { Updater(ctx, "droidagent", "DroidAgent.apk") })
             }
 
+            TermuxSection()
+
             Section("Mehr Zugriff ohne Root (per PC/ADB)") {
                 Text(
                     "Einige Rechte kann Android nur per ADB vergeben. USB-Debugging aktivieren, Handy an den PC anschließen und ausführen:",
@@ -285,6 +287,7 @@ fun SettingsScreen(settings: AppSettings, tools: AgentTools, modifier: Modifier 
                     "adb shell pm grant $pkg android.permission.WRITE_SECURE_SETTINGS",
                     "adb shell pm grant $pkg android.permission.DUMP",
                     "adb shell appops set $pkg GET_USAGE_STATS allow",
+                    "adb shell pm grant $pkg com.termux.permission.RUN_COMMAND",
                     "adb shell am force-stop $pkg",
                 ).joinToString("\n")
                 Text(cmds, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
