@@ -41,7 +41,7 @@ class FoldVeil(private val ctx: Context, private val wm: WindowManager) {
     }
 
     /** [onShown] runs right after the veil window was added (to put the island back on top). */
-    fun play(slow: Float = 1f, onShown: () -> Unit = {}) {
+    fun play(durationMs: Long = 950, delayMs: Long = 150, onShown: () -> Unit = {}) {
         stop()
         val v = VeilView(ctx)
         try {
@@ -52,8 +52,8 @@ class FoldVeil(private val ctx: Context, private val wm: WindowManager) {
         view = v
         onShown()
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            startDelay = 150 // the inner screen is just turning on
-            duration = (950 * slow).toLong()
+            startDelay = delayMs // the inner screen is just turning on; the veil already dims the new side
+            duration = durationMs
             interpolator = LinearInterpolator()
             addUpdateListener { v.progress = it.animatedValue as Float }
             doOnEnd { remove() }

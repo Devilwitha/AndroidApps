@@ -10,7 +10,7 @@ Eine animierte „Island“ im iPhone-Stil für Android: eine schwarze Pille obe
 | Musik läuft | Kompakt: Albumcover links, animierter Equalizer rechts. Tippen öffnet die große Ansicht mit Titel, Fortschritt sowie Zurück, Play/Pause und Weiter. |
 | Ladekabel an/ab | „Lädt“ mit Akkustand, sich füllender Batterie und Blitz |
 | Lautlos/Vibration | Glocke beziehungsweise Vibrationssymbol mit Farbe |
-| Fold aufklappen | Übergang wie beim faltbaren iPhone-Konzept: Die Seite, die das Außendisplay fortsetzt (Kameraseite), bleibt klar. Die neu aufgeklappte Seite erscheint zuerst als dunkler, durchscheinender Schleier, dann fließt die klare Fläche mit einem leichten Glanz vom Scharnier über den Bildschirm. Gleichzeitig gleitet die Island zur Innenkamera. Ohne Fold lässt es sich mit den Knöpfen „Aufklappen“ und „Zuklappen“ testen. |
+| Fold aufklappen | Übergang wie beim faltbaren iPhone-Konzept: Die Seite, die das Außendisplay fortsetzt (Kameraseite), bleibt klar. Die neu aufgeklappte Seite erscheint zuerst als dunkler, durchscheinender Schleier, dann fließt die klare Fläche mit einem leichten Glanz vom Scharnier über den Bildschirm. Gleichzeitig gleitet die Island zur Innenkamera. Ohne Fold lässt es sich mit den Knöpfen „Aufklappen“ und „Zuklappen“ testen. Verzögerung und Dauer sind einstellbar; darunter zeigt die App, ob das Auf- und Zuklappen erkannt wurde. |
 
 Auf dem Galaxy Z Fold sitzt die Kamera innen woanders als außen. Deshalb merkt sich DroidIsland die Position für jeden Bildschirm getrennt: zum Einstellen des Innenbildschirms aufklappen, für das Außendisplay zuklappen. Auf dem breiten Innenbildschirm wird die große Ansicht standardmäßig höchstens 440 dp breit, statt über beide Hälften zu reichen.
 

@@ -35,6 +35,10 @@ data class IslandConfig(
     val mediaExpandSeconds: Int = 8,
     /** Animation when a foldable is opened or closed. */
     val foldAnimation: Boolean = true,
+    /** Wait after the screen switch before the transition runs (Samsung's own switch comes first). */
+    val foldDelayMs: Int = 350,
+    /** Length of the fold transition. */
+    val foldDurationMs: Int = 1200,
 )
 
 object IslandSettings {
@@ -66,6 +70,8 @@ object IslandSettings {
             mediaHeight = p.getInt("mediaHeight", d.mediaHeight),
             wideCorner = p.getInt("wideCorner", d.wideCorner),
             mediaExpandSeconds = p.getInt("mediaExpandSeconds", d.mediaExpandSeconds),
+            foldDelayMs = p.getInt("foldDelayMs", d.foldDelayMs),
+            foldDurationMs = p.getInt("foldDurationMs", d.foldDurationMs),
         )
     }
 
@@ -92,6 +98,8 @@ object IslandSettings {
             ?.putInt("mediaHeight", c.mediaHeight)
             ?.putInt("wideCorner", c.wideCorner)
             ?.putInt("mediaExpandSeconds", c.mediaExpandSeconds)
+            ?.putInt("foldDelayMs", c.foldDelayMs)
+            ?.putInt("foldDurationMs", c.foldDurationMs)
             ?.apply()
     }
 }
@@ -147,6 +155,10 @@ object IslandBus {
 
     /** Demo of the fold transition for phones without a hinge: (unfold?, slow-motion factor). */
     val foldDemo = MutableSharedFlow<Pair<Boolean, Float>>(extraBufferCapacity = 1)
+
+    /** Diagnosis for the settings screen: which screen is on, hinge angle, last detected fold. */
+    val screenInfo = MutableStateFlow("")
+    val foldInfo = MutableStateFlow("")
 
     @Volatile
     var controls: MediaControls? = null

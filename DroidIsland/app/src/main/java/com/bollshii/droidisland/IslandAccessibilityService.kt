@@ -10,6 +10,15 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
+import android.view.Display
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import android.util.DisplayMetrics
+import android.hardware.SensorManager
+import android.hardware.SensorEventListener
+import android.hardware.SensorEvent
+import android.hardware.Sensor
 import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Build
@@ -59,8 +68,21 @@ class IslandAccessibilityService : AccessibilityService() {
         override fun onDisplayAdded(displayId: Int) {}
         override fun onDisplayRemoved(displayId: Int) {}
         override fun onDisplayChanged(displayId: Int) {
-            updatePosition()
+            if (displayId == Display.DEFAULT_DISPLAY) updatePosition()
         }
+    }
+
+    // Second signal: the hinge sensor. Re-check the panel while the phone is being opened or closed,
+    // in case the display callback comes late or not at all.
+    private var hingeAngle: Float? = null
+    private val hingeListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            hingeAngle = event.values.firstOrNull()
+            val (w, h) = realSize()
+            if (w != screenWidth || h != screenHeight) updatePosition() else publishScreenInfo()
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
     }
 
     private val params = WindowManager.LayoutParams(
@@ -113,8 +135,8 @@ class IslandAccessibilityService : AccessibilityService() {
             IslandBus.foldDemo.collect { (opened, slow) ->
                 // Pretend the camera was a third of the screen to the side.
                 val side = (if (opened) -1 else 1) * screenWidth * 0.3f
-                if (opened) veil?.play(slow)
-                startTravel(anchorX + side, anchorY.toFloat(), slow)
+                if (opened) veil?.play((950 * slow).toLong())
+                startTravel(anchorX + side, anchorY.toFloat(), (900 * slow).toLong())
             }
         }
         val filter = IntentFilter().apply {
@@ -125,6 +147,9 @@ class IslandAccessibilityService : AccessibilityService() {
         }
         ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, main)
+        getSystemService(SensorManager::class.java)?.let { sm ->
+            sm.getDefaultSensor(Sensor.TYPE_HINGE_ANGLE)?.let { sm.registerListener(hingeListener, it, SensorManager.SENSOR_DELAY_NORMAL, main) }
+        }
         IslandBus.serviceRunning = true
     }
 
@@ -144,13 +169,36 @@ class IslandAccessibilityService : AccessibilityService() {
         wm.addView(v, params)
     }
 
+    private fun panel(): Display? = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+
+    /**
+     * Size of the panel that is on right now, read from the display itself. The service's own window
+     * metrics follow its configuration, which on a Fold is updated only some time after the switch.
+     */
+    private fun realSize(): Pair<Int, Int> {
+        val m = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        panel()?.getRealMetrics(m)
+        if (m.widthPixels > 0 && m.heightPixels > 0) return m.widthPixels to m.heightPixels
+        val b = wm.currentWindowMetrics.bounds
+        return b.width() to b.height()
+    }
+
+    private fun publishScreenInfo() {
+        val density = resources.displayMetrics.density
+        val minDp = (minOf(screenWidth, screenHeight) / density).toInt()
+        val screen = if (large == true) "innen (groß)" else "außen"
+        val hinge = hingeAngle?.let { " · Scharnier ${it.toInt()}°" } ?: ""
+        IslandBus.screenInfo.value = "Bildschirm jetzt: $screen, $minDp dp$hinge"
+    }
+
     private fun updatePosition() {
         val v = view ?: return
         val cfg = IslandSettings.config.value
         val metrics = wm.currentWindowMetrics
         val density = resources.displayMetrics.density
-        val screenW = metrics.bounds.width()
-        val isLarge = isLargeScreen(screenW, metrics.bounds.height(), density)
+        val (screenW, screenH) = realSize()
+        val isLarge = isLargeScreen(screenW, screenH, density)
         val wasLarge = large
         large = isLarge
         // Where the island is right now (before the switch), to glide from there.
@@ -158,7 +206,7 @@ class IslandAccessibilityService : AccessibilityService() {
         val prevX = travelX ?: params.x.toFloat()
         val prevY = travelY ?: params.y.toFloat()
         val idleH = cfg.idleHeight * density
-        val cutout = metrics.windowInsets.displayCutout?.boundingRectTop?.takeIf { !it.isEmpty }
+        val cutout = (panel()?.cutout ?: metrics.windowInsets.displayCutout)?.boundingRectTop?.takeIf { !it.isEmpty }
         val baseX: Int
         val baseY: Int
         if (cutout != null && cutout.width() < screenW / 2) {
@@ -175,12 +223,29 @@ class IslandAccessibilityService : AccessibilityService() {
         val offY = if (isLarge) cfg.offsetYLarge else cfg.offsetY
         anchorX = baseX + (offX * density).toInt()
         screenWidth = screenW
+        screenHeight = screenH
         anchorY = maxOf(0, baseY + (offY * density).toInt())
-        if (wasLarge != null && wasLarge != isLarge && prevW > 0 && shouldAnimateFold(opened = isLarge)) {
-            // Same relative spot on the new screen (the outer camera is centered), then glide to the new camera.
-            if (isLarge) veil?.play() // screen content flows in from the hinge
-            startTravel(prevX * screenW / prevW, prevY)
+        if (wasLarge != null && wasLarge != isLarge) {
+            foldCount++
+            val time = SimpleDateFormat("HH:mm:ss", Locale.GERMANY).format(Date())
+            val what = if (isLarge) "aufgeklappt" else "zugeklappt"
+            val animate = prevW > 0 && shouldAnimateFold(opened = isLarge)
+            val note = when {
+                animate -> ""
+                !cfg.foldAnimation -> " (Animation ist aus)"
+                else -> " (Bildschirm aus, ohne Animation)"
+            }
+            IslandBus.foldInfo.value = "Zuletzt erkannt: $what um $time$note · $foldCount× seit Start"
+            if (animate) {
+                // Samsung switches the panels with its own short transition first; start after it.
+                val delay = cfg.foldDelayMs.toLong()
+                val duration = cfg.foldDurationMs.toLong()
+                if (isLarge) veil?.play(duration, delay) // screen content flows in from the hinge
+                // Same relative spot on the new screen (the outer camera is centered), then glide to the new camera.
+                startTravel(prevX * screenW / prevW, prevY, duration * 3 / 4, delay)
+            }
         }
+        publishScreenInfo()
         if (travel?.isRunning != true) {
             params.x = clampX(lastWidth)
             params.y = anchorY
@@ -203,7 +268,7 @@ class IslandAccessibilityService : AccessibilityService() {
      * Fold opened/closed: the island glides fluidly from where the old screen's camera was to the new
      * camera - translucent at first, stretched like a drop while moving (see IslandRoot), then solid.
      */
-    private fun startTravel(fromX: Float, fromY: Float, slow: Float = 1f) {
+    private fun startTravel(fromX: Float, fromY: Float, durationMs: Long = 900, delayMs: Long = 120) {
         travel?.cancel()
         travelX = fromX
         travelY = fromY
@@ -211,8 +276,8 @@ class IslandAccessibilityService : AccessibilityService() {
         applyTravel()
         val ease = OvershootInterpolator(0.9f)
         travel = ValueAnimator.ofFloat(0f, 1f).apply {
-            startDelay = 120 // the new screen is just turning on
-            duration = (900 * slow).toLong()
+            startDelay = delayMs // the new screen is just turning on
+            duration = durationMs
             interpolator = LinearInterpolator()
             addUpdateListener { a ->
                 val t = a.animatedValue as Float
@@ -246,7 +311,9 @@ class IslandAccessibilityService : AccessibilityService() {
     private var anchorX = 0
     private var anchorY = 0
     private var screenWidth = 0
+    private var screenHeight = 0
     private var lastWidth = 0
+    private var foldCount = 0
     private var travel: ValueAnimator? = null
     private var travelX: Float? = null
     private var travelY: Float? = null
@@ -301,6 +368,7 @@ class IslandAccessibilityService : AccessibilityService() {
         veil?.stop()
         try {
             getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
+            getSystemService(SensorManager::class.java)?.unregisterListener(hingeListener)
         } catch (_: Exception) {
         }
         try {

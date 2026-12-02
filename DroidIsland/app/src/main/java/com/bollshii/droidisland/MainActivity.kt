@@ -165,6 +165,17 @@ private fun SettingsScreen() {
                 Toggle("Lautlos / Vibration", cfg.ringer) { v -> IslandSettings.update { it.copy(ringer = v) } }
                 Toggle("Im Querformat ausblenden", cfg.hideLandscape) { v -> IslandSettings.update { it.copy(hideLandscape = v) } }
                 Toggle("Animation beim Auf- und Zuklappen (Fold)", cfg.foldAnimation) { v -> IslandSettings.update { it.copy(foldAnimation = v) } }
+                if (cfg.foldAnimation && (foldable || large)) {
+                    Dial("Aufklappen: Verzögerung", cfg.foldDelayMs / 50 * 50, 0..1500, "ms") { v -> IslandSettings.update { it.copy(foldDelayMs = v / 50 * 50) } }
+                    Dial("Aufklappen: Dauer", cfg.foldDurationMs / 50 * 50, 500..3000, "ms") { v -> IslandSettings.update { it.copy(foldDurationMs = v / 50 * 50) } }
+                    val screenInfo by IslandBus.screenInfo.collectAsState()
+                    val foldInfo by IslandBus.foldInfo.collectAsState()
+                    Text(
+                        listOf(screenInfo, foldInfo.ifEmpty { "Noch kein Auf- oder Zuklappen erkannt." })
+                            .filter { it.isNotEmpty() }.joinToString("\n"),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
 
             Section("Größe & Position") {
