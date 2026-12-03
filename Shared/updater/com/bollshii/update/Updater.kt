@@ -206,7 +206,10 @@ class UpdateReceiver : BroadcastReceiver() {
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> Updater.installStatus.value = "Aktualisiert – die App startet neu."
-            PackageInstaller.STATUS_FAILURE_ABORTED -> Updater.installStatus.value = "Installation abgebrochen."
+            PackageInstaller.STATUS_FAILURE_ABORTED, PackageInstaller.STATUS_FAILURE_BLOCKED -> Updater.installStatus.value =
+                "Installation abgebrochen" + (intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)?.let { " ($it)" } ?: "") + ". " +
+                    "Im Android-Dialog „Aktualisieren“ tippen. Blockiert Play Protect: „Weitere Details“ → „Trotzdem installieren“. " +
+                    "Fragt Android nach „Unbekannte Apps installieren“: für diese App erlauben. Alternativ am PC mit DroidSetup „Nach Updates suchen“."
             PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
                 Updater.installStatus.value = "Installation fehlgeschlagen: anders signierte Version installiert. Einmal deinstallieren und das Release neu installieren."
             else -> Updater.installStatus.value =
