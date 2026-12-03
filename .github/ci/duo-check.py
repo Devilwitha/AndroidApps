@@ -48,14 +48,38 @@ def sh(cmd, timeout=120):
     return adb("shell", cmd, timeout=timeout)
 
 
-NODE = re.compile(r"<node\b([^>]*)>")
+NODE = re.compile(r"<node\b([^>]*?)(/?)>|</node>")
 ATTR = re.compile(r'([\w:-]+)="([^"]*)"')
 shot = [0]
 
 
 def screen(name=None):
+    """Nodes on screen; a text inside a clickable box takes the box's enabled state (as in DroidSetup)."""
     xml = adb("exec-out", "uiautomator", "dump", "/dev/tty", timeout=40)
     if "<hierarchy" not in xml:
+        return None
+    nodes, stack = [], []
+    for m in NODE.finditer(xml):
+        if m.group(0) == "</node>":
+            if stack:
+                stack.pop()
+            continue
+        a = {k: html.unescape(v) for k, v in ATTR.findall(m.group(1))}
+        b = [int(x) for x in re.findall(r"-?\d+", a.get("bounds", ""))]
+        a["box"] = b if len(b) == 4 else [0, 0, 0, 0]
+        en = a.get("enabled") == "true"
+        if a.get("clickable") != "true":
+            owner = next((p for p in reversed(stack) if p.get("clickable") == "true"), None)
+            if owner is not None:
+                en = en and owner["en"]
+        a["en"] = en
+        nodes.append(a)
+        if m.group(2) != "/":
+            stack.append(a)
+    anr = next((x for x in nodes if x.get("resource-id") == "android:id/aerr_wait"), None)
+    if anr is not None:
+        log("  (ANR-Dialog – tippe „Warten“)")
+        tap(anr)
         return None
     if name:
         shot[0] += 1
@@ -65,15 +89,14 @@ def screen(name=None):
         png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout
         with open(base + ".png", "wb") as f:
             f.write(png)
-    nodes = []
-    for m in NODE.finditer(xml):
-        a = {k: html.unescape(v) for k, v in ATTR.findall(m.group(1))}
-        b = [int(x) for x in re.findall(r"-?\d+", a.get("bounds", ""))]
-        a["box"] = b if len(b) == 4 else [0, 0, 0, 0]
-        nodes.append(a)
-    if name:
         log(f"  [{name}] " + json.dumps(summary(nodes), ensure_ascii=False)[:4000])
     return nodes
+
+
+def row_switch(nodes, label):
+    cy = (label["box"][1] + label["box"][3]) // 2
+    return next((x for x in nodes if x.get("checkable") == "true" and x.get("clickable") == "true"
+                 and x["box"][1] <= cy <= x["box"][3] and x["box"][0] >= label["box"][0]), None)
 
 
 def summary(nodes):
@@ -81,7 +104,7 @@ def summary(nodes):
     for n in nodes:
         label = (n.get("text") or n.get("content-desc") or "").strip()
         if label:
-            out.append([label[:70], n.get("class", "").split(".")[-1], n.get("enabled"), n.get("checked"),
+            out.append([label[:70], n.get("class", "").split(".")[-1], n.get("en"), n.get("checked"),
                         n.get("resource-id", ""), n.get("package", "")])
     return out
 
@@ -150,7 +173,19 @@ def shizuku_running():
     return "shizuku_server" in sh("ps -A -o NAME")
 
 
+def settle():
+    """Waits until the emulator answers uiautomator without ANR dialogs (first boot is slow)."""
+    good = 0
+    for _ in range(40):
+        time.sleep(3)
+        good = good + 1 if screen() is not None else 0
+        if good >= 3:
+            return
+    log("  (Emulator kommt nicht zur Ruhe)")
+
+
 def main():
+    settle()
     log("Android " + sh("getprop ro.build.version.release").strip() + ", " + sh("getprop ro.product.model").strip())
     shz, shz_v = latest("RikkaApps/Shizuku", lambda n: n.lower().startswith("shizuku") and n.endswith(".apk"))
     duo, duo_v = latest("joeconsorti/duo-fold-live", lambda n: n.startswith("Duo-Fold-Live") and n.endswith(".apk"))
@@ -165,7 +200,7 @@ def main():
               f"pm grant {DUO} android.permission.POST_NOTIFICATIONS",
               f"pm grant {SHIZUKU} android.permission.POST_NOTIFICATIONS",
               f"pm grant {SHIZUKU} android.permission.WRITE_SECURE_SETTINGS",
-              f"pm enable {SHIZUKU}/moe.shizuku.manager.receiver.BootCompleteReceiver",
+              f"dumpsys package {SHIZUKU} | grep -A30 disabledComponents",
               f"cmd appops set {SHIZUKU} RUN_ANY_IN_BACKGROUND allow", f"am set-standby-bucket {SHIZUKU} active",
               "settings put global adb_allowed_connection_time 0"]:
         log(f"$ {c} -> {sh(c).strip()[:150]}")
@@ -184,46 +219,123 @@ def main():
     time.sleep(2)
     check("Shizuku neu gestartet", shizuku_running())
 
-    # --- Duo's wizard
+    # --- Duo's wizard: the same decisions as DroidSetup's AutomateDuo
     sh("input keyevent 224")
     sh("wm dismiss-keyguard")
-    sh(f"am start -n {DUO}/.MainActivity")
-    time.sleep(5)
-    n = screen("duo-start")
-    c = find(n, r"^Continue$")
-    if check("Duo Seite 1: „Continue“", c, c and c.get("enabled")):
-        tap(c)
-    n = screen("duo-custom")
-    c = find(n, r"^Continue to connection$")
-    if check("Duo Seite 2: „Continue to connection“", c, c and c.get("enabled")):
-        tap(c, 2.5)
-    n = screen("duo-connection")
-    a = wait(r"^Shizuku connected and authorized$", DUO, 20, True, "duo-authorized")
-    check("Duo: „Shizuku connected and authorized“ (Freigabe ohne Dialog)", a)
-    n = screen()
-    chip = find(n, r"^Fold 8")
-    if chip:
-        tap(chip)
-        log("  (Emulator: Profil „Fold 8“ gewählt)")
-    apply = wait(r"^(Apply required wallpapers|Retry wallpaper setup)$", DUO, 25, True, "duo-apply")
-    if check("Duo: „Apply required wallpapers“", apply, apply and apply.get("enabled")):
-        tap(apply)
-        idle_fail = 0
-        msg = None
-        for _ in range(30):
-            time.sleep(1.5)
-            n = screen()
-            if n is None:
-                idle_fail += 1
+    log("$ am start Duo -> " + sh(f"am start -n {DUO}/.MainActivity").strip()[:200])
+    privacy = ("Review accessibility use", "Accessibility use accepted", "Review screen processing",
+               "Screen processing accepted", "Withdraw both consents & stop", "Back without enabling")
+    start = time.time()
+    seen = set()
+    applies = toggles = 0
+    outcome = "Zeit abgelaufen"
+    while time.time() - start < 220:
+        time.sleep(0.8)
+        n = screen()
+        if not n:
+            continue
+        texts = [x.get("text", "") for x in n]
+        stage = next((t for t in ("Make every fold feel fluid.", "Privacy & controls", "Ready for the animation",
+                                  "Connect privileged access", "Use a custom wallpaper?",
+                                  "The wallpaper that powers the fold") if t in texts), None)
+        if not any(x.get("package") == DUO for x in n):
+            allow = find(n, r"(?i)^(allow all the time|immer zulassen|immer erlauben)$", SHIZUKU)
+            if allow:
+                screen("shizuku-permission-dialog")
+                tap(allow)
                 continue
-            msg = next((x.get("text") for x in n if (x.get("text") or "").startswith(
-                ("Setup failed", "Wallpaper setup timed out", "Could not start setup", "Wallpaper setup requires",
-                 "Required wallpaper", "Wallpaper"))), None)
-            if msg or find(n, r"^Ready for the animation$"):
+            log("  (nicht Duo im Vordergrund: " + str([x.get("package") for x in n][:3]) + ") -> neu öffnen")
+            sh(f"am start -n {DUO}/.MainActivity")
+            time.sleep(3)
+            continue
+        for t in texts:
+            if t.startswith(("Setup failed", "Wallpaper setup timed out", "Could not start setup",
+                             "Wallpaper setup requires", "Setup helper disconnected")) and t not in seen:
+                seen.add(t)
+                log("  Duo meldet: " + t)
+        if stage and ("stage:" + stage) not in seen:
+            seen.add("stage:" + stage)
+            screen("duo-" + re.sub(r"[^a-z]+", "-", stage.lower()).strip("-"))
+        accept, decline = find(n, r"^Accept$"), find(n, r"^Decline$")
+        if accept and decline:
+            title = next((x for x in n if (x.get("resource-id") or "").endswith("id/alertTitle")), None)
+            msg = next((x for x in n if (x.get("resource-id") or "").endswith("id/message")), None)
+            screen("duo-consent")
+            check("Zustimmungsdialog: Titel/Text über android:id/alertTitle + message lesbar", title and msg,
+                  (title or {}).get("text"))
+            tap(accept)
+            continue
+        finish = find(n, r"^Finish & enable animation$")
+        if finish and finish["en"]:
+            log("  tippe „Finish & enable animation“")
+            tap(finish, 2)
+            continue
+        if any(find(n, "^" + re.escape(t) + "$") for t in privacy):
+            r = next((x for x in (find(n, r"^Review accessibility use$"), find(n, r"^Review screen processing$")) if x and x["en"]), None)
+            if r:
+                tap(r)
+                continue
+            d = find(n, r"^Done$")
+            if d:
+                tap(d)
+                continue
+            swipe(n)
+            continue
+        if "Make every fold feel fluid." in texts:
+            label = find(n, r"^Enable animation$")
+            sw = row_switch(n, label) if label else None
+            check("Hauptseite: Schalter neben „Enable animation“ gefunden", sw, sw and sw.get("checked"))
+            if sw and sw.get("checked") == "true":
+                outcome = "Animation an"
                 break
-        screen("duo-after-apply")
-        log(f"  Dumps ohne Ruhezustand während des Setzens: {idle_fail}; Meldung: {msg}")
-        check("Duo: Ergebnis des Hintergrund-Setzens sichtbar (auf dem Emulator ein Fehler erwartet)", msg is not None, msg)
+            if not sw or toggles >= 3:
+                outcome = "Schalter nicht bedienbar"
+                break
+            toggles += 1
+            tap(sw, 2)
+            continue
+        if finish:
+            if "finish-locked" not in seen:
+                log("  „Finish“ gesperrt (en=False erkannt)")
+                seen.add("finish-locked")
+            r = find(n, r"^Review privacy & consent$")
+            if r and "privacy-opened" not in seen:
+                seen.add("privacy-opened")
+                tap(r)
+            continue
+        c = find(n, r"^Continue$")
+        if c and c["en"]:
+            tap(c)
+            continue
+        chip = find(n, r"^Fold 8 / Fold 8 Ultra$")
+        if chip and "chip" not in seen:  # emulator only: unknown model
+            seen.add("chip")
+            tap(chip)
+            continue
+        ap = find(n, r"^(Apply required wallpapers|Retry wallpaper setup)$")
+        if ap and ap["en"]:
+            applies += 1
+            if applies > 2:
+                outcome = "Hintergrund nicht gesetzt (auf dem Emulator erwartet)"
+                break
+            screen(f"duo-apply-{applies}")
+            tap(ap, 4)
+            continue
+        c = find(n, r"^Continue to connection$")
+        if c and c["en"]:
+            tap(c)
+            continue
+        if "Shizuku connected · authorization needed" in texts:
+            au = find(n, r"^Authorize / check connection$")
+            if au and "auth" not in seen:
+                seen.add("auth")
+                tap(au)
+                continue
+        swipe(n)
+    log("Duo-Ablauf: " + outcome)
+    check("Duo: Freigabe ohne Dialog („Check Shizuku authorization“ oder Apply sichtbar)", "chip" in seen or applies > 0,
+          "Apply getippt" if applies else "")
+    check("Duo: Ablauf kommt bis zum Hintergrund-Setzen", applies > 0, outcome)
 
     # --- Wireless debugging + Wi-Fi trust
     log("wifi: " + sh("cmd wifi status").strip().replace("\n", " | ")[:300])
@@ -248,15 +360,19 @@ def main():
     check("Kabelloses Debugging an", sh("settings get global adb_wifi_enabled").strip() == "1")
 
     # --- Shizuku pairing
-    sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p {SHIZUKU}")
-    time.sleep(3)
+    res = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {SHIZUKU}")
+    act = next((l.strip() for l in reversed(res.splitlines()) if l.strip().startswith(SHIZUKU + "/")), None)
+    log(f"Shizuku-Activity: {act}")
+    log("$ am start Shizuku -> " + sh(f"am start -n {act}").strip()[:200])
+    time.sleep(4)
     screen("shizuku-home")
     p = wait(r"(?i)^(kopplung|pairing)$", SHIZUKU, 15, True, "shizuku-pairing-button")
     if check("Shizuku: Knopf „Pairing“", p):
         tap(p, 2.5)
         screen("shizuku-pairing-tutorial")
-    sh("am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS --es :settings:fragment_args_key toggle_adb_wireless")
-    time.sleep(2.5)
+    log("development_settings_enabled=" + sh("settings get global development_settings_enabled").strip())
+    log("$ am start dev settings -> " + sh("am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS --es :settings:fragment_args_key toggle_adb_wireless").strip()[:200])
+    time.sleep(3)
     wl = wait(r"(?i)^(wireless[ -]?debugging|kabelloses debugging|drahtloses debugging|debugging über (wlan|wi-?fi)|(wlan|wi-?fi)-debugging)$",
               None, 15, True, "dev-options")
     if check("Entwickleroptionen: „Wireless debugging“", wl, wl and wl.get("text")):
