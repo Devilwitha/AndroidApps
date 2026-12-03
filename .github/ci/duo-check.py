@@ -404,9 +404,20 @@ def main():
     if check("Shizuku: Knopf „Pairing“", p):
         tap(p, 2.5)
         screen("shizuku-pairing-tutorial")
-    log("development_settings_enabled=" + sh("settings get global development_settings_enabled").strip() + " -> 1")
-    sh("settings put global development_settings_enabled 1")
-    sh("am force-stop com.android.settings")  # emulator: developer options were just switched on
+    # Emulator only: switch developer options on like a person (7× "Build number"); on the phone they are on.
+    log("resolve dev settings: " + sh("cmd package resolve-activity --brief -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS").strip().replace("\n", " | ")[:300])
+    sh("am start -a android.settings.DEVICE_INFO_SETTINGS")
+    time.sleep(3)
+    build = wait(r"^Build number$", None, 20, True, "about-phone")
+    if build:
+        x1, y1, x2, y2 = build["box"]
+        for _ in range(9):
+            sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+            time.sleep(0.4)
+        time.sleep(1.5)
+        screen("after-build-taps")
+    log("development_settings_enabled=" + sh("settings get global development_settings_enabled").strip())
+    log("resolve dev settings: " + sh("cmd package resolve-activity --brief -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS").strip().replace("\n", " | ")[:300])
     log("$ am start dev settings -> " + sh("am start -f 0x10008000 -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS --es :settings:fragment_args_key toggle_adb_wireless").strip()[:200])
     time.sleep(3)
     log("top: " + sh("dumpsys activity activities | grep -m2 -E 'topResumedActivity|mResumedActivity'").strip()[:300])
