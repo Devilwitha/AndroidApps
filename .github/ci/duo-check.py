@@ -270,6 +270,7 @@ def main():
             continue
         if accept and decline:
             log(f"  Zustimmungsdialog: Knöpfe {accept.get('text')!r}/{decline.get('text')!r}")
+            seen.add("consent:2" if "consent:1" in seen else "consent:1")
             msg = next((x for x in n if (x.get("resource-id") or "").endswith("id/message")), None)
             screen("duo-consent")
             check("Zustimmungsdialog: Titel/Text über android:id/alertTitle + message lesbar", title and msg,
@@ -293,6 +294,14 @@ def main():
             swipe(n)
             continue
         if "Make every fold feel fluid." in texts:
+            label = find(n, r"^Enable animation$")
+            sw = row_switch(n, label) if label else None
+            if "consent-test" not in seen and sw is not None:
+                # CI only: Duo's consent dialogs are reached from here (the wizard needs Samsung's wallpaper first)
+                seen.add("consent-test")
+                log("  Zustimmung testen: Schalter auf der Hauptseite → Privacy & controls")
+                tap(sw, 2)
+                continue
             if not main_rechecked:
                 main_rechecked = True
                 log("  Hauptseite zuerst – Duo neu starten (zeigt die Einrichtung, falls die Hintergründe fehlen)")
@@ -350,6 +359,7 @@ def main():
                 continue
         swipe(n)
     log("Duo-Ablauf: " + outcome)
+    check("Duo: beide Zustimmungsdialoge erkannt und bestätigt", seen.issuperset({"consent:1", "consent:2"}))
     check("Duo: Freigabe ohne Dialog („Check Shizuku authorization“ oder Apply sichtbar)", "chip" in seen or applies > 0,
           "Apply getippt" if applies else "")
     check("Duo: Ablauf kommt bis zum Hintergrund-Setzen", applies > 0, outcome)
@@ -389,8 +399,10 @@ def main():
         screen("shizuku-pairing-tutorial")
     log("development_settings_enabled=" + sh("settings get global development_settings_enabled").strip() + " -> 1")
     sh("settings put global development_settings_enabled 1")
-    log("$ am start dev settings -> " + sh("am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS --es :settings:fragment_args_key toggle_adb_wireless").strip()[:200])
+    sh("am force-stop com.android.settings")  # emulator: developer options were just switched on
+    log("$ am start dev settings -> " + sh("am start -f 0x10008000 -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS --es :settings:fragment_args_key toggle_adb_wireless").strip()[:200])
     time.sleep(3)
+    log("top: " + sh("dumpsys activity activities | grep -m2 -E 'topResumedActivity|mResumedActivity'").strip()[:300])
     wl = wait(r"(?i)^(wireless[ -]?debugging|kabelloses debugging|drahtloses debugging|debugging über (wlan|wi-?fi)|(wlan|wi-?fi)-debugging)$",
               None, 15, True, "dev-options")
     if check("Entwickleroptionen: „Wireless debugging“", wl, wl and wl.get("text")):
