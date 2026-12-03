@@ -11,6 +11,7 @@ Eine animierte „Island“ im iPhone-Stil für Android: eine schwarze Pille obe
 | Ladekabel an/ab | „Lädt“ mit Akkustand, sich füllender Batterie und Blitz |
 | Lautlos/Vibration | Glocke beziehungsweise Vibrationssymbol mit Farbe |
 | Fold aufklappen | Übergang wie beim faltbaren iPhone-Konzept: Die Seite, die das Außendisplay fortsetzt (Kameraseite), bleibt klar. Die neu aufgeklappte Seite erscheint zuerst als dunkler, durchscheinender Schleier, dann fließt die klare Fläche mit einem leichten Glanz vom Scharnier über den Bildschirm. Gleichzeitig gleitet die Island zur Innenkamera. Ohne Fold lässt es sich mit den Knöpfen „Aufklappen“ und „Zuklappen“ testen. Verzögerung und Dauer sind einstellbar; darunter zeigt die App, ob das Auf- und Zuklappen erkannt wurde. |
+| Live-Scharnier (Galaxy Z Fold, optional) | Schleier und Island folgen beim Auf- und Zuklappen live dem Scharnierwinkel, statt erst nach dem Bildschirmwechsel loszulaufen. Beim Zuklappen dunkelt die aufgeklappte Seite zum Scharnier hin ab; bleibt das Scharnier stehen (z. B. Flex-Modus), wird der Bildschirm wieder klar. Siehe unten. |
 
 Auf dem Galaxy Z Fold sitzt die Kamera innen woanders als außen. Deshalb merkt sich DroidIsland die Position für jeden Bildschirm getrennt: zum Einstellen des Innenbildschirms aufklappen, für das Außendisplay zuklappen. Auf dem breiten Innenbildschirm wird die große Ansicht standardmäßig höchstens 440 dp breit, statt über beide Hälften zu reichen.
 
@@ -44,3 +45,16 @@ DroidIsland liest keine Bildschirminhalte. Die Bedienungshilfe dient nur dazu, d
 ## Bauen
 
 `./gradlew assembleRelease` baut die APK und kopiert sie nach `Build/DroidIsland.apk` im Hauptordner des Repos. Bei jedem Push baut GitHub Actions die App ([Workflow](../.github/workflows/build-droidisland.yml)), spielt alle Animationen in einem Android-14-Emulator ab (Screenshots in `Build/ci-droidisland/`) und veröffentlicht die APK als Release. Signiert wird mit denselben Secrets wie bei DroidAgent.
+
+## Live-Scharnier (Galaxy Z Fold)
+
+Samsung gibt den Scharnierwinkel normalen Apps nicht heraus. Den Winkel kennt aber Samsungs interaktiver Fold-Hintergrund: Auf einen Befehl von DroidIsland schreibt er ihn ins Systemprotokoll. Ein kleiner Helfer aus der DroidIsland-APK liest dieses Protokoll und gibt den Winkel über `127.0.0.1:47291` an die App weiter. Der Helfer sendet nur Winkel und nimmt außer `quit` nichts an.
+
+Das Protokoll lesen darf nur die Shell oder Root, deshalb gibt es zwei Wege (DroidIsland → „Live-Scharnier“):
+
+- **ADB (PC):** In DroidSetup „5. Live-Scharnier für DroidIsland“. Das setzt den Fold-Hintergrund auf Innen- und Außendisplay und startet den Helfer. Nach einem Neustart des Handys einmal wiederholen. Ohne DroidSetup gehen auch die Befehle hinter „ADB-Befehle kopieren“.
+- **Root:** DroidIsland setzt den Hintergrund selbst („Fold-Hintergrund setzen“) und startet den Helfer bei Bedarf von allein, auch nach einem Neustart.
+
+Ein eigenes Foto als Hintergrund geht damit nicht: Den Winkel liefert nur Samsungs Fold-Hintergrund, und nur solange er der aktive Hintergrund ist. Der Sperrbildschirm bleibt unverändert. Getestet ist der Ansatz von Duo Fold Live nur auf dem Galaxy Z Fold 8; bekannt ist der Hintergrund für Z Fold 7 und 8.
+
+Die Methode (Wallpaper-Befehl, Protokollzeile `mCurrentAngle`, Setzen des Hintergrunds) stammt aus [Duo Fold Live](https://github.com/joeconsorti/duo-fold-live), MIT-Lizenz, Copyright (c) 2026 Duo Fold Live contributors.

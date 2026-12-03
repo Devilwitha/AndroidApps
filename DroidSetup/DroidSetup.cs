@@ -406,6 +406,8 @@ namespace DroidSetup
         const string TermuxPkg = "com.termux";
         const string IslandA11y = IslandPkg + "/" + IslandPkg + ".IslandAccessibilityService";
         const string IslandListener = IslandPkg + "/" + IslandPkg + ".IslandNotificationListener";
+        const string HingeMain = "com.bollshii.droidisland.hinge.HingeHelper";
+        const int HingeMinBuild = 20; // first DroidIsland build with the live hinge
 
         readonly Adb adb;
         readonly RichTextBox log = new RichTextBox();
@@ -574,6 +576,9 @@ namespace DroidSetup
             buttons.Controls.Add(Btn("3. DroidIsland aktivieren", () => Busy("DroidIsland", ActivateIsland)));
             buttons.Controls.Add(Btn("4. Termux + ADB für DroidAgent", () => Busy("Termux", SetupTermux)));
             col.Controls.Add(buttons);
+            var extra = Row();
+            extra.Controls.Add(Btn("5. Live-Scharnier für DroidIsland (Galaxy Z Fold)", () => Busy("Live-Scharnier", SetupHinge)));
+            col.Controls.Add(extra);
             var all = Row();
             var allBtn = Btn("Alles einrichten (1–4)", () => Busy("Alles einrichten", SetupAll));
             allBtn.Font = new Font(Font, FontStyle.Bold);
@@ -583,7 +588,10 @@ namespace DroidSetup
             col.Controls.Add(Hint("2: Logs aller Apps, Systemeinstellungen, dumpsys, Nutzungsdaten, Mikrofon, Benachrichtigungen, Termux-Steuerung, " +
                 "„Eingeschränkte Einstellungen“ freischalten, Akku-Optimierung aus.   3: Bedienungshilfe und Benachrichtigungszugriff direkt einschalten " +
                 "(umgeht die Sperre für Apps aus APK-Dateien).   4: Termux erlaubt externe Befehle, installiert adb und verbindet sich lokal mit dem Handy – " +
-                "danach kann DroidAgent das Handy ohne PC bedienen (bis zum nächsten Neustart; danach Schritt 4 erneut)."));
+                "danach kann DroidAgent das Handy ohne PC bedienen (bis zum nächsten Neustart; danach Schritt 4 erneut).   " +
+                "5: setzt Samsungs interaktiven Fold-Hintergrund (liefert den Scharnierwinkel) und startet den Helfer, damit die Island " +
+                "beim Auf- und Zuklappen live mitläuft (bis zum nächsten Neustart; danach Schritt 5 erneut). Nicht Teil von „Alles einrichten“, " +
+                "weil er den Hintergrund des Startbildschirms ersetzt."));
 
             page.Controls.Add(col);
             return page;
@@ -1033,6 +1041,49 @@ namespace DroidSetup
             Step("Benachrichtigungszugriff", "cmd notification allow_listener " + IslandListener);
             Step("Akku-Optimierung aus", "dumpsys deviceidle whitelist +" + IslandPkg);
             Log("  Die Island sollte jetzt oben am Bildschirm erscheinen.");
+        }
+
+        /// <summary>
+        /// Live hinge for DroidIsland: Samsung's interactive fold wallpaper on both home screens (it logs the hinge
+        /// angle), then the helper from the DroidIsland APK as shell user, which passes the angle on to the app.
+        /// </summary>
+        void SetupHinge()
+        {
+            NeedDevice();
+            if (!Installed(IslandPkg)) throw new Exception("DroidIsland ist nicht installiert.");
+            Log("» Live-Scharnier für DroidIsland");
+            int build = InstalledBuild(IslandPkg);
+            if (build > 0 && build < HingeMinBuild)
+            {
+                Log("  ✗ DroidIsland 1.0." + build + " ist zu alt (Live-Scharnier ab 1.0." + HingeMinBuild + "). Erst „Nach Updates suchen“, dann Schritt 5 wiederholen.");
+                return;
+            }
+            string model = Shell("getprop ro.product.model").Output.Trim();
+            Log("  Gerät: " + model);
+            string cp = "CLASSPATH=$(pm path " + IslandPkg + " | head -n1 | cut -d: -f2) ";
+
+            Log("  Setze Samsungs interaktiven Fold-Hintergrund (Innen + Außen) …");
+            var wp = adb.Run(S() + "shell \"" + cp + "app_process /system/bin " + HingeMain + " wallpaper\"", 90000);
+            foreach (var line in wp.Output.Split('\n').Select(x => x.TrimEnd()).Where(x => x.Length > 0))
+                Log("    " + line);
+            if (!wp.Ok || wp.Output.Contains("FEHLER"))
+                Log("    Hintergrund nicht gesetzt – von Hand: Einstellungen → Hintergrund und Stil → den interaktiven Fold-Hintergrund von Samsung wählen.");
+
+            Log("  Starte den Scharnier-Helfer …");
+            adb.Run(S() + "shell \"" + cp + "app_process /system/bin " + HingeMain + " stop\"", 20000);
+            adb.Run(S() + "shell \"" + cp + "setsid app_process /system/bin " + HingeMain + " serve </dev/null >/dev/null 2>&1 &\"", 20000);
+            bool running = false;
+            for (int i = 0; i < 10 && !running; i++)
+            {
+                Thread.Sleep(700);
+                // 47291 = 0xB8BB, state 0A = listening
+                running = Shell("cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | grep -i ':B8BB .* 0A '").Output.Trim().Length > 0;
+            }
+            Log(running ? "  ✓ Helfer läuft" : "  ? Helfer-Start nicht bestätigt – in DroidIsland unter „Live-Scharnier“ nachsehen.");
+            Step("Zweiter Fenstertyp für den Scharnier-Befehl", "appops set " + IslandPkg + " SYSTEM_ALERT_WINDOW allow");
+            Step("DroidIsland auf „ADB“ stellen", "am broadcast -a com.bollshii.droidisland.SET_HINGE -p " + IslandPkg + " --ei mode 1");
+            Log("  Fertig. Klapp das Handy auf und zu – in DroidIsland → Live-Scharnier sollte der Winkel mitlaufen.");
+            Log("  Nach einem Neustart des Handys ist der Helfer weg – dann hier Schritt 5 erneut (der Hintergrund bleibt).");
         }
 
         /// <summary>Types text into the app in the foreground (Termux) and presses Enter.</summary>

@@ -3,6 +3,7 @@ package com.bollshii.droidisland
 import android.accessibilityservice.AccessibilityService
 import android.animation.ValueAnimator
 import android.app.ActivityOptions
+import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -25,6 +26,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.View
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
@@ -41,7 +45,10 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.bollshii.droidisland.hinge.Hinge
+import com.bollshii.droidisland.hinge.HingeLink
 import com.bollshii.droidisland.ui.IslandRoot
+import kotlin.math.abs
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -117,6 +124,10 @@ class IslandAccessibilityService : AccessibilityService() {
                     )
                 }
                 Demo.ACTION -> Demo.trigger(this@IslandAccessibilityService, intent.getStringExtra("type") ?: "notification")
+                Hinge.ACTION_SET_MODE -> {
+                    val m = intent.getIntExtra("mode", -1)
+                    if (m == Hinge.MODE_OFF || m == Hinge.MODE_ADB) IslandSettings.update { it.copy(hingeMode = m) }
+                }
             }
         }
     }
@@ -130,7 +141,12 @@ class IslandAccessibilityService : AccessibilityService() {
         controller = IslandController(scope, ::openIntent)
         veil = FoldVeil(this, wm)
         attach()
-        scope.launch { IslandSettings.config.collect { updatePosition() } }
+        scope.launch {
+            IslandSettings.config.collect {
+                updatePosition()
+                syncHinge()
+            }
+        }
         scope.launch {
             IslandBus.foldDemo.collect { (opened, slow) ->
                 // Pretend the camera was a third of the screen to the side.
@@ -144,6 +160,7 @@ class IslandAccessibilityService : AccessibilityService() {
             addAction(Intent.ACTION_POWER_DISCONNECTED)
             addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
             addAction(Demo.ACTION)
+            addAction(Hinge.ACTION_SET_MODE)
         }
         ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, main)
@@ -188,7 +205,8 @@ class IslandAccessibilityService : AccessibilityService() {
         val density = resources.displayMetrics.density
         val minDp = (minOf(screenWidth, screenHeight) / density).toInt()
         val screen = if (large == true) "innen (groß)" else "außen"
-        val hinge = hingeAngle?.let { " · Scharnier ${it.toInt()}°" } ?: ""
+        val angle = if (liveFresh()) liveAngle else hingeAngle
+        val hinge = angle?.let { " · Scharnier ${it.toInt()}°" + if (liveFresh()) " (live)" else "" } ?: ""
         IslandBus.screenInfo.value = "Bildschirm jetzt: $screen, $minDp dp$hinge"
     }
 
@@ -226,6 +244,9 @@ class IslandAccessibilityService : AccessibilityService() {
         screenHeight = screenH
         anchorY = maxOf(0, baseY + (offY * density).toInt())
         if (wasLarge != null && wasLarge != isLarge) {
+            removeAnchor() // re-attached on the next poll, on the new panel
+            if (liveFresh()) switchAngle = liveAngle.coerceIn(20f, OPEN_ANGLE - 20f)
+            if (liveOpening || liveClosing) endLive()
             foldCount++
             val time = SimpleDateFormat("HH:mm:ss", Locale.GERMANY).format(Date())
             val what = if (isLarge) "aufgeklappt" else "zugeklappt"
@@ -236,7 +257,10 @@ class IslandAccessibilityService : AccessibilityService() {
                 else -> " (Bildschirm aus, ohne Animation)"
             }
             IslandBus.foldInfo.value = "Zuletzt erkannt: $what um $time$note · $foldCount× seit Start"
-            if (animate) {
+            if (animate && isLarge && liveFresh() && liveAngle < OPEN_ANGLE - 6) {
+                // Live: the hinge is still opening - veil and island follow the angle from here.
+                startLiveOpening(prevX * screenW / prevW, prevY)
+            } else if (animate) {
                 // Samsung switches the panels with its own short transition first; start after it.
                 val delay = cfg.foldDelayMs.toLong()
                 val duration = cfg.foldDurationMs.toLong()
@@ -340,6 +364,222 @@ class IslandAccessibilityService : AccessibilityService() {
         }
     }
 
+    // ------------------------------------------------------------------ live hinge (Samsung fold wallpaper)
+
+    private var hinge: HingeLink? = null
+
+    /** 1x1 invisible window that shows the wallpaper; wallpaper commands are only accepted from such a window. */
+    private var anchor: View? = null
+    private var anchorAt = 0L
+    private var anchorAppOverlay = false
+
+    private var liveAngle = Float.NaN
+    private var liveAt = 0L
+    private var liveChangedAt = 0L
+    private var liveSamples = 0
+    private var liveInfoAt = 0L
+
+    /** Angle at which Samsung switches the panels; learned from the last switch. */
+    private var switchAngle = 90f
+    private var liveOpening = false
+    private var liveClosing = false
+    private var liveStart = 0f
+    private var liveFromX = 0f
+    private var liveFromY = 0f
+    private var liveAnim: ValueAnimator? = null
+
+    private fun liveFresh() = !liveAngle.isNaN() && SystemClock.uptimeMillis() - liveAt < 600
+
+    private fun syncHinge() {
+        val mode = IslandSettings.config.value.hingeMode
+        if (mode == Hinge.MODE_OFF) {
+            if (hinge != null) {
+                hinge?.stop()
+                hinge = null
+                main.removeCallbacks(hingePoll)
+                removeAnchor()
+                liveAngle = Float.NaN
+                IslandBus.hingeInfo.value = ""
+            }
+            return
+        }
+        if (hinge == null) {
+            hinge = HingeLink(this, main, ::onHingeAngle).also { it.start() }
+            main.post(hingePoll)
+        }
+    }
+
+    private val hingePoll = object : Runnable {
+        override fun run() {
+            val link = hinge ?: return
+            val now = SystemClock.uptimeMillis()
+            val on = getSystemService(PowerManager::class.java).isInteractive
+            if (link.connected && on) {
+                ensureAnchor()
+                anchor?.windowToken?.let { t ->
+                    try {
+                        WallpaperManager.getInstance(this@IslandAccessibilityService).sendWallpaperCommand(t, Hinge.ACTION, 0, 0, 0, null)
+                    } catch (_: Exception) {
+                    }
+                }
+                // No answer from the wallpaper: try the other window type (if allowed) before giving up.
+                if (now - anchorAt > 4000 && now - liveAt > 4000 && Settings.canDrawOverlays(this@IslandAccessibilityService)) {
+                    anchorAppOverlay = !anchorAppOverlay
+                    removeAnchor()
+                }
+            } else if (!on) {
+                removeAnchor()
+            }
+            if (now - liveInfoAt > 500) {
+                liveInfoAt = now
+                IslandBus.hingeInfo.value = when {
+                    !link.connected -> "Helfer: ${link.state}"
+                    !on -> "Helfer ${link.state} · Bildschirm aus"
+                    liveFresh() -> "Helfer ${link.state} · Scharnier ${liveAngle.toInt()}° · ${liveSamples * 2}/s"
+                    else -> "Helfer ${link.state}, aber keine Winkel – ist Samsungs interaktiver Fold-Hintergrund aktiv?"
+                }
+                liveSamples = 0
+            }
+            // Fast while the hinge moves, slow while it rests.
+            val moving = liveOpening || liveClosing || now - liveChangedAt < 1500
+            main.postDelayed(this, if (moving) 16L else 200L)
+        }
+    }
+
+    private fun ensureAnchor() {
+        if (anchor != null) return
+        val type = if (anchorAppOverlay && Settings.canDrawOverlays(this)) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        }
+        val p = WindowManager.LayoutParams(
+            1, 1, type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            title = "DroidIsland hinge"
+        }
+        val v = View(this)
+        try {
+            wm.addView(v, p)
+            anchor = v
+            anchorAt = SystemClock.uptimeMillis()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun removeAnchor() {
+        anchor?.let {
+            try {
+                wm.removeView(it)
+            } catch (_: Exception) {
+            }
+        }
+        anchor = null
+    }
+
+    private fun onHingeAngle(a: Float) {
+        val now = SystemClock.uptimeMillis()
+        val prev = liveAngle
+        if (prev.isNaN() || abs(a - prev) >= 0.5f) liveChangedAt = now
+        liveAngle = a
+        liveAt = now
+        liveSamples++
+        if (liveAnim?.isRunning == true) return
+        val cfg = IslandSettings.config.value
+        when {
+            liveOpening -> {
+                val p = ((a - liveStart) / (OPEN_ANGLE - liveStart)).coerceIn(0f, 1f)
+                applyLive(maxOf(p, veil?.progress ?: 0f)) // never flows backwards
+                if (p >= 1f) finishLive()
+            }
+            liveClosing -> {
+                if (a >= OPEN_ANGLE - 2) finishLive()
+                else applyLive(((a - switchAngle) / (CLOSE_START - switchAngle)).coerceIn(0f, 1f))
+            }
+            // Inner screen on, hinge starts closing: the opened side darkens towards the hinge.
+            large == true && cfg.foldAnimation && !prev.isNaN() && prev >= CLOSE_START && a < CLOSE_START &&
+                a > switchAngle + 5 && getSystemService(PowerManager::class.java).isInteractive -> {
+                liveClosing = true
+                veil?.show(((a - switchAngle) / (CLOSE_START - switchAngle)).coerceIn(0f, 1f))
+                main.removeCallbacks(liveWatch)
+                main.postDelayed(liveWatch, 150)
+            }
+        }
+    }
+
+    private fun startLiveOpening(fromX: Float, fromY: Float) {
+        travel?.cancel()
+        liveAnim?.cancel()
+        liveOpening = true
+        liveClosing = false
+        liveStart = minOf(liveAngle, OPEN_ANGLE - 10)
+        liveFromX = fromX
+        liveFromY = fromY
+        veil?.show(0f)
+        applyLive(0f)
+        main.removeCallbacks(liveWatch)
+        main.postDelayed(liveWatch, 150)
+    }
+
+    /** Island glides with the hinge from the old camera spot to the new one; the veil clears with it. */
+    private fun applyLive(p: Float) {
+        veil?.progress = p
+        if (!liveOpening) return
+        val e = 1f - (1f - p) * (1f - p)
+        travelX = liveFromX + (anchorX - liveFromX) * e
+        travelY = liveFromY + (anchorY - liveFromY) * e
+        IslandBus.travel.value = p
+        applyTravel()
+    }
+
+    /** Hinge held still (or no more angles): finish the opening, or clear the screen again when closing stopped. */
+    private val liveWatch = object : Runnable {
+        override fun run() {
+            if (!liveOpening && !liveClosing) return
+            val now = SystemClock.uptimeMillis()
+            val idle = now - liveChangedAt
+            val stale = now - liveAt
+            if (liveOpening && (idle > 700 || stale > 700)) finishLive()
+            else if (liveClosing && (idle > 1000 || stale > 700)) finishLive() // e.g. Flex mode: keep the screen clear
+            else main.postDelayed(this, 150)
+        }
+    }
+
+    private fun finishLive() {
+        main.removeCallbacks(liveWatch)
+        liveAnim?.cancel()
+        val from = veil?.progress ?: 1f
+        liveAnim = ValueAnimator.ofFloat(from, 1f).apply {
+            duration = (450 * (1f - from)).toLong().coerceAtLeast(120)
+            addUpdateListener { applyLive(it.animatedValue as Float) }
+            doOnEnd { endLive() }
+            start()
+        }
+    }
+
+    private fun endLive() {
+        main.removeCallbacks(liveWatch)
+        liveAnim?.let {
+            liveAnim = null
+            it.cancel()
+        }
+        val wasOpening = liveOpening
+        liveOpening = false
+        liveClosing = false
+        veil?.stop()
+        if (wasOpening) {
+            travelX = null
+            travelY = null
+            IslandBus.travel.value = 1f
+            applyTravel()
+        }
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         updatePosition()
@@ -364,6 +604,12 @@ class IslandAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         IslandBus.serviceRunning = false
+        hinge?.stop()
+        hinge = null
+        main.removeCallbacks(hingePoll)
+        main.removeCallbacks(liveWatch)
+        liveAnim?.cancel()
+        removeAnchor()
         travel?.cancel()
         veil?.stop()
         try {
@@ -387,6 +633,12 @@ class IslandAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 }
+
+/** Fully open, for the live hinge. */
+private const val OPEN_ANGLE = 168f
+
+/** Closing below this angle starts the live closing veil. */
+private const val CLOSE_START = 160f
 
 /** Minimal lifecycle + saved state owner so Compose can run inside a window that is not an activity. */
 private class OverlayOwner : SavedStateRegistryOwner {

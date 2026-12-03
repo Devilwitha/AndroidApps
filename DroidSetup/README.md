@@ -13,6 +13,7 @@ Download: `Build/DroidSetup.exe` oder unter **Releases** (`droidsetup-v1.0.N`). 
 | 2. DroidAgent-Rechte | READ_LOGS, WRITE_SECURE_SETTINGS, DUMP, Mikrofon, Benachrichtigungen, Nutzungsdaten, Alle Dateien, Über anderen Apps, Einstellungen ändern, Termux-Steuerung, „Eingeschränkte Einstellungen“ freigeben, Akku-Optimierung aus. |
 | 3. DroidIsland aktivieren | Schaltet Bedienungshilfe und Benachrichtigungszugriff direkt ein. Das umgeht die Android-Sperre für Apps aus APK-Dateien. |
 | 4. Termux + ADB | Termux installieren und starten, `adb tcpip 5555`, dann in Termux `allow-external-apps` setzen, `android-tools` installieren und `adb connect 127.0.0.1:5555`. Danach kann DroidAgent mit `adb_shell` das Handy selbst bedienen (tippen, wischen, Bildschirmfotos, Rechte setzen), ohne PC und ohne Root. |
+| 5. Live-Scharnier (Galaxy Z Fold) | Setzt Samsungs interaktiven Fold-Hintergrund auf beiden Startbildschirmen und startet den Scharnier-Helfer aus der DroidIsland-APK als Shell-Benutzer. Damit laufen Island und Schleier beim Auf- und Zuklappen live mit. Ersetzt den Hintergrund des Startbildschirms und ist deshalb nicht Teil von „Alles einrichten“. |
 | ADB-Terminal | Beliebige adb-Befehle für das gewählte Gerät, Verlauf mit ↑/↓, Schnellknöpfe für Geräteinfo, Bildschirmfoto (in Bilder\DroidSetup), Fehler-Log, Apps, Akku, `tcpip 5555` und Neustart. |
 | Updates | Beim Start und mit „Nach Updates suchen“: neue DroidSetup-Version von GitHub herunterladen, die laufende EXE austauschen und neu starten. Außerdem werden die App-Versionen auf dem Handy mit GitHub verglichen und veraltete Apps auf Wunsch aktualisiert. |
 
@@ -25,6 +26,8 @@ Solange das Repo privat ist, braucht der Download von DroidAgent, DroidIsland un
 ## Nach einem Neustart des Handys
 
 `adb tcpip 5555` gilt nur bis zum Neustart. Danach im Terminal-Tab auf „ADB-WLAN (tcpip 5555)“ drücken. Alternativ ohne PC: in den Entwickleroptionen „Drahtloses Debugging“ einschalten und Termux einmal koppeln (`adb pair 127.0.0.1:<Port> <Code>`). DroidAgent findet den Port danach selbst und schaltet Drahtloses Debugging bei Bedarf ein, wenn es WRITE_SECURE_SETTINGS hat.
+
+Der Scharnier-Helfer für DroidIsland (Schritt 5) endet ebenfalls mit dem Neustart. Dann Schritt 5 erneut ausführen; der Fold-Hintergrund bleibt gesetzt.
 
 ## Bauen
 

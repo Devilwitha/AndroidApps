@@ -62,6 +62,28 @@ class FoldVeil(private val ctx: Context, private val wm: WindowManager) {
         }
     }
 
+    /** Live mode: shows the veil at [progress] without its own animation; the hinge angle drives it via [progress]. */
+    fun show(progress: Float) {
+        stop()
+        val v = VeilView(ctx)
+        v.progress = progress
+        try {
+            wm.addView(v, params)
+        } catch (_: Exception) {
+            return
+        }
+        view = v
+    }
+
+    /** 0 = dark veil on the opened side, 1 = fully clear. Only has an effect while the veil is shown. */
+    var progress: Float
+        get() = view?.progress ?: 1f
+        set(value) {
+            view?.progress = value.coerceIn(0f, 1f)
+        }
+
+    val showing: Boolean get() = view != null
+
     fun stop() {
         animator?.cancel()
         animator = null

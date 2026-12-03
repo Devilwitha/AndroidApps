@@ -1,6 +1,8 @@
 package com.bollshii.droidisland
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,6 +50,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,7 +62,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.bollshii.droidisland.hinge.Hinge
 import com.bollshii.update.UpdatePanel
+import kotlinx.coroutines.launch
 import com.bollshii.update.Updater
 
 class MainActivity : ComponentActivity() {
@@ -178,6 +185,10 @@ private fun SettingsScreen() {
                 }
             }
 
+            if (foldable || large || Build.MANUFACTURER.equals("samsung", ignoreCase = true)) {
+                Section("Live-Scharnier (Galaxy Z Fold)") { HingeSettings(cfg, refresh) }
+            }
+
             Section("Größe & Position") {
                 Text("Die Island richtet sich automatisch an der Frontkamera aus. Hier kannst du sie feinjustieren.", style = MaterialTheme.typography.bodySmall)
                 Dial("Breite", cfg.idleWidth, 60..220, "dp") { v -> IslandSettings.update { it.copy(idleWidth = v) } }
@@ -234,6 +245,68 @@ private fun SettingsScreen() {
             )
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HingeSettings(cfg: IslandConfig, refresh: Int) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var output by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val info by IslandBus.hingeInfo.collectAsState()
+    val wallpaper = remember(refresh, output) { Hinge.foldWallpaperActive(ctx) }
+    Text(
+        "Island und Schleier folgen beim Auf- und Zuklappen live dem Scharnier, statt erst nach dem Bildschirmwechsel " +
+            "loszulaufen. Samsung gibt den Winkel nur über seinen interaktiven Fold-Hintergrund heraus; ein kleiner Helfer " +
+            "liest ihn mit ADB- oder Root-Rechten aus.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(Hinge.MODE_OFF to "Aus", Hinge.MODE_ADB to "ADB (PC)", Hinge.MODE_ROOT to "Root").forEach { (mode, label) ->
+            FilterChip(
+                selected = cfg.hingeMode == mode,
+                onClick = { IslandSettings.update { it.copy(hingeMode = mode) }; output = "" },
+                label = { Text(label) },
+            )
+        }
+    }
+    if (cfg.hingeMode == Hinge.MODE_OFF) return
+    Status("Samsungs interaktiver Fold-Hintergrund aktiv", wallpaper)
+    if (info.isNotEmpty()) Text(info, style = MaterialTheme.typography.bodySmall)
+    if (!IslandBus.serviceRunning) Text("Erst die Bedienungshilfe aktivieren.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    if (cfg.hingeMode == Hinge.MODE_ROOT) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(enabled = !busy, onClick = {
+                busy = true
+                output = "Setze den Fold-Hintergrund …"
+                scope.launch { output = Hinge.rootWallpaper(ctx); busy = false }
+            }) { Text("Fold-Hintergrund setzen") }
+            OutlinedButton(enabled = !busy, onClick = {
+                busy = true
+                output = "Starte den Helfer …"
+                scope.launch { output = Hinge.rootRestart(ctx); busy = false }
+            }) { Text("Helfer neu starten") }
+        }
+        Text("Der Helfer startet mit Root von selbst (auch nach einem Neustart); beim ersten Mal fragt die Root-App nach.", style = MaterialTheme.typography.bodySmall)
+    } else {
+        Text(
+            "Am PC: DroidSetup → „5. Live-Scharnier für DroidIsland“. Das setzt den Fold-Hintergrund auf beiden Bildschirmen und " +
+                "startet den Helfer. Nach jedem Neustart des Handys dort einmal neu ausführen (der Helfer läuft dann weiter, bis zum nächsten Neustart).",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        OutlinedButton(onClick = {
+            ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("ADB", Hinge.adbCommands()))
+            output = "ADB-Befehle kopiert:\n" + Hinge.adbCommands()
+        }) { Text("ADB-Befehle kopieren") }
+    }
+    if (output.isNotEmpty()) Text(output, style = MaterialTheme.typography.bodySmall)
+    Text(
+        "Warum kein eigenes Bild als Hintergrund? Den Winkel liefert nur Samsungs Fold-Hintergrund, und nur solange er der " +
+            "aktive Hintergrund ist – mit einem Foto läuft er gar nicht. Ein Foto darüberzulegen ginge nur mit einer zusätzlichen " +
+            "Ebene über dem Startbildschirm, die beim Entsperren kurz flackert. Deinen Sperrbildschirm ändert das hier nicht.",
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 @Composable

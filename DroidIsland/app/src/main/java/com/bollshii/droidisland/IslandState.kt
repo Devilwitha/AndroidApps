@@ -39,6 +39,8 @@ data class IslandConfig(
     val foldDelayMs: Int = 350,
     /** Length of the fold transition. */
     val foldDurationMs: Int = 1200,
+    /** Live hinge angle from Samsung's fold wallpaper: 0 = off, 1 = helper started over ADB, 2 = root (see Hinge). */
+    val hingeMode: Int = 0,
 )
 
 object IslandSettings {
@@ -72,6 +74,7 @@ object IslandSettings {
             mediaExpandSeconds = p.getInt("mediaExpandSeconds", d.mediaExpandSeconds),
             foldDelayMs = p.getInt("foldDelayMs", d.foldDelayMs),
             foldDurationMs = p.getInt("foldDurationMs", d.foldDurationMs),
+            hingeMode = p.getInt("hingeMode", d.hingeMode),
         )
     }
 
@@ -100,6 +103,7 @@ object IslandSettings {
             ?.putInt("mediaExpandSeconds", c.mediaExpandSeconds)
             ?.putInt("foldDelayMs", c.foldDelayMs)
             ?.putInt("foldDurationMs", c.foldDurationMs)
+            ?.putInt("hingeMode", c.hingeMode)
             ?.apply()
     }
 }
@@ -159,6 +163,9 @@ object IslandBus {
     /** Diagnosis for the settings screen: which screen is on, hinge angle, last detected fold. */
     val screenInfo = MutableStateFlow("")
     val foldInfo = MutableStateFlow("")
+
+    /** State of the live hinge (helper connection, current angle). */
+    val hingeInfo = MutableStateFlow("")
 
     @Volatile
     var controls: MediaControls? = null
