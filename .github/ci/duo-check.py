@@ -121,6 +121,7 @@ def find(nodes, pattern, pkg=None):
 
 def tap(n, wait=1.2):
     x1, y1, x2, y2 = n["box"]
+    log(f"    tap {(n.get('text') or n.get('content-desc') or n.get('resource-id') or '?')[:40]!r}")
     sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
     time.sleep(wait)
 
@@ -222,7 +223,9 @@ def main():
     # --- Duo's wizard: the same decisions as DroidSetup's AutomateDuo
     sh("input keyevent 224")
     sh("wm dismiss-keyguard")
-    log("$ am start Duo -> " + sh(f"am start -n {DUO}/.MainActivity").strip()[:200])
+    launch = f"am start -f 0x10008000 -n {DUO}/.MainActivity"
+    log("$ am start Duo -> " + sh(launch).strip()[:200])
+    main_rechecked = False
     privacy = ("Review accessibility use", "Accessibility use accepted", "Review screen processing",
                "Screen processing accepted", "Withdraw both consents & stop", "Back without enabling")
     start = time.time()
@@ -245,7 +248,7 @@ def main():
                 tap(allow)
                 continue
             log("  (nicht Duo im Vordergrund: " + str([x.get("package") for x in n][:3]) + ") -> neu öffnen")
-            sh(f"am start -n {DUO}/.MainActivity")
+            sh(launch)
             time.sleep(3)
             continue
         for t in texts:
@@ -256,9 +259,17 @@ def main():
         if stage and ("stage:" + stage) not in seen:
             seen.add("stage:" + stage)
             screen("duo-" + re.sub(r"[^a-z]+", "-", stage.lower()).strip("-"))
-        accept, decline = find(n, r"^Accept$"), find(n, r"^Decline$")
+        title = next((x for x in n if (x.get("resource-id") or "").endswith("id/alertTitle")), None)
+        accept, decline = find(n, r"(?i)^accept$"), find(n, r"(?i)^decline$")
+        if title is not None and "disclosure" in title.get("text", "").lower():
+            accept = accept or next((x for x in n if x.get("resource-id") == "android:id/button1"), None)
+            decline = decline or next((x for x in n if x.get("resource-id") == "android:id/button2"), None)
+        elif title is not None and accept is None:
+            screen("duo-other-dialog")
+            sh("input keyevent 4")
+            continue
         if accept and decline:
-            title = next((x for x in n if (x.get("resource-id") or "").endswith("id/alertTitle")), None)
+            log(f"  Zustimmungsdialog: Knöpfe {accept.get('text')!r}/{decline.get('text')!r}")
             msg = next((x for x in n if (x.get("resource-id") or "").endswith("id/message")), None)
             screen("duo-consent")
             check("Zustimmungsdialog: Titel/Text über android:id/alertTitle + message lesbar", title and msg,
@@ -282,6 +293,12 @@ def main():
             swipe(n)
             continue
         if "Make every fold feel fluid." in texts:
+            if not main_rechecked:
+                main_rechecked = True
+                log("  Hauptseite zuerst – Duo neu starten (zeigt die Einrichtung, falls die Hintergründe fehlen)")
+                sh(launch)
+                time.sleep(3)
+                continue
             label = find(n, r"^Enable animation$")
             sw = row_switch(n, label) if label else None
             check("Hauptseite: Schalter neben „Enable animation“ gefunden", sw, sw and sw.get("checked"))
@@ -370,7 +387,8 @@ def main():
     if check("Shizuku: Knopf „Pairing“", p):
         tap(p, 2.5)
         screen("shizuku-pairing-tutorial")
-    log("development_settings_enabled=" + sh("settings get global development_settings_enabled").strip())
+    log("development_settings_enabled=" + sh("settings get global development_settings_enabled").strip() + " -> 1")
+    sh("settings put global development_settings_enabled 1")
     log("$ am start dev settings -> " + sh("am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS --es :settings:fragment_args_key toggle_adb_wireless").strip()[:200])
     time.sleep(3)
     wl = wait(r"(?i)^(wireless[ -]?debugging|kabelloses debugging|drahtloses debugging|debugging über (wlan|wi-?fi)|(wlan|wi-?fi)-debugging)$",
