@@ -14,7 +14,7 @@ Download: `Build/DroidSetup.exe` oder unter **Releases** (`droidsetup-v1.0.N`). 
 | 3. DroidIsland aktivieren | Schaltet Bedienungshilfe und Benachrichtigungszugriff direkt ein. Das umgeht die Android-Sperre für Apps aus APK-Dateien. |
 | 4. Termux + ADB | Termux installieren und starten, `adb tcpip 5555`, dann in Termux `allow-external-apps` setzen, `android-tools` installieren und `adb connect 127.0.0.1:5555`. Danach kann DroidAgent mit `adb_shell` das Handy selbst bedienen (tippen, wischen, Bildschirmfotos, Rechte setzen), ohne PC und ohne Root. |
 | 5. Live-Scharnier (Galaxy Z Fold) | Setzt Samsungs interaktiven Fold-Hintergrund auf beiden Startbildschirmen und startet den Scharnier-Helfer aus der DroidIsland-APK als Shell-Benutzer. Damit laufen Island und Schleier beim Auf- und Zuklappen live mit. Ersetzt den Hintergrund des Startbildschirms und ist deshalb nicht Teil von „Alles einrichten“. |
-| 6. Duo Fold Live + Shizuku | Installiert die neueste Version von [Duo Fold Live](https://github.com/joeconsorti/duo-fold-live) und [Shizuku](https://github.com/RikkaApps/Shizuku), startet Shizuku per ADB, gibt Duo Overlay-, Benachrichtigungs- und Akku-Rechte, schaltet seine Bedienungshilfe ein und öffnet es. Shizuku autorisieren, Hintergründe anwenden und die Animation einschalten geht danach in Duo am Handy. |
+| 6. Duo Fold Live + Shizuku | Installiert [Duo Fold Live](https://github.com/joeconsorti/duo-fold-live) und [Shizuku](https://github.com/RikkaApps/Shizuku), wenn sie fehlen oder veraltet sind. Gibt Duo die Shizuku-Freigabe (ohne Abfrage am Handy) und alle Rechte und startet Shizuku per ADB. Dann tippt es Duos Einrichtung am Handy durch: Hintergründe anwenden, Zustimmung, Animation an. Den beiden Zustimmungstexten stimmst du am PC zu. Zum Schluss koppelt es Shizuku mit „Kabelloses Debugging“ und richtet den Autostart ein. Auf Wunsch prüft ein Neustart-Test, ob Shizuku von selbst wieder startet. Das Handy muss dabei entsperrt und im WLAN sein. |
 | ADB-Terminal | Beliebige adb-Befehle für das gewählte Gerät, Verlauf mit ↑/↓, Schnellknöpfe für Geräteinfo, Bildschirmfoto (in Bilder\DroidSetup), Fehler-Log, Apps, Akku, `tcpip 5555` und Neustart. |
 | Updates | Beim Start und mit „Nach Updates suchen“: neue DroidSetup-Version von GitHub herunterladen, die laufende EXE austauschen und neu starten. Außerdem werden die App-Versionen auf dem Handy mit GitHub verglichen und veraltete Apps auf Wunsch aktualisiert. |
 
@@ -28,7 +28,9 @@ Solange das Repo privat ist, braucht der Download von DroidAgent, DroidIsland un
 
 `adb tcpip 5555` gilt nur bis zum Neustart. Danach im Terminal-Tab auf „ADB-WLAN (tcpip 5555)“ drücken. Alternativ ohne PC: in den Entwickleroptionen „Drahtloses Debugging“ einschalten und Termux einmal koppeln (`adb pair 127.0.0.1:<Port> <Code>`). DroidAgent findet den Port danach selbst und schaltet Drahtloses Debugging bei Bedarf ein, wenn es WRITE_SECURE_SETTINGS hat.
 
-Shizuku (Schritt 6) und der Scharnier-Helfer für DroidIsland (Schritt 5) enden ebenfalls mit dem Neustart. Dann Schritt 5 bzw. 6 erneut ausführen; der Fold-Hintergrund bleibt gesetzt.
+Shizuku startet nach Schritt 6 von selbst wieder. Shizuku ab 13.6 schaltet dazu nach dem Hochfahren „Kabelloses Debugging“ ein und verbindet sich mit seinem gekoppelten Schlüssel. Das klappt nur in einem WLAN, das beim Einrichten dauerhaft erlaubt wurde. Wenn Samsung Shizuku schlafen legt, fällt der Autostart aus. Dann unter Einstellungen → Akku → Hintergrundnutzungslimits → „Nie schlafende Apps“ Shizuku und Duo Fold Live hinzufügen. Wenn es trotzdem nicht klappt: Schritt 6 erneut ausführen. Installiert wird dabei nur, was fehlt oder veraltet ist.
+
+Der Scharnier-Helfer für DroidIsland (Schritt 5) endet mit dem Neustart. Dann Schritt 5 erneut ausführen; der Fold-Hintergrund bleibt gesetzt.
 
 ## Bauen
 

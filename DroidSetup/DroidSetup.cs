@@ -16,6 +16,7 @@ using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
@@ -596,9 +597,10 @@ namespace DroidSetup
                 "5: setzt Samsungs interaktiven Fold-Hintergrund (liefert den Scharnierwinkel) und startet den Helfer, damit die Island " +
                 "beim Auf- und Zuklappen live mitläuft (bis zum nächsten Neustart; danach Schritt 5 erneut). Nicht Teil von „Alles einrichten“, " +
                 "weil er den Hintergrund des Startbildschirms ersetzt.   " +
-                "6: installiert Duo Fold Live (github.com/joeconsorti/duo-fold-live) und Shizuku, startet Shizuku per ADB und gibt Duo die Rechte. " +
-                "Die Einrichtung in Duo (Shizuku autorisieren, Hintergründe, Animation an) folgt am Handy. DroidIsland zeigt dann keine eigene Klapp-Animation mehr. " +
-                "Shizuku endet mit jedem Neustart – dann Schritt 6 erneut."));
+                "6: installiert Duo Fold Live (github.com/joeconsorti/duo-fold-live) und Shizuku, startet Shizuku per ADB, gibt Duo die Shizuku-Freigabe " +
+                "und alle Rechte und tippt Duos Einrichtung am Handy durch (der Zustimmung stimmst du hier am PC zu; Handy entsperrt lassen). Danach koppelt es " +
+                "Shizuku mit „Kabelloses Debugging“ – dann startet Shizuku nach jedem Neustart von selbst, sobald das Handy im WLAN ist. " +
+                "DroidIsland zeigt dann keine eigene Klapp-Animation mehr."));
 
             page.Controls.Add(col);
             return page;
@@ -971,10 +973,7 @@ namespace DroidSetup
             }
             if (label == "Duo Fold Live" || label == "Shizuku")
             {
-                bool duo = label == "Duo Fold Live";
-                var pub = duo
-                    ? Net.LatestPublic("joeconsorti/duo-fold-live", n => n.StartsWith("Duo-Fold-Live") && n.EndsWith(".apk"))
-                    : Net.LatestPublic("RikkaApps/Shizuku", n => n.ToLowerInvariant().StartsWith("shizuku") && n.EndsWith(".apk"));
+                var pub = PublicAsset(label);
                 string pubFile = Path.Combine(Cache, pub.Name);
                 Log("  Lade " + pub.Name + " (" + pub.Release + ") …");
                 Net.Download(pub.BrowserUrl, pubFile, null, null, p => Log("    " + p + " %"));
@@ -992,6 +991,42 @@ namespace DroidSetup
             Log("  Lade " + own.Release + " von GitHub …");
             Net.Download(own.ApiUrl, target, tok, "application/octet-stream", p => Log("    " + p + " %"));
             return target;
+        }
+
+        /// <summary>Latest release APK of Duo Fold Live or Shizuku (public repos, no token).</summary>
+        static Net.Asset PublicAsset(string label)
+        {
+            return label == "Duo Fold Live"
+                ? Net.LatestPublic("joeconsorti/duo-fold-live", n => n.StartsWith("Duo-Fold-Live") && n.EndsWith(".apk"))
+                : Net.LatestPublic("RikkaApps/Shizuku", n => n.ToLowerInvariant().StartsWith("shizuku") && n.EndsWith(".apk"));
+        }
+
+        /// <summary>Installs Duo Fold Live / Shizuku only when missing or older than the latest release.</summary>
+        void InstallIfOutdated(string label, string pkg)
+        {
+            string have = InstalledVersion(pkg);
+            if (have.Length > 0)
+            {
+                string latest = "";
+                try { latest = VersionIn(PublicAsset(label).Release); }
+                catch (Exception e) { Log("  (" + label + ": neueste Version nicht abrufbar – " + e.Message + ")"); }
+                if (latest.Length == 0 || have.StartsWith(latest)) { Log("  ✓ " + label + " " + have + " ist installiert"); return; }
+                Log("  " + label + ": " + have + " → " + latest);
+            }
+            Install(label);
+        }
+
+        string InstalledVersion(string pkg)
+        {
+            var o = Shell("dumpsys package " + pkg + " | grep versionName").Output;
+            int i = o.IndexOf("versionName=");
+            return i < 0 ? "" : o.Substring(i + 12).Split('\n')[0].Trim();
+        }
+
+        static string VersionIn(string s)
+        {
+            var m = Regex.Match(s ?? "", "\\d+(\\.\\d+)+");
+            return m.Success ? m.Value : "";
         }
 
         void Install(string label)
@@ -1104,9 +1139,13 @@ namespace DroidSetup
             Log("  Nach einem Neustart des Handys ist der Helfer weg – dann hier Schritt 5 erneut (der Hintergrund bleibt).");
         }
 
+        const string ShizukuApi = "moe.shizuku.manager.permission.API_V23";
+
         /// <summary>
         /// The original fold animation: Duo Fold Live (MIT, github.com/joeconsorti/duo-fold-live) plus Shizuku,
-        /// which it needs for the hinge angle and screen capture. Shizuku is started over ADB.
+        /// which it needs for the hinge angle and screen capture. All over ADB: Shizuku's authorization for Duo,
+        /// Duo's own setup (taps on the phone; the consent is asked here on the PC) and Shizuku's autostart via
+        /// Wireless debugging, so the connection survives reboots.
         /// </summary>
         void SetupDuo()
         {
@@ -1120,35 +1159,610 @@ namespace DroidSetup
             if (sdk > 0 && sdk != 37) Log("  Hinweis: Duo Fold Live ist für Android 17 (SDK 37) gebaut und richtet sich sonst eventuell nicht ein.");
             if (!model.StartsWith("SM-F97") && !model.StartsWith("SM-F966")) Log("  Hinweis: Duo Fold Live ist nur auf dem Galaxy Z Fold 8 getestet.");
 
-            Install("Shizuku");
-            Install("Duo Fold Live");
+            InstallIfOutdated("Shizuku", ShizukuPkg);
+            InstallIfOutdated("Duo Fold Live", DuoPkg);
             if (!Installed(ShizukuPkg) || !Installed(DuoPkg)) throw new Exception("Duo Fold Live oder Shizuku ist nicht installiert.");
 
-            StartShizuku();
-            Shell("pm grant " + DuoPkg + " moe.shizuku.manager.permission.API_V23"); // older Shizuku versions; newer ask in the app
+            Log("  Rechte:");
+            // Shizuku takes the authorizations from this runtime permission whenever its server starts, so granting
+            // it and (re)starting Shizuku authorizes Duo without the dialog on the phone.
+            Shell("pm grant " + DuoPkg + " " + ShizukuApi);
+            bool granted = Shell("dumpsys package " + DuoPkg + " | grep " + ShizukuApi).Output.Contains("granted=true");
+            Log((granted ? "  ✓ " : "  ✗ ") + "Duo: Shizuku-Freigabe" + (granted ? "" : " – dann fragt Shizuku am Handy, DroidSetup tippt „Immer zulassen“"));
             Step("Duo: „Eingeschränkte Einstellungen“ freigeben", "appops set " + DuoPkg + " ACCESS_RESTRICTED_SETTINGS allow");
             Step("Duo: Über anderen Apps anzeigen", "appops set " + DuoPkg + " SYSTEM_ALERT_WINDOW allow");
             Step("Duo: Benachrichtigungen", "pm grant " + DuoPkg + " android.permission.POST_NOTIFICATIONS");
-            Step("Duo: Akku-Optimierung aus", "dumpsys deviceidle whitelist +" + DuoPkg);
-            string current = Shell("settings get secure enabled_accessibility_services").Output.Trim();
-            var list = current == "null" || current.Length == 0 ? new List<string>() : current.Split(':').Where(x => x.Length > 0).ToList();
-            if (!list.Contains(DuoA11y)) list.Add(DuoA11y);
-            Step("Duo: Bedienungshilfe einschalten", "settings put secure enabled_accessibility_services " + string.Join(":", list));
-            Step("Bedienungshilfen aktiv", "settings put secure accessibility_enabled 1");
+            KeepAlive(DuoPkg, "Duo");
+            EnableA11y(DuoA11y, "Duo");
+            Step("Shizuku: Benachrichtigungen (für die Kopplung)", "pm grant " + ShizukuPkg + " android.permission.POST_NOTIFICATIONS");
+            Step("Shizuku: darf sich nach einem Neustart selbst starten", "pm grant " + ShizukuPkg + " android.permission.WRITE_SECURE_SETTINGS");
+            // The boot receiver is on unless "Start on boot" was switched off in Shizuku (ADB may not switch it back on).
+            if (Shell("dumpsys package " + ShizukuPkg + " | grep -A30 disabledComponents").Output.Contains("BootCompleteReceiver"))
+                Log("  ✗ Shizuku: Start beim Hochfahren ist aus – in Shizuku → Einstellungen „Beim Hochfahren starten“ einschalten.");
+            else Log("  ✓ Shizuku: Start beim Hochfahren an");
+            KeepAlive(ShizukuPkg, "Shizuku");
+            Step("ADB-Freigaben verfallen nicht mehr nach 7 Tagen", "settings put global adb_allowed_connection_time 0");
+
+            StartShizuku(true);
+            if (!ShizukuRunning()) throw new Exception("Shizuku läuft nicht – Einrichtung abgebrochen (siehe oben).");
 
             Shell("input keyevent 224");
-            Shell("am start -n " + DuoPkg + "/.MainActivity");
-            Log("  Duo Fold Live ist jetzt am Handy offen. Dort der Einrichtung folgen:");
-            Log("    1. „Authorize“ / Shizuku autorisieren → in der Shizuku-Abfrage „Immer erlauben“.");
-            Log("    2. „Apply required wallpapers“ (setzt Samsungs Fold-Hintergrund innen und außen).");
-            Log("    3. Animation einschalten („Finish & enable animation“).");
+            Shell("wm dismiss-keyguard");
+            bool duo = AutomateDuo();
+            bool paired = PairShizuku();
+            Shell("input keyevent 3");
+
+            Log("  Ergebnis:");
+            Log(duo ? "  ✓ Duo Fold Live ist eingerichtet, die Animation ist an."
+                    : "  ✗ Duo Fold Live ist noch nicht fertig – Duo am Handy öffnen und den Rest von Hand antippen (siehe oben), oder Schritt 6 wiederholen.");
+            Log(paired ? "  ✓ Shizuku startet nach jedem Neustart von selbst (sobald das Handy im erlaubten WLAN ist)."
+                       : "  ✗ Shizuku-Autostart noch nicht eingerichtet – bis dahin nach einem Neustart Schritt 6 wiederholen.");
             Log("  DroidIsland erkennt Duo Fold Live und lässt dann nur noch die Island gleiten.");
-            Log("  Nach einem Neustart des Handys läuft Shizuku nicht mehr – dann hier Schritt 6 erneut (oder Shizuku per Drahtlos-Debugging starten).");
+            Log("  Tipp: Samsung legt selten genutzte Apps schlafen. Einstellungen → Akku → Hintergrundnutzungslimits → „Nie schlafende Apps“ → Shizuku und Duo Fold Live hinzufügen.");
+            if (paired && Ui(() => MessageBox.Show(this, "Shizuku ist gekoppelt und soll nach jedem Neustart von selbst starten.\n\n" +
+                    "Jetzt einmal neu starten und prüfen, ob das klappt? Dauert etwa 2 Minuten – das Handy danach entsperren und das Kabel stecken lassen.",
+                    "Neustart-Test", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes))
+                TestAutostart();
         }
 
-        void StartShizuku()
+        void KeepAlive(string pkg, string name)
         {
-            Log("  Starte Shizuku …");
+            Step(name + ": Akku-Optimierung aus", "dumpsys deviceidle whitelist +" + pkg);
+            Shell("cmd appops set " + pkg + " RUN_ANY_IN_BACKGROUND allow");
+            Shell("am set-standby-bucket " + pkg + " active");
+        }
+
+        List<string> A11yServices()
+        {
+            string current = Shell("settings get secure enabled_accessibility_services").Output.Trim();
+            return current == "null" || current.Length == 0 ? new List<string>() : current.Split(':').Where(x => x.Length > 0).ToList();
+        }
+
+        void EnableA11y(string component, string name)
+        {
+            var list = A11yServices();
+            if (!list.Contains(component)) list.Add(component);
+            Step(name + ": Bedienungshilfe einschalten", "settings put secure enabled_accessibility_services " + string.Join(":", list));
+            Step("Bedienungshilfen aktiv", "settings put secure accessibility_enabled 1");
+        }
+
+        /// <summary>Turns an accessibility service off and on again, so Android binds it anew.</summary>
+        void RebindA11y(string component)
+        {
+            var list = A11yServices().Where(x => x != component).ToList();
+            if (list.Count > 0) Shell("settings put secure enabled_accessibility_services " + string.Join(":", list));
+            else Shell("settings delete secure enabled_accessibility_services");
+            Thread.Sleep(1200);
+            list.Add(component);
+            Shell("settings put secure enabled_accessibility_services " + string.Join(":", list));
+            Shell("settings put secure accessibility_enabled 1");
+        }
+
+        static readonly string[] DuoPrivacyMarkers =
+        {
+            "Review accessibility use", "Accessibility use accepted", "Review screen processing", "Screen processing accepted",
+            "Withdraw both consents & stop", "Back without enabling"
+        };
+        static readonly string[] DuoErrors = { "Setup failed", "Wallpaper setup timed out", "Could not start setup", "Wallpaper setup requires", "Setup helper disconnected" };
+        static readonly Regex AcceptRx = new Regex("(?i)^accept$");
+        static readonly Regex DeclineRx = new Regex("(?i)^decline$");
+        // NEW_TASK | CLEAR_TASK: Duo decides afresh whether its setup is needed
+        const string DuoLaunch = "am start -f 0x10008000 -n " + DuoPkg + "/.MainActivity";
+
+        /// <summary>
+        /// Goes through Duo Fold Live's own setup on the phone by tapping its (English) buttons: wizard, Samsung
+        /// wallpapers, consent (the user decides here on the PC), animation on. True when the animation is on.
+        /// </summary>
+        bool AutomateDuo()
+        {
+            Log("  Duo Fold Live einrichten – DroidSetup tippt am Handy, bitte dort nichts bedienen …");
+            Shell(DuoLaunch);
+            var start = DateTime.Now;
+            var relaunch = DateTime.Now.AddSeconds(8);
+            var nextAuth = DateTime.MinValue;
+            int applies = 0, toggles = 0, blocked = 0;
+            bool unlockAsked = false, consentDone = false, a11yRebound = false, overlayFixed = false, shizukuRestarted = false, mainRechecked = false;
+            var said = new HashSet<string>();
+            ResetScroll();
+            while ((DateTime.Now - start).TotalSeconds < 240)
+            {
+                Thread.Sleep(800);
+                var ui = Screen();
+                if (ui == null || ui.Count == 0) continue; // e.g. the spinner while the wallpapers are being applied
+                if (!ui.Any(n => n.Pkg == DuoPkg))
+                {
+                    var allow = ui.Any(n => n.Pkg == ShizukuPkg) ? Node(ui, AllowAlwaysRx) : null;
+                    if (allow != null) { Log("    Shizuku-Abfrage: „" + allow.Text + "“"); Tap(allow); continue; }
+                    if (DateTime.Now < relaunch) continue;
+                    if (!unlockAsked && (DateTime.Now - start).TotalSeconds > 12)
+                    {
+                        unlockAsked = true;
+                        Ui(() => MessageBox.Show(this, "Bitte das Handy entsperren und den Bildschirm anlassen.\nDroidSetup tippt sich danach selbst durch Duo Fold Live.",
+                            "DroidSetup", MessageBoxButtons.OK, MessageBoxIcon.Information));
+                    }
+                    Shell("input keyevent 224");
+                    Shell(DuoLaunch);
+                    relaunch = DateTime.Now.AddSeconds(8);
+                    continue;
+                }
+                relaunch = DateTime.Now.AddSeconds(8);
+                foreach (var err in ui.Where(n => DuoErrors.Any(e => n.Text.StartsWith(e))))
+                    if (said.Add(err.Text)) Log("    Duo meldet: " + err.Text);
+
+                // Duo's consent dialogs ("… disclosure", buttons possibly in capitals): the user decides here on the PC.
+                var title = ui.FirstOrDefault(n => n.Id.EndsWith("id/alertTitle"));
+                UiNode accept = Node(ui, AcceptRx), decline = Node(ui, DeclineRx);
+                if (title != null && title.Text.IndexOf("disclosure", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    accept = accept ?? ui.FirstOrDefault(n => n.Id == "android:id/button1");
+                    decline = decline ?? ui.FirstOrDefault(n => n.Id == "android:id/button2");
+                }
+                else if (title != null && accept == null)
+                {
+                    // another Duo dialog (e.g. the Shizuku connection report): close it
+                    Shell("input keyevent 4");
+                    continue;
+                }
+                if (accept != null && decline != null)
+                {
+                    var msg = ui.FirstOrDefault(n => n.Id.EndsWith("id/message"));
+                    string head = title != null ? title.Text : "Zustimmung";
+                    bool yes = Ui(() => MessageBox.Show(this, "Duo Fold Live bittet um deine Zustimmung („" + head + "“). Originaltext:\n\n" +
+                        (msg != null ? msg.Text : "(siehe Handy)") + "\n\nZustimmen? Ohne Zustimmung bleibt die Animation aus.",
+                        "Duo Fold Live – Zustimmung", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes);
+                    Tap(yes ? accept : decline);
+                    Log("    " + head + ": " + (yes ? "zugestimmt" : "abgelehnt"));
+                    if (!yes) { Log("  ✗ Ohne Zustimmung schaltet Duo die Animation nicht ein."); return false; }
+                    continue;
+                }
+
+                var finish = Node(ui, "Finish & enable animation");
+                if (finish != null && finish.Enabled)
+                {
+                    Log("    Duo: „Finish & enable animation“");
+                    Tap(finish); // Duo then opens its main screen, checked below
+                    Thread.Sleep(1500);
+                    continue;
+                }
+
+                // "Privacy & controls": both consents, then Done
+                if (DuoPrivacyMarkers.Any(t => Node(ui, t) != null))
+                {
+                    var review = new[] { "Review accessibility use", "Review screen processing" }.Select(t => Node(ui, t)).FirstOrDefault(n => n != null && n.Enabled);
+                    if (review != null) { Tap(review); continue; }
+                    var done = Node(ui, "Done");
+                    if (done != null) { consentDone = true; Tap(done); continue; }
+                    ScrollStep(ui);
+                    continue;
+                }
+
+                // Main screen: the setup was finished before
+                if (Node(ui, "Make every fold feel fluid.") != null)
+                {
+                    if (!mainRechecked)
+                    {
+                        // After a fresh install Duo opens here first; started again it shows its setup if the
+                        // required wallpapers were never applied (otherwise the main screen again).
+                        mainRechecked = true;
+                        Shell(DuoLaunch);
+                        Thread.Sleep(2500);
+                        continue;
+                    }
+                    var label = Node(ui, "Enable animation");
+                    var sw = label != null ? RowSwitch(ui, label) : null;
+                    bool on = sw != null ? sw.Checked : !ui.Any(n => n.Text.StartsWith("Off · "));
+                    if (on) { Log("  ✓ Duo ist eingerichtet, die Animation ist an."); return true; }
+                    if (sw == null || ++toggles > 4) { Log("  ✗ Duo: „Enable animation“ ließ sich nicht einschalten."); return false; }
+                    Log("    Duo: „Enable animation“ einschalten");
+                    Tap(sw);
+                    Thread.Sleep(1200);
+                    continue;
+                }
+
+                // Wizard, last page: Finish is still locked
+                if (finish != null)
+                {
+                    if (Node(ui, "Enable Duo accessibility") != null && !a11yRebound)
+                    {
+                        a11yRebound = true;
+                        Log("    Duo-Bedienungshilfe neu verbinden …");
+                        RebindA11y(DuoA11y);
+                        Thread.Sleep(2500);
+                        continue;
+                    }
+                    if (Node(ui, "Allow display over other apps") != null && !overlayFixed)
+                    {
+                        overlayFixed = true;
+                        Shell("appops set " + DuoPkg + " SYSTEM_ALERT_WINDOW allow");
+                        continue;
+                    }
+                    if (!consentDone)
+                    {
+                        var privacy = Node(ui, "Review privacy & consent");
+                        if (privacy != null) Tap(privacy);
+                        else Swipe(ui, false);
+                        continue;
+                    }
+                    if (++blocked > 15)
+                    {
+                        var missing = new List<string>();
+                        if (Node(ui, "Enable Duo accessibility") != null) missing.Add("Bedienungshilfe (Einstellungen → Bedienungshilfen → Installierte Apps → Duo Fold Live)");
+                        if (Node(ui, "Allow display over other apps") != null) missing.Add("Über anderen Apps anzeigen");
+                        Log("  ✗ Duo: „Finish & enable animation“ bleibt gesperrt" + (missing.Count > 0 ? " – fehlt: " + string.Join(", ", missing) : "") + ".");
+                        return false;
+                    }
+                    continue;
+                }
+
+                var next = Node(ui, "Continue");
+                if (next != null && next.Enabled) { Tap(next); continue; }
+                var apply = Node(ui, "Apply required wallpapers") ?? Node(ui, "Retry wallpaper setup");
+                if (apply != null && apply.Enabled)
+                {
+                    if (++applies > 3) { Log("  ✗ Duo: Die Hintergründe ließen sich nicht setzen (3 Versuche)."); return false; }
+                    Log("    Duo setzt Samsungs Fold-Hintergrund innen und außen …");
+                    Tap(apply);
+                    Thread.Sleep(4000);
+                    continue;
+                }
+                var toConnection = Node(ui, "Continue to connection");
+                if (toConnection != null && toConnection.Enabled) { Tap(toConnection); continue; }
+                if (Node(ui, "Shizuku connected · authorization needed") != null && DateTime.Now > nextAuth)
+                {
+                    var auth = Node(ui, "Authorize / check connection");
+                    if (auth != null) { nextAuth = DateTime.Now.AddSeconds(15); Tap(auth); continue; }
+                }
+                if (Node(ui, "Duo has not received a Shizuku connection") != null && !shizukuRestarted)
+                {
+                    shizukuRestarted = true;
+                    Log("    Duo hat keine Verbindung zu Shizuku – starte Shizuku neu …");
+                    StartShizuku(true);
+                    continue;
+                }
+                ScrollStep(ui);
+            }
+            Log("  ✗ Duo: Einrichtung nicht in 4 Minuten fertig geworden.");
+            return false;
+        }
+
+        static readonly Regex WirelessRx = new Regex("(?i)^(wireless[ -]?debugging|kabelloses debugging|drahtloses debugging|debugging über (wlan|wi-?fi)|(wlan|wi-?fi)-debugging)$");
+        static readonly Regex PairCodeRx = new Regex("(?i)(kopplungscode|pairing[ -]?code)");
+        static readonly Regex PairButtonRx = new Regex("(?i)^(kopplung|pairing)$");
+        static readonly Regex EnterCodeRx = new Regex("(?i)^(enter pairing code|pairing-code eingeben|kopplungscode eingeben)$");
+        static readonly Regex AllowRx = new Regex("(?i)^(allow|zulassen|erlauben)$");
+        static readonly Regex AllowAlwaysRx = new Regex("(?i)^(allow all the time|immer zulassen|immer erlauben)$");
+        static readonly Regex SixDigits = new Regex("^\\d{6}$");
+
+        /// <summary>
+        /// Shizuku's own autostart (Shizuku 13.6+, Android 13+): after a reboot it switches Wireless debugging on and
+        /// connects to it with its key – for that the key has to be paired once and the Wi-Fi has to be trusted.
+        /// Pairs by tapping through Settings and Shizuku's notification. True when Shizuku is paired.
+        /// </summary>
+        bool PairShizuku()
+        {
+            Log("  Shizuku-Autostart (über „Kabelloses Debugging“):");
+            string wifi = Shell("cmd wifi status").Output;
+            if (wifi.Contains("Wifi is disabled") || (wifi.Contains("Wifi is enabled") && !wifi.Contains("connected to")))
+            {
+                Log("    ✗ Das Handy ist mit keinem WLAN verbunden – der Autostart braucht WLAN. Im WLAN Schritt 6 wiederholen.");
+                return false;
+            }
+            if (!TrustWifiForDebugging()) return PairManually("Kabelloses Debugging ließ sich nicht einschalten.");
+
+            // Opening Shizuku while its server runs as shell also stores "ADB" as start method, which the autostart needs.
+            OpenShizuku();
+            Thread.Sleep(2500);
+            if (!OpenWirelessDebugging()) return PairManually("Seite „Kabelloses Debugging“ nicht gefunden.");
+            var page = Screen();
+            if (page != null && page.Any(n => n.Text.Equals("shizuku", StringComparison.OrdinalIgnoreCase)))
+            {
+                Log("    ✓ Shizuku ist schon gekoppelt");
+                Shell("input keyevent 3");
+                return true;
+            }
+
+            // Shizuku → "Kopplung" starts its pairing service: a notification that takes the code.
+            OpenShizuku();
+            var pairButton = WaitNode(PairButtonRx, ShizukuPkg, 15, true);
+            if (pairButton == null) return PairManually("Knopf „Kopplung“ in Shizuku nicht gefunden.");
+            Tap(pairButton);
+            Thread.Sleep(2000);
+            if (!OpenWirelessDebugging()) return PairManually("Seite „Kabelloses Debugging“ nicht gefunden.");
+            var withCode = WaitNode(PairCodeRx, null, 8, true);
+            if (withCode == null) return PairManually("„Gerät mit Kopplungscode koppeln“ nicht gefunden.");
+            Tap(withCode);
+            string code = null;
+            for (int i = 0; i < 10 && code == null; i++)
+            {
+                Thread.Sleep(800);
+                var dialog = Screen();
+                if (dialog == null) continue;
+                var c = dialog.FirstOrDefault(n => n.Id.EndsWith("pairing_code") && SixDigits.IsMatch(n.Text)) ?? dialog.FirstOrDefault(n => SixDigits.IsMatch(n.Text));
+                if (c != null) code = c.Text;
+            }
+            if (code == null) return PairManually("Kein Kopplungscode zu sehen.");
+            Log("    Kopplungscode " + code + " → Shizuku-Benachrichtigung");
+
+            // The pairing dialog has to stay open: enter the code in the notification shade above it.
+            Shell("cmd statusbar expand-notifications");
+            UiNode enter = null;
+            var until = DateTime.Now.AddSeconds(25);
+            while (enter == null && DateTime.Now < until)
+            {
+                Thread.Sleep(1000);
+                var shade = Screen();
+                if (shade == null) continue;
+                enter = Node(shade, EnterCodeRx);
+                if (enter != null) break;
+                var found = shade.FirstOrDefault(n => n.Text == "Pairing service found" || n.Text == "Kopplungsdienst gefunden");
+                if (found != null) Shell("input swipe " + found.CX + " " + found.CY + " " + found.CX + " " + (found.CY + 400) + " 300"); // expand it
+            }
+            if (enter == null) return PairManually("Die Shizuku-Benachrichtigung „Enter pairing code“ erschien nicht.");
+            Tap(enter);
+            Thread.Sleep(1000);
+            Shell("input text " + code);
+            Thread.Sleep(600);
+            var input = Screen();
+            var send = input == null ? null : input.FirstOrDefault(n => Regex.IsMatch(n.Desc, "(?i)^(send|senden)$"));
+            if (send != null) Tap(send);
+            else Shell("input keyevent 66");
+
+            int result = 0; // 1 paired, -1 failed
+            for (int i = 0; i < 20 && result == 0; i++)
+            {
+                Thread.Sleep(1000);
+                string titles = Shell("dumpsys notification --noredact | grep android.title").Output;
+                if (titles.Contains("Erfolgreich gekoppelt") || titles.Contains("Pairing successful")) result = 1;
+                else if (titles.Contains("Koppeln fehlgeschlagen") || titles.Contains("Pairing failed")) result = -1;
+            }
+            Shell("cmd statusbar collapse");
+            Shell("input keyevent 4");
+            Shell("input keyevent 3");
+            if (result == 1) { Log("    ✓ Shizuku ist gekoppelt"); return true; }
+            return PairManually(result < 0 ? "Shizuku meldet „Koppeln fehlgeschlagen“." : "Keine Rückmeldung von Shizuku.");
+        }
+
+        void OpenShizuku()
+        {
+            string activity = Shell("cmd package resolve-activity --brief -c android.intent.category.LAUNCHER " + ShizukuPkg).Output
+                .Split('\n').Select(x => x.Trim()).LastOrDefault(x => x.StartsWith(ShizukuPkg + "/"));
+            if (activity != null) Shell("am start -n " + activity);
+            else Shell("monkey -p " + ShizukuPkg + " -c android.intent.category.LAUNCHER 1");
+        }
+
+        bool PairManually(string reason)
+        {
+            Shell("cmd statusbar collapse");
+            Log("    ✗ Automatische Kopplung nicht geschafft: " + reason);
+            Log("    Einmalig von Hand (1 Minute): Shizuku öffnen → „Kopplung“ → Einstellungen → Entwickleroptionen → „Kabelloses Debugging“ (auf den Text tippen) →");
+            Log("    „Gerät mit Kopplungscode koppeln“ → den 6-stelligen Code in der Shizuku-Benachrichtigung („Enter pairing code“) eingeben.");
+            Log("    Danach Schritt 6 noch einmal – DroidSetup erkennt die Kopplung und richtet den Rest ein.");
+            return false;
+        }
+
+        /// <summary>
+        /// Turns on Wireless debugging so that Android asks to trust this Wi-Fi, and ticks "Always allow on this
+        /// network": only on trusted networks may Shizuku switch Wireless debugging on by itself after a reboot.
+        /// </summary>
+        bool TrustWifiForDebugging()
+        {
+            bool viaWifi = serial != null && serial.Contains(":"); // connected over Wi-Fi: do not cut our own connection
+            if (!viaWifi) { Shell("settings put global adb_wifi_enabled 0"); Thread.Sleep(1500); }
+            Shell("settings put global adb_wifi_enabled 1");
+            bool confirmed = false;
+            for (int i = 0; i < 8; i++)
+            {
+                Thread.Sleep(1200);
+                var ui = Screen();
+                if (ui != null)
+                {
+                    var box = ui.FirstOrDefault(n => n.Cls.EndsWith("CheckBox"));
+                    var ok = ui.FirstOrDefault(n => n.Id == "android:id/button1") ?? Node(ui, AllowRx);
+                    if (ok != null && (box != null || Node(ui, AllowRx) != null))
+                    {
+                        if (box != null && !box.Checked) Tap(box);
+                        Tap(ok);
+                        confirmed = true;
+                        Log("    ✓ Dieses WLAN ist jetzt dauerhaft für kabelloses Debugging erlaubt");
+                        continue;
+                    }
+                }
+                if (i >= 2 && Shell("settings get global adb_wifi_enabled").Output.Trim() == "1")
+                {
+                    Log("    ✓ Kabelloses Debugging ist an" + (confirmed ? "" : " (ohne Nachfrage – dieses WLAN war schon erlaubt)"));
+                    return true;
+                }
+            }
+            Log("    ✗ Kabelloses Debugging ist aus.");
+            return false;
+        }
+
+        /// <summary>Developer options → Wireless debugging (the page with "Pair device with pairing code").</summary>
+        bool OpenWirelessDebugging()
+        {
+            Shell("settings put global development_settings_enabled 1"); // on anyway with USB debugging
+            Shell("am start -f 0x10008000 -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS --es :settings:fragment_args_key toggle_adb_wireless");
+            var item = WaitNode(WirelessRx, null, 15, true);
+            if (item == null)
+            {
+                // fallback: the "Developer options" button in Shizuku's pairing guide opens the same page
+                OpenShizuku();
+                var dev = WaitNode(new Regex("(?i)^(developer options|entwickleroptionen)$"), ShizukuPkg, 6, true);
+                if (dev != null) { Tap(dev); item = WaitNode(WirelessRx, null, 12, true); }
+            }
+            if (item == null) return false;
+            Tap(item); // the title opens the page; only the switch on the right would just toggle it
+            return WaitNode(PairCodeRx, null, 8, false) != null;
+        }
+
+        /// <summary>Reboots the phone and checks that Shizuku comes back by itself.</summary>
+        void TestAutostart()
+        {
+            Log("» Neustart-Test");
+            adb.Run(S() + "reboot", 30000);
+            Thread.Sleep(10000);
+            adb.Run(S() + "wait-for-device", 240000);
+            for (int i = 0; i < 60 && Shell("getprop sys.boot_completed").Output.Trim() != "1"; i++) Thread.Sleep(2000);
+            Log("  Handy ist hochgefahren – bitte entsperren, WLAN muss an sein. Warte auf Shizuku (bis 3 Minuten) …");
+            bool up = false;
+            for (int i = 0; i < 60 && !up; i++) { Thread.Sleep(3000); up = ShizukuRunning(); }
+            if (up)
+            {
+                Log("  ✓ Shizuku ist nach dem Neustart von selbst gestartet – die Verbindung steht ab jetzt auch nach Neustarts.");
+                return;
+            }
+            Log("  ✗ Shizuku ist nach dem Neustart nicht von selbst gestartet. Mögliche Gründe: Handy beim Hochfahren nicht im (erlaubten) WLAN,");
+            Log("    Samsung hat Shizuku schlafen gelegt (Akku → Hintergrundnutzungslimits → „Nie schlafende Apps“), oder die Kopplung fehlt.");
+            StartShizuku(false);
+        }
+
+        // ---------------------------------------------------------------- taps on the phone (uiautomator)
+
+        class UiNode
+        {
+            public string Text = "", Id = "", Cls = "", Pkg = "", Desc = "";
+            public bool Checkable, Checked, Clickable, Enabled = true;
+            public int X1, Y1, X2, Y2;
+            public int CX { get { return (X1 + X2) / 2; } }
+            public int CY { get { return (Y1 + Y2) / 2; } }
+        }
+
+        static readonly Regex NodeRx = new Regex("<node\\b([^>]*?)(/?)>|</node>");
+        static readonly Regex AttrRx = new Regex("([\\w:-]+)=\"([^\"]*)\"");
+        static readonly Regex BoundsRx = new Regex("\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]");
+
+        /// <summary>What is on the phone's screen now; null while it does not settle (running animations).</summary>
+        List<UiNode> Screen()
+        {
+            string xml = adb.Run(S() + "exec-out uiautomator dump /dev/tty", 30000).Output ?? "";
+            if (!xml.Contains("<hierarchy") && !xml.Contains("idle state"))
+                xml = adb.Run(S() + "shell \"uiautomator dump /sdcard/droidsetup-ui.xml >/dev/null && cat /sdcard/droidsetup-ui.xml\"", 30000).Output ?? "";
+            if (!xml.Contains("<hierarchy")) return null;
+            var list = new List<UiNode>();
+            var open = new Stack<UiNode>(); // ancestors of the current node, nearest first
+            foreach (Match m in NodeRx.Matches(xml))
+            {
+                if (m.Value == "</node>") { if (open.Count > 0) open.Pop(); continue; }
+                var n = new UiNode();
+                foreach (Match a in AttrRx.Matches(m.Groups[1].Value))
+                {
+                    string v = WebUtility.HtmlDecode(a.Groups[2].Value);
+                    switch (a.Groups[1].Value)
+                    {
+                        case "text": n.Text = v.Trim(); break;
+                        case "resource-id": n.Id = v; break;
+                        case "class": n.Cls = v; break;
+                        case "package": n.Pkg = v; break;
+                        case "content-desc": n.Desc = v.Trim(); break;
+                        case "checkable": n.Checkable = v == "true"; break;
+                        case "checked": n.Checked = v == "true"; break;
+                        case "clickable": n.Clickable = v == "true"; break;
+                        case "enabled": n.Enabled = v == "true"; break;
+                        case "bounds":
+                            var b = BoundsRx.Match(v);
+                            if (b.Success)
+                            {
+                                n.X1 = int.Parse(b.Groups[1].Value); n.Y1 = int.Parse(b.Groups[2].Value);
+                                n.X2 = int.Parse(b.Groups[3].Value); n.Y2 = int.Parse(b.Groups[4].Value);
+                            }
+                            break;
+                    }
+                }
+                // Compose shows a button as a clickable box with the text inside: the box says whether it can be used.
+                var owner = n.Clickable ? null : open.FirstOrDefault(p => p.Clickable);
+                if (owner != null) n.Enabled = n.Enabled && owner.Enabled;
+                list.Add(n);
+                if (m.Groups[2].Value != "/") open.Push(n);
+            }
+            // "… isn't responding": wait for the app instead of tapping into the dialog
+            var anr = list.FirstOrDefault(n => n.Id == "android:id/aerr_wait");
+            if (anr != null)
+            {
+                Log("    (Android meldet „reagiert nicht“ – tippe „Warten“)");
+                Tap(anr);
+                return null;
+            }
+            return list;
+        }
+
+        /// <summary>The switch in the same row as a label (Compose puts it next to the text, not around it).</summary>
+        static UiNode RowSwitch(List<UiNode> ui, UiNode label)
+        {
+            return ui.FirstOrDefault(n => n.Checkable && n.Clickable && n.Y1 <= label.CY && n.Y2 >= label.CY && n.X1 >= label.X1);
+        }
+
+        static UiNode Node(List<UiNode> ui, string text)
+        {
+            return ui.FirstOrDefault(n => n.Text == text) ?? ui.FirstOrDefault(n => n.Desc == text);
+        }
+
+        static UiNode Node(List<UiNode> ui, Regex rx)
+        {
+            return ui.FirstOrDefault(n => n.Text.Length > 0 && n.Text.Length < 60 && rx.IsMatch(n.Text))
+                ?? ui.FirstOrDefault(n => n.Desc.Length > 0 && n.Desc.Length < 60 && rx.IsMatch(n.Desc));
+        }
+
+        void Tap(UiNode n)
+        {
+            Shell("input tap " + n.CX + " " + n.CY);
+            Thread.Sleep(900);
+        }
+
+        /// <summary>Waits for a text on the screen (optionally only from one app), scrolling if asked.</summary>
+        UiNode WaitNode(Regex rx, string pkg, int seconds, bool scroll)
+        {
+            var end = DateTime.Now.AddSeconds(seconds);
+            ResetScroll();
+            while (DateTime.Now < end)
+            {
+                var ui = Screen();
+                if (ui != null && ui.Count > 0)
+                {
+                    var n = Node(pkg == null ? ui : ui.Where(x => x.Pkg == pkg).ToList(), rx);
+                    if (n != null) return n;
+                    if (scroll) ScrollStep(ui);
+                }
+                Thread.Sleep(700);
+            }
+            return null;
+        }
+
+        string scrollSig;
+        bool scrollDown = true;
+
+        void ResetScroll() { scrollSig = null; scrollDown = true; }
+
+        /// <summary>Scrolls one step; when the screen no longer changes (end of the page) the direction turns.</summary>
+        void ScrollStep(List<UiNode> ui)
+        {
+            string sig = string.Join("|", ui.Select(n => n.Text + n.Desc));
+            if (sig == scrollSig) scrollDown = !scrollDown;
+            scrollSig = sig;
+            Swipe(ui, scrollDown);
+        }
+
+        void Swipe(List<UiNode> ui, bool down)
+        {
+            int w = Math.Max(2, ui.Max(n => n.X2)), h = Math.Max(4, ui.Max(n => n.Y2));
+            int x = w / 2, low = h * 3 / 4, high = h / 4;
+            Shell("input swipe " + x + " " + (down ? low : high) + " " + x + " " + (down ? high : low) + " 400");
+            Thread.Sleep(700);
+        }
+
+        bool ShizukuRunning()
+        {
+            return Shell("ps -A -o NAME").Output.Contains("shizuku_server");
+        }
+
+        void StartShizuku(bool restart)
+        {
+            if (restart && ShizukuRunning())
+            {
+                Log("  Starte Shizuku neu (damit es die Freigabe für Duo übernimmt) …");
+                Shell("for p in $(pidof shizuku_server); do kill $p; done");
+                for (int i = 0; i < 10 && ShizukuRunning(); i++) Thread.Sleep(500);
+            }
+            else Log("  Starte Shizuku …");
             // Shizuku 13+: start the bundled starter library; older versions: start.sh on the storage.
             var r = adb.Run(S() + "shell sh -c 'd=$(dirname $(pm path " + ShizukuPkg + " | head -n1 | cut -d: -f2)); " +
                 "for f in $d/lib/*/libshizuku.so; do if [ -x $f ]; then $f; exit $?; fi; done; " +
