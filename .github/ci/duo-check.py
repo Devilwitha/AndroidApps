@@ -51,6 +51,7 @@ def sh(cmd, timeout=120):
 NODE = re.compile(r"<node\b([^>]*?)(/?)>|</node>")
 ATTR = re.compile(r'([\w:-]+)="([^"]*)"')
 shot = [0]
+anrs = [0]
 
 
 def screen(name=None):
@@ -78,8 +79,14 @@ def screen(name=None):
             stack.append(a)
     anr = next((x for x in nodes if x.get("resource-id") == "android:id/aerr_wait"), None)
     if anr is not None:
-        log("  (ANR-Dialog – tippe „Warten“)")
-        tap(anr)
+        anrs[0] += 1
+        close = next((x for x in nodes if x.get("resource-id") == "android:id/aerr_close"), None)
+        if anrs[0] % 4 == 0 and close is not None:
+            log("  (ANR-Dialog hält an – „App schließen“, Android startet sie neu)")
+            tap(close, 4)
+        else:
+            log("  (ANR-Dialog – tippe „Warten“)")
+            tap(anr, 3)
         return None
     if name:
         shot[0] += 1
@@ -177,7 +184,7 @@ def shizuku_running():
 def settle():
     """Waits until the emulator answers uiautomator without ANR dialogs (first boot is slow)."""
     good = 0
-    for _ in range(40):
+    for _ in range(60):
         time.sleep(3)
         good = good + 1 if screen() is not None else 0
         if good >= 3:
