@@ -41,7 +41,12 @@ data class IslandConfig(
     val foldDurationMs: Int = 1200,
     /** Live hinge angle from Samsung's fold wallpaper: 0 = off, 1 = helper started over ADB, 2 = root (see Hinge). */
     val hingeMode: Int = 0,
+    /** Look of the fold transition: [FOLD_STYLE_GLASS] (like Duo Fold Live, needs the live hinge) or [FOLD_STYLE_VEIL]. */
+    val foldStyle: Int = FOLD_STYLE_GLASS,
 )
+
+const val FOLD_STYLE_VEIL = 0
+const val FOLD_STYLE_GLASS = 1
 
 object IslandSettings {
     private var prefs: SharedPreferences? = null
@@ -75,6 +80,7 @@ object IslandSettings {
             foldDelayMs = p.getInt("foldDelayMs", d.foldDelayMs),
             foldDurationMs = p.getInt("foldDurationMs", d.foldDurationMs),
             hingeMode = p.getInt("hingeMode", d.hingeMode),
+            foldStyle = p.getInt("foldStyle", d.foldStyle),
         )
     }
 
@@ -104,6 +110,7 @@ object IslandSettings {
             ?.putInt("foldDelayMs", c.foldDelayMs)
             ?.putInt("foldDurationMs", c.foldDurationMs)
             ?.putInt("hingeMode", c.hingeMode)
+            ?.putInt("foldStyle", c.foldStyle)
             ?.apply()
     }
 }
@@ -166,6 +173,9 @@ object IslandBus {
 
     /** State of the live hinge (helper connection, current angle). */
     val hingeInfo = MutableStateFlow("")
+
+    /** Duo Fold Live is active and draws the fold transition (DroidIsland then only moves the island). */
+    val duoActive = MutableStateFlow(false)
 
     @Volatile
     var controls: MediaControls? = null

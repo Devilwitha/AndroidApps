@@ -39,11 +39,19 @@ demo ringer; shot 5-lautlos 1.2
 sleep 3
 adb logcat -c || true
 # Slow motion (6x), otherwise the transition is over before the first screenshot is taken.
-demo unfold-slow; shot 5b-aufklappen-1 0.3
-shot 5b-aufklappen-2 0.3
-shot 5b-aufklappen-3 0.3
+# Glass style: cover phase ~4.2 s (hinge 0-95 deg), then the inner phase ~6 s (95-168 deg).
+demo unfold-slow; shot 5b-aufklappen-1 1.2
+shot 5b-aufklappen-2 1.2
+shot 5b-aufklappen-3 1.4
+shot 5b-aufklappen-4 1.4
+shot 5b-aufklappen-5 1.8
+shot 5b-aufklappen-6 1.8
+sleep 4
+demo fold-slow; shot 5c-zuklappen-1 1.5
+shot 5c-zuklappen-2 1.8
+shot 5c-zuklappen-3 1.8
 adb logcat -d > "$OUT/logcat-aufklappen.txt" || true
-sleep 6
+sleep 4
 demo media; shot 6-musik 1.5
 demo expand; shot 7-musik-gross 1.5
 sleep 9

@@ -172,6 +172,35 @@ private fun SettingsScreen() {
                 Toggle("Lautlos / Vibration", cfg.ringer) { v -> IslandSettings.update { it.copy(ringer = v) } }
                 Toggle("Im Querformat ausblenden", cfg.hideLandscape) { v -> IslandSettings.update { it.copy(hideLandscape = v) } }
                 Toggle("Animation beim Auf- und Zuklappen (Fold)", cfg.foldAnimation) { v -> IslandSettings.update { it.copy(foldAnimation = v) } }
+                if (cfg.foldAnimation) {
+                    val duo by IslandBus.duoActive.collectAsState()
+                    if (duo) {
+                        Text(
+                            "Duo Fold Live ist aktiv und zeichnet das Auf- und Zuklappen. DroidIsland lässt die Island nur zur neuen Kamera gleiten.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    } else {
+                        Text("Stil der Klapp-Animation", style = MaterialTheme.typography.bodyMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = cfg.foldStyle == FOLD_STYLE_GLASS,
+                                onClick = { IslandSettings.update { it.copy(foldStyle = FOLD_STYLE_GLASS) } },
+                                label = { Text("Glas (wie Duo Fold Live)") },
+                            )
+                            FilterChip(
+                                selected = cfg.foldStyle == FOLD_STYLE_VEIL,
+                                onClick = { IslandSettings.update { it.copy(foldStyle = FOLD_STYLE_VEIL) } },
+                                label = { Text("Schleier") },
+                            )
+                        }
+                        if (cfg.foldStyle == FOLD_STYLE_GLASS) Text(
+                            "Glas: Der Bildschirm wird beim Klappen am Scharnier gespiegelt, verwischt und abgedunkelt – wie bei Duo Fold Live. " +
+                                "Braucht Android 13 und das Live-Scharnier (unten); sonst läuft der Schleier. „Aufklappen“ oben zeigt es auch ohne Klappen.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
                 if (cfg.foldAnimation && (foldable || large)) {
                     Dial("Aufklappen: Verzögerung", cfg.foldDelayMs / 50 * 50, 0..1500, "ms") { v -> IslandSettings.update { it.copy(foldDelayMs = v / 50 * 50) } }
                     Dial("Aufklappen: Dauer", cfg.foldDurationMs / 50 * 50, 500..3000, "ms") { v -> IslandSettings.update { it.copy(foldDurationMs = v / 50 * 50) } }

@@ -44,6 +44,7 @@ object Demo {
             "unfold", "fold" -> IslandBus.foldDemo.tryEmit((type == "unfold") to 1f)
             // Slow motion, so the CI emulator (slow screenshots) can capture the transition.
             "unfold-slow" -> IslandBus.foldDemo.tryEmit(true to 6f)
+            "fold-slow" -> IslandBus.foldDemo.tryEmit(false to 6f)
             "media" -> startDemoMedia()
             "expand" -> {
                 if (IslandBus.media.value == null) startDemoMedia()

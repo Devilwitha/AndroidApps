@@ -408,6 +408,9 @@ namespace DroidSetup
         const string IslandListener = IslandPkg + "/" + IslandPkg + ".IslandNotificationListener";
         const string HingeMain = "com.bollshii.droidisland.hinge.HingeHelper";
         const int HingeMinBuild = 20; // first DroidIsland build with the live hinge
+        const string DuoPkg = "org.duofold.live";
+        const string DuoA11y = DuoPkg + "/" + DuoPkg + ".StandaloneService";
+        const string ShizukuPkg = "moe.shizuku.privileged.api";
 
         readonly Adb adb;
         readonly RichTextBox log = new RichTextBox();
@@ -578,6 +581,7 @@ namespace DroidSetup
             col.Controls.Add(buttons);
             var extra = Row();
             extra.Controls.Add(Btn("5. Live-Scharnier für DroidIsland (Galaxy Z Fold)", () => Busy("Live-Scharnier", SetupHinge)));
+            extra.Controls.Add(Btn("6. Duo Fold Live + Shizuku (Original-Animation)", () => Busy("Duo Fold Live", SetupDuo)));
             col.Controls.Add(extra);
             var all = Row();
             var allBtn = Btn("Alles einrichten (1–4)", () => Busy("Alles einrichten", SetupAll));
@@ -591,7 +595,10 @@ namespace DroidSetup
                 "danach kann DroidAgent das Handy ohne PC bedienen (bis zum nächsten Neustart; danach Schritt 4 erneut).   " +
                 "5: setzt Samsungs interaktiven Fold-Hintergrund (liefert den Scharnierwinkel) und startet den Helfer, damit die Island " +
                 "beim Auf- und Zuklappen live mitläuft (bis zum nächsten Neustart; danach Schritt 5 erneut). Nicht Teil von „Alles einrichten“, " +
-                "weil er den Hintergrund des Startbildschirms ersetzt."));
+                "weil er den Hintergrund des Startbildschirms ersetzt.   " +
+                "6: installiert Duo Fold Live (github.com/joeconsorti/duo-fold-live) und Shizuku, startet Shizuku per ADB und gibt Duo die Rechte. " +
+                "Die Einrichtung in Duo (Shizuku autorisieren, Hintergründe, Animation an) folgt am Handy. DroidIsland zeigt dann keine eigene Klapp-Animation mehr. " +
+                "Shizuku endet mit jedem Neustart – dann Schritt 6 erneut."));
 
             page.Controls.Add(col);
             return page;
@@ -962,6 +969,17 @@ namespace DroidSetup
                 Net.Download(a.BrowserUrl, file, null, null, p => Log("    " + p + " %"));
                 return file;
             }
+            if (label == "Duo Fold Live" || label == "Shizuku")
+            {
+                bool duo = label == "Duo Fold Live";
+                var pub = duo
+                    ? Net.LatestPublic("joeconsorti/duo-fold-live", n => n.StartsWith("Duo-Fold-Live") && n.EndsWith(".apk"))
+                    : Net.LatestPublic("RikkaApps/Shizuku", n => n.ToLowerInvariant().StartsWith("shizuku") && n.EndsWith(".apk"));
+                string pubFile = Path.Combine(Cache, pub.Name);
+                Log("  Lade " + pub.Name + " (" + pub.Release + ") …");
+                Net.Download(pub.BrowserUrl, pubFile, null, null, p => Log("    " + p + " %"));
+                return pubFile;
+            }
             string apk = label + ".apk";
             if (!fromGithub)
             {
@@ -1084,6 +1102,67 @@ namespace DroidSetup
             Step("DroidIsland auf „ADB“ stellen", "am broadcast -a com.bollshii.droidisland.SET_HINGE -p " + IslandPkg + " --ei mode 1");
             Log("  Fertig. Klapp das Handy auf und zu – in DroidIsland → Live-Scharnier sollte der Winkel mitlaufen.");
             Log("  Nach einem Neustart des Handys ist der Helfer weg – dann hier Schritt 5 erneut (der Hintergrund bleibt).");
+        }
+
+        /// <summary>
+        /// The original fold animation: Duo Fold Live (MIT, github.com/joeconsorti/duo-fold-live) plus Shizuku,
+        /// which it needs for the hinge angle and screen capture. Shizuku is started over ADB.
+        /// </summary>
+        void SetupDuo()
+        {
+            NeedDevice();
+            Log("» Duo Fold Live + Shizuku");
+            string model = Shell("getprop ro.product.model").Output.Trim();
+            int sdk;
+            int.TryParse(Shell("getprop ro.build.version.sdk").Output.Trim(), out sdk);
+            Log("  Gerät: " + model + ", Android-SDK " + sdk);
+            if (sdk > 0 && sdk < 34) throw new Exception("Duo Fold Live braucht mindestens Android 14.");
+            if (sdk > 0 && sdk != 37) Log("  Hinweis: Duo Fold Live ist für Android 17 (SDK 37) gebaut und richtet sich sonst eventuell nicht ein.");
+            if (!model.StartsWith("SM-F97") && !model.StartsWith("SM-F966")) Log("  Hinweis: Duo Fold Live ist nur auf dem Galaxy Z Fold 8 getestet.");
+
+            Install("Shizuku");
+            Install("Duo Fold Live");
+            if (!Installed(ShizukuPkg) || !Installed(DuoPkg)) throw new Exception("Duo Fold Live oder Shizuku ist nicht installiert.");
+
+            StartShizuku();
+            Shell("pm grant " + DuoPkg + " moe.shizuku.manager.permission.API_V23"); // older Shizuku versions; newer ask in the app
+            Step("Duo: „Eingeschränkte Einstellungen“ freigeben", "appops set " + DuoPkg + " ACCESS_RESTRICTED_SETTINGS allow");
+            Step("Duo: Über anderen Apps anzeigen", "appops set " + DuoPkg + " SYSTEM_ALERT_WINDOW allow");
+            Step("Duo: Benachrichtigungen", "pm grant " + DuoPkg + " android.permission.POST_NOTIFICATIONS");
+            Step("Duo: Akku-Optimierung aus", "dumpsys deviceidle whitelist +" + DuoPkg);
+            string current = Shell("settings get secure enabled_accessibility_services").Output.Trim();
+            var list = current == "null" || current.Length == 0 ? new List<string>() : current.Split(':').Where(x => x.Length > 0).ToList();
+            if (!list.Contains(DuoA11y)) list.Add(DuoA11y);
+            Step("Duo: Bedienungshilfe einschalten", "settings put secure enabled_accessibility_services " + string.Join(":", list));
+            Step("Bedienungshilfen aktiv", "settings put secure accessibility_enabled 1");
+
+            Shell("input keyevent 224");
+            Shell("am start -n " + DuoPkg + "/.MainActivity");
+            Log("  Duo Fold Live ist jetzt am Handy offen. Dort der Einrichtung folgen:");
+            Log("    1. „Authorize“ / Shizuku autorisieren → in der Shizuku-Abfrage „Immer erlauben“.");
+            Log("    2. „Apply required wallpapers“ (setzt Samsungs Fold-Hintergrund innen und außen).");
+            Log("    3. Animation einschalten („Finish & enable animation“).");
+            Log("  DroidIsland erkennt Duo Fold Live und lässt dann nur noch die Island gleiten.");
+            Log("  Nach einem Neustart des Handys läuft Shizuku nicht mehr – dann hier Schritt 6 erneut (oder Shizuku per Drahtlos-Debugging starten).");
+        }
+
+        void StartShizuku()
+        {
+            Log("  Starte Shizuku …");
+            // Shizuku 13+: start the bundled starter library; older versions: start.sh on the storage.
+            var r = adb.Run(S() + "shell sh -c 'd=$(dirname $(pm path " + ShizukuPkg + " | head -n1 | cut -d: -f2)); " +
+                "for f in $d/lib/*/libshizuku.so; do if [ -x $f ]; then $f; exit $?; fi; done; " +
+                "sh /storage/emulated/0/Android/data/" + ShizukuPkg + "/start.sh'", 60000);
+            Thread.Sleep(1500);
+            bool running = Shell("ps -A -o NAME").Output.Contains("shizuku_server");
+            if (running) Log("  ✓ Shizuku läuft");
+            else
+            {
+                Log("  ✗ Shizuku läuft nicht. Ausgabe:");
+                foreach (var line in r.Output.Split('\n').Select(x => x.TrimEnd()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())
+                    Log("    " + line);
+                Log("    Von Hand: Shizuku-App öffnen → „Über Drahtlos-Debugging starten“ oder den dort gezeigten adb-Befehl im Terminal-Tab ausführen.");
+            }
         }
 
         /// <summary>Types text into the app in the foreground (Termux) and presses Enter.</summary>

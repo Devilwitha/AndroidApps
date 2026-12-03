@@ -4,6 +4,10 @@ import android.accessibilityservice.AccessibilityService
 import android.animation.ValueAnimator
 import android.app.ActivityOptions
 import android.app.WallpaperManager
+import android.graphics.Bitmap
+import android.view.Surface
+import com.bollshii.droidisland.glass.GlassOverlay
+import java.util.concurrent.Executors
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -140,6 +144,7 @@ class IslandAccessibilityService : AccessibilityService() {
         wm = getSystemService(WindowManager::class.java)
         controller = IslandController(scope, ::openIntent)
         veil = FoldVeil(this, wm)
+        if (Build.VERSION.SDK_INT >= 33) glass = GlassOverlay(this, wm)
         attach()
         scope.launch {
             IslandSettings.config.collect {
@@ -151,6 +156,10 @@ class IslandAccessibilityService : AccessibilityService() {
             IslandBus.foldDemo.collect { (opened, slow) ->
                 // Pretend the camera was a third of the screen to the side.
                 val side = (if (opened) -1 else 1) * screenWidth * 0.3f
+                if (glassStyle()) {
+                    glassDemo(opened, slow, anchorX + side)
+                    return@collect
+                }
                 if (opened) veil?.play((950 * slow).toLong())
                 startTravel(anchorX + side, anchorY.toFloat(), (900 * slow).toLong())
             }
@@ -247,19 +256,28 @@ class IslandAccessibilityService : AccessibilityService() {
             removeAnchor() // re-attached on the next poll, on the new panel
             if (liveFresh()) switchAngle = liveAngle.coerceIn(20f, OPEN_ANGLE - 20f)
             if (liveOpening || liveClosing) endLive()
+            refreshDuo()
+            val glassTook = glassOnSwitch(isLarge)
             foldCount++
             val time = SimpleDateFormat("HH:mm:ss", Locale.GERMANY).format(Date())
             val what = if (isLarge) "aufgeklappt" else "zugeklappt"
             val animate = prevW > 0 && shouldAnimateFold(opened = isLarge)
             val note = when {
+                animate && duoActive -> " (Duo Fold Live übernimmt die Animation)"
+                animate && glassTook -> " (Glas)"
                 animate -> ""
                 !cfg.foldAnimation -> " (Animation ist aus)"
                 else -> " (Bildschirm aus, ohne Animation)"
             }
             IslandBus.foldInfo.value = "Zuletzt erkannt: $what um $time$note · $foldCount× seit Start"
-            if (animate && isLarge && liveFresh() && liveAngle < OPEN_ANGLE - 6) {
-                // Live: the hinge is still opening - veil and island follow the angle from here.
-                startLiveOpening(prevX * screenW / prevW, prevY)
+            if (animate && duoActive) {
+                // Duo Fold Live draws the transition; the island only glides to the new camera.
+                startTravel(prevX * screenW / prevW, prevY, cfg.foldDurationMs.toLong() * 3 / 4, cfg.foldDelayMs.toLong())
+            } else if (animate && isLarge && liveFresh() && liveAngle < OPEN_ANGLE - 6) {
+                // Live: the hinge is still opening - glass or veil and the island follow the angle from here.
+                startLiveOpening(prevX * screenW / prevW, prevY, withVeil = !glassTook)
+            } else if (animate && glassTook) {
+                startTravel(prevX * screenW / prevW, prevY, cfg.foldDurationMs.toLong() * 3 / 4, cfg.foldDelayMs.toLong())
             } else if (animate) {
                 // Samsung switches the panels with its own short transition first; start after it.
                 val delay = cfg.foldDelayMs.toLong()
@@ -387,6 +405,8 @@ class IslandAccessibilityService : AccessibilityService() {
     private var liveFromX = 0f
     private var liveFromY = 0f
     private var liveAnim: ValueAnimator? = null
+    private var liveVeil = true
+    private var livePos = 0f
 
     private fun liveFresh() = !liveAngle.isNaN() && SystemClock.uptimeMillis() - liveAt < 600
 
@@ -429,7 +449,9 @@ class IslandAccessibilityService : AccessibilityService() {
                 }
             } else if (!on) {
                 removeAnchor()
+                if (glassPhase != GlassPhase.IDLE) glassEnd(0)
             }
+            if (now - duoCheckedAt > 3000) refreshDuo()
             if (now - liveInfoAt > 500) {
                 liveInfoAt = now
                 IslandBus.hingeInfo.value = when {
@@ -489,12 +511,13 @@ class IslandAccessibilityService : AccessibilityService() {
         liveAngle = a
         liveAt = now
         liveSamples++
+        if (glassAngle(prev, a)) return
         if (liveAnim?.isRunning == true) return
         val cfg = IslandSettings.config.value
         when {
             liveOpening -> {
                 val p = ((a - liveStart) / (OPEN_ANGLE - liveStart)).coerceIn(0f, 1f)
-                applyLive(maxOf(p, veil?.progress ?: 0f)) // never flows backwards
+                applyLive(maxOf(p, livePos)) // never flows backwards
                 if (p >= 1f) finishLive()
             }
             liveClosing -> {
@@ -502,7 +525,7 @@ class IslandAccessibilityService : AccessibilityService() {
                 else applyLive(((a - switchAngle) / (CLOSE_START - switchAngle)).coerceIn(0f, 1f))
             }
             // Inner screen on, hinge starts closing: the opened side darkens towards the hinge.
-            large == true && cfg.foldAnimation && !prev.isNaN() && prev >= CLOSE_START && a < CLOSE_START &&
+            large == true && cfg.foldAnimation && !duoActive && !prev.isNaN() && prev >= CLOSE_START && a < CLOSE_START &&
                 a > switchAngle + 5 && getSystemService(PowerManager::class.java).isInteractive -> {
                 liveClosing = true
                 veil?.show(((a - switchAngle) / (CLOSE_START - switchAngle)).coerceIn(0f, 1f))
@@ -512,15 +535,17 @@ class IslandAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun startLiveOpening(fromX: Float, fromY: Float) {
+    private fun startLiveOpening(fromX: Float, fromY: Float, withVeil: Boolean = true) {
         travel?.cancel()
         liveAnim?.cancel()
         liveOpening = true
         liveClosing = false
+        liveVeil = withVeil
         liveStart = minOf(liveAngle, OPEN_ANGLE - 10)
         liveFromX = fromX
         liveFromY = fromY
-        veil?.show(0f)
+        if (withVeil) veil?.show(0f)
+        livePos = 0f
         applyLive(0f)
         main.removeCallbacks(liveWatch)
         main.postDelayed(liveWatch, 150)
@@ -528,7 +553,9 @@ class IslandAccessibilityService : AccessibilityService() {
 
     /** Island glides with the hinge from the old camera spot to the new one; the veil clears with it. */
     private fun applyLive(p: Float) {
-        veil?.progress = p
+        livePos = p
+        if (glassPhase == GlassPhase.INNER_OPEN) glass?.angle(liveStart + (OPEN_ANGLE - liveStart) * p)
+        if (liveVeil) veil?.progress = p
         if (!liveOpening) return
         val e = 1f - (1f - p) * (1f - p)
         travelX = liveFromX + (anchorX - liveFromX) * e
@@ -553,7 +580,7 @@ class IslandAccessibilityService : AccessibilityService() {
     private fun finishLive() {
         main.removeCallbacks(liveWatch)
         liveAnim?.cancel()
-        val from = veil?.progress ?: 1f
+        val from = if (liveVeil) veil?.progress ?: 1f else livePos
         liveAnim = ValueAnimator.ofFloat(from, 1f).apply {
             duration = (450 * (1f - from)).toLong().coerceAtLeast(120)
             addUpdateListener { applyLive(it.animatedValue as Float) }
@@ -571,12 +598,214 @@ class IslandAccessibilityService : AccessibilityService() {
         val wasOpening = liveOpening
         liveOpening = false
         liveClosing = false
+        liveVeil = true
         veil?.stop()
+        if (glassPhase == GlassPhase.INNER_OPEN) glassEnd(0)
         if (wasOpening) {
             travelX = null
             travelY = null
             IslandBus.travel.value = 1f
             applyTravel()
+        }
+    }
+
+    // ------------------------------------------------------------------ glass transition (style of Duo Fold Live)
+
+    private var glass: GlassOverlay? = null
+
+    private enum class GlassPhase { IDLE, CAPTURE_COVER, COVER, INNER_OPEN, CAPTURE_INNER, INNER_CLOSE }
+
+    private var glassPhase = GlassPhase.IDLE
+    private var glassPhaseAt = 0L
+    private var coverShot: Bitmap? = null
+    private var coverShotAt = 0L
+    private val shotExecutor = Executors.newSingleThreadExecutor()
+
+    /** Duo Fold Live is installed and its accessibility service is on: it draws the transition itself. */
+    private var duoActive = false
+    private var duoCheckedAt = 0L
+
+    private fun refreshDuo() {
+        duoCheckedAt = SystemClock.uptimeMillis()
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        duoActive = enabled.contains("org.duofold.live/")
+        IslandBus.duoActive.value = duoActive
+    }
+
+    /** Glass style chosen and possible (Android 13+, portrait, no Duo Fold Live). */
+    private fun glassStyle(): Boolean {
+        val cfg = IslandSettings.config.value
+        return cfg.foldAnimation && cfg.foldStyle == FOLD_STYLE_GLASS && glass != null && !duoActive &&
+            (panel()?.rotation ?: Surface.ROTATION_0) == Surface.ROTATION_0
+    }
+
+    private fun setGlassPhase(p: GlassPhase) {
+        glassPhase = p
+        glassPhaseAt = SystemClock.uptimeMillis()
+        main.removeCallbacks(glassWatch)
+        if (p != GlassPhase.IDLE) main.postDelayed(glassWatch, 150)
+    }
+
+    private fun glassEnd(fadeMs: Long) {
+        setGlassPhase(GlassPhase.IDLE)
+        if (fadeMs > 0) glass?.fadeOut(fadeMs) else glass?.stop()
+    }
+
+    /** Hinge angle while the glass is involved; true = handled (the veil logic is skipped). */
+    private fun glassAngle(prev: Float, a: Float): Boolean {
+        val g = glass ?: return false
+        when (glassPhase) {
+            GlassPhase.IDLE -> {
+                if (prev.isNaN() || !glassStyle() || !getSystemService(PowerManager::class.java).isInteractive) return false
+                if (large == false && prev <= OPEN_START && a > OPEN_START) {
+                    // Cover screen, hinge starts opening: photograph the cover content, then fold it away.
+                    setGlassPhase(GlassPhase.CAPTURE_COVER)
+                    capture { shot ->
+                        if (glassPhase != GlassPhase.CAPTURE_COVER) return@capture
+                        if (shot == null || large != false || liveAngle <= 2f) {
+                            setGlassPhase(GlassPhase.IDLE)
+                            return@capture
+                        }
+                        coverShot = shot
+                        coverShotAt = SystemClock.uptimeMillis()
+                        g.show(GlassOverlay.Mode.COVER, shot, liveAngle)
+                        setGlassPhase(GlassPhase.COVER)
+                    }
+                    return true
+                }
+                if (large == true && prev >= CLOSE_START && a < CLOSE_START && a > switchAngle + 5) {
+                    // Inner screen, hinge starts closing: the left half folds in over the live right half.
+                    setGlassPhase(GlassPhase.CAPTURE_INNER)
+                    capture { shot ->
+                        if (glassPhase != GlassPhase.CAPTURE_INNER) return@capture
+                        if (shot == null || large != true || liveAngle >= OPEN_ANGLE - 2) {
+                            setGlassPhase(GlassPhase.IDLE)
+                            return@capture
+                        }
+                        g.show(GlassOverlay.Mode.INNER_CLOSE, shot, liveAngle)
+                        setGlassPhase(GlassPhase.INNER_CLOSE)
+                    }
+                    return true
+                }
+                return false
+            }
+            GlassPhase.CAPTURE_COVER, GlassPhase.CAPTURE_INNER -> return true
+            GlassPhase.COVER -> {
+                if (a <= 2f) glassEnd(150) else g.angle(a)
+                return true
+            }
+            GlassPhase.INNER_OPEN -> return false // driven by the live opening (applyLive), together with the island
+            GlassPhase.INNER_CLOSE -> {
+                if (a >= OPEN_ANGLE - 2) glassEnd(250) else g.angle(a)
+                return true
+            }
+        }
+    }
+
+    /** Panel switch; true = the glass takes over the transition. */
+    private fun glassOnSwitch(toLarge: Boolean): Boolean {
+        val g = glass ?: return false
+        val now = SystemClock.uptimeMillis()
+        if (toLarge) {
+            val shot = coverShot
+            val ok = (glassPhase == GlassPhase.COVER || glassPhase == GlassPhase.CAPTURE_COVER) && shot != null &&
+                now - coverShotAt < 6000 && liveFresh() && liveAngle < OPEN_ANGLE - 6 && glassStyle()
+            if (ok) {
+                g.handoff(GlassOverlay.Mode.INNER_OPEN, shot, liveAngle)
+                setGlassPhase(GlassPhase.INNER_OPEN)
+                return true
+            }
+        } else if (glassPhase == GlassPhase.INNER_CLOSE || glassPhase == GlassPhase.CAPTURE_INNER) {
+            setGlassPhase(GlassPhase.IDLE)
+            g.blackOut()
+            return true
+        }
+        if (glassPhase != GlassPhase.IDLE) glassEnd(0)
+        return false
+    }
+
+    /** Hinge resting or stuck in a phase: let the glass go (e.g. Flex mode, or the screenshot never came). */
+    private val glassWatch = object : Runnable {
+        override fun run() {
+            val now = SystemClock.uptimeMillis()
+            val idle = now - liveChangedAt
+            when (glassPhase) {
+                GlassPhase.IDLE -> return
+                GlassPhase.CAPTURE_COVER, GlassPhase.CAPTURE_INNER -> if (now - glassPhaseAt > 1500) glassEnd(0)
+                GlassPhase.COVER -> if (idle > 1500 || now - liveAt > 1000) glassEnd(300)
+                GlassPhase.INNER_CLOSE -> if (idle > 1000 || now - liveAt > 1000) glassEnd(300)
+                GlassPhase.INNER_OPEN -> {} // ends with the live opening
+            }
+            if (glassPhase != GlassPhase.IDLE) main.postDelayed(this, 150)
+        }
+    }
+
+    /** Screenshot of the current screen (accessibility API, Android 11+), at half resolution; null on failure. */
+    private fun capture(done: (Bitmap?) -> Unit) {
+        if (Build.VERSION.SDK_INT < 30) return done(null)
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, shotExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(result: ScreenshotResult) {
+                    val bmp = try {
+                        val hw = Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
+                        val sw = hw?.copy(Bitmap.Config.ARGB_8888, false)
+                        hw?.recycle()
+                        sw?.let {
+                            val scaled = Bitmap.createScaledBitmap(it, maxOf(1, it.width / 2), maxOf(1, it.height / 2), true)
+                            if (scaled !== it) it.recycle()
+                            scaled
+                        }
+                    } catch (_: Exception) {
+                        null
+                    } finally {
+                        result.hardwareBuffer.close()
+                    }
+                    main.post { done(bmp) }
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    main.post { done(null) }
+                }
+            })
+        } catch (_: Exception) {
+            done(null)
+        }
+    }
+
+    /** Glass transition with a simulated hinge (button "Aufklappen" / "Zuklappen"), on the current screen. */
+    private fun glassDemo(opened: Boolean, slow: Float, fromX: Float) {
+        val g = glass ?: return
+        if (glassPhase != GlassPhase.IDLE) return
+        setGlassPhase(GlassPhase.CAPTURE_COVER)
+        capture { shot ->
+            setGlassPhase(GlassPhase.IDLE)
+            if (shot == null) {
+                if (opened) veil?.play((950 * slow).toLong())
+                startTravel(fromX, anchorY.toFloat(), (900 * slow).toLong())
+                return@capture
+            }
+            fun sweep(from: Float, to: Float, ms: Long, end: () -> Unit) {
+                ValueAnimator.ofFloat(from, to).apply {
+                    duration = ms
+                    addUpdateListener { g.angle(it.animatedValue as Float) }
+                    doOnEnd { end() }
+                    start()
+                }
+            }
+            if (opened) {
+                g.show(GlassOverlay.Mode.COVER, shot, 0f)
+                sweep(0f, 95f, (700 * slow).toLong()) {
+                    g.handoff(GlassOverlay.Mode.INNER_OPEN, shot, 95f)
+                    startTravel(fromX, anchorY.toFloat(), (900 * slow).toLong(), 150)
+                    sweep(95f, OPEN_ANGLE, (1000 * slow).toLong()) { g.stop() }
+                }
+            } else {
+                g.show(GlassOverlay.Mode.INNER_CLOSE, shot, OPEN_ANGLE)
+                sweep(OPEN_ANGLE, 95f, (900 * slow).toLong()) {
+                    g.blackOut()
+                    startTravel(fromX, anchorY.toFloat(), (900 * slow).toLong(), 150)
+                }
+            }
         }
     }
 
@@ -610,6 +839,9 @@ class IslandAccessibilityService : AccessibilityService() {
         main.removeCallbacks(liveWatch)
         liveAnim?.cancel()
         removeAnchor()
+        main.removeCallbacks(glassWatch)
+        glass?.stop()
+        shotExecutor.shutdown()
         travel?.cancel()
         veil?.stop()
         try {
@@ -637,8 +869,11 @@ class IslandAccessibilityService : AccessibilityService() {
 /** Fully open, for the live hinge. */
 private const val OPEN_ANGLE = 168f
 
-/** Closing below this angle starts the live closing veil. */
+/** Closing below this angle starts the live closing veil / glass. */
 private const val CLOSE_START = 160f
+
+/** Opening above this angle (from closed) starts the glass on the cover screen. */
+private const val OPEN_START = 4f
 
 /** Minimal lifecycle + saved state owner so Compose can run inside a window that is not an activity. */
 private class OverlayOwner : SavedStateRegistryOwner {
