@@ -175,8 +175,12 @@ class UiTest {
     @Test
     fun allTabsRender() {
         tab("Einstellungen").performClick()
-        rule.onNodeWithText("Claude API").assertExists()
+        rule.onNodeWithText("Claude-Anbindung").assertExists()
+        rule.onNodeWithText("API-Key (Guthaben)").performClick()
         rule.onNodeWithText("Mit Claude-Konto anmelden", substring = true).assertExists()
+        screenshot("1-einstellungen-api")
+        rule.onNodeWithText("Claude-Abo").performClick()
+        rule.onNodeWithText("Claude Code installieren").assertExists()
         screenshot("1-einstellungen")
 
         tab("Dateien").performClick()
