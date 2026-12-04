@@ -12,7 +12,9 @@ claude=/root/.local/bin/claude
 echo "== Claude Code für DroidAgent =="
 echo
 echo "[1/4] proot-distro installieren"
-command -v proot-distro >/dev/null 2>&1 || pkg install -y proot-distro || fail "proot-distro konnte nicht installiert werden."
+# Without recommended packages: otherwise Python's pip pulls in clang, LLVM and Tk (about 675 MB instead of a few).
+command -v proot-distro >/dev/null 2>&1 || pkg install -y --no-install-recommends proot-distro || pkg install -y proot-distro \
+  || fail "proot-distro konnte nicht installiert werden."
 echo
 echo "[2/4] Ubuntu einrichten (einmalig, etwa 100 MB)"
 proot-distro login ubuntu -- true >/dev/null 2>&1 || proot-distro install ubuntu || fail "Ubuntu konnte nicht installiert werden."

@@ -57,8 +57,11 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # The result is decided by status.txt: the step itself can hang after the test (frozen emulator).
       - name: Termux, Ubuntu und Claude Code im Emulator
         uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 35
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         with:
@@ -77,6 +80,10 @@ jobs:
       - name: Ergebnis
         if: always()
         run: |
+          mkdir -p ci-out-claude
+          { free -m; df -h /; echo; ps -eo pid,ppid,stat,etime,rss,args --sort=-rss | head -25 | cut -c1-200; echo
+            sudo dmesg -T 2>/dev/null | tail -60; } > ci-out-claude/host.txt 2>&1 || true
+          cat ci-out-claude/log.txt || true
           cat ci-out-claude/status.txt || true
           grep -q '^OK' ci-out-claude/status.txt
 
