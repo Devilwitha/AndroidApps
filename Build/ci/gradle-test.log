@@ -46,24 +46,26 @@ w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/main/java
 
 > Task :app:compileDebugJavaWithJavac NO-SOURCE
 > Task :app:bundleDebugClassesToCompileJar
-> Task :app:compileDebugAndroidTestKotlin
 > Task :app:dexBuilderDebug
 > Task :app:mergeDebugGlobalSynthetics
 > Task :app:processDebugJavaRes
+> Task :app:compileDebugAndroidTestKotlin
 > Task :app:mergeDebugJavaResource
 > Task :app:mergeLibDexDebug
 > Task :app:mergeProjectDexDebug
 > Task :app:mergeDebugJniLibFolders
 > Task :app:mergeDebugNativeLibs
 
+> Task :app:compileDebugAndroidTestKotlin
+w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/androidTest/java/com/bollshii/droidagent/ClaudeCodeTermuxTest.kt:39:25 'val externalMediaDirs: (Array<File!>..Array<out File!>?)' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/androidTest/java/com/bollshii/droidagent/DeviceTests.kt:36:21 'val externalMediaDirs: (Array<File!>..Array<out File!>?)' is deprecated. Deprecated in Java.
+
+> Task :app:compileDebugAndroidTestJavaWithJavac NO-SOURCE
+
 > Task :app:stripDebugDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so.
 
-> Task :app:compileDebugAndroidTestKotlin
-w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/androidTest/java/com/bollshii/droidagent/DeviceTests.kt:36:21 'val externalMediaDirs: (Array<File!>..Array<out File!>?)' is deprecated. Deprecated in Java.
-
 > Task :app:validateSigningDebug
-> Task :app:compileDebugAndroidTestJavaWithJavac NO-SOURCE
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:mergeDebugAndroidTestShaders
@@ -90,15 +92,42 @@ w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/androidTe
 > Task :app:packageDebugAndroidTest
 > Task :app:createDebugAndroidTestApkListingFileRedirect
 [EmulatorConsole]: Failed to start Emulator console for 5554
+
 > Task :app:connectedDebugAndroidTest
-Starting 18 tests on emulator-5554 - 14
+Starting 19 tests on emulator-5554 - 14
 
 com.bollshii.droidagent.ApiTest > realAgentCreatesFile[emulator-5554 - 14] [33mSKIPPED [0m
 
-emulator-5554 - 14 Tests 8/18 completed. (1 skipped) (0 failed)
-emulator-5554 - 14 Tests 10/18 completed. (1 skipped) (0 failed)
-Finished 19 tests on emulator-5554 - 14
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796293866297.json
+com.bollshii.droidagent.ClaudeCodeTermuxTest > claudeCodeRunsInTermux[emulator-5554 - 14] [33mSKIPPED [0m
 
-BUILD SUCCESSFUL in 12m 22s
+emulator-5554 - 14 Tests 10/19 completed. (2 skipped) (0 failed)
+
+> Task :app:connectedDebugAndroidTest
+
+com.bollshii.droidagent.UiTest > allTabsRender[emulator-5554 - 14] [31mFAILED [0m
+	java.lang.AssertionError: Failed: assertExists.
+	Reason: Expected exactly '1' node but could not find any node that satisfies: (Text + EditableText contains 'Claude API' (ignoreCase: false))
+
+emulator-5554 - 14 Tests 11/19 completed. (2 skipped) (1 failed)
+Finished 21 tests on emulator-5554 - 14
+
+> Task :app:connectedDebugAndroidTest
+Tests on emulator-5554 - 14 failed: There was 1 failure(s).
+
+> Task :app:connectedDebugAndroidTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796373057164.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:connectedDebugAndroidTest'.
+> There were failing tests. See the report at: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/build/reports/androidTests/connected/debug/index.html
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 12m 14s
 64 actionable tasks: 64 executed
