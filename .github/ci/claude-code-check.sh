@@ -9,14 +9,17 @@ log() { echo "$*" | tee -a "$OUT/log.txt"; }
 TH=/data/data/com.termux/files/home
 TP=/data/data/com.termux/files/usr
 # Runs a bash command as the Termux app (the GitHub build of Termux is debuggable, so run-as works). No quotes inside.
+# TT: time limit in seconds (default 600), so a hanging adb cannot block the job until its timeout.
 T() {
-  adb shell "run-as com.termux env -i HOME=$TH PREFIX=$TP PATH=$TP/bin TMPDIR=$TP/tmp LANG=en_US.UTF-8 TERM=dumb DEBIAN_FRONTEND=noninteractive $TP/bin/bash -c '$1'"
+  timeout "${TT:-600}" adb shell "run-as com.termux env -i HOME=$TH PREFIX=$TP PATH=$TP/bin TMPDIR=$TP/tmp LANG=en_US.UTF-8 TERM=dumb DEBIAN_FRONTEND=noninteractive $TP/bin/bash -c '$1'"
 }
 finish() {
-  adb logcat -d -b crash > "$OUT/crash.log" 2>/dev/null || true
-  adb exec-out screencap -p > "$OUT/screen.png" 2>/dev/null || true
+  # Result first: "adb exec-out screencap" can hang on the emulator (it did after a passed test).
   echo "$1" > "$OUT/status.txt"
   log "$1"
+  timeout 60 adb logcat -d -b crash > "$OUT/crash.log" 2>/dev/null || true
+  timeout 60 adb shell screencap -p /sdcard/ci-screen.png > /dev/null 2>&1 \
+    && timeout 60 adb pull /sdcard/ci-screen.png "$OUT/screen.png" > /dev/null 2>&1 || true
   touch "$OUT/done"
   exit 0
 }
@@ -43,7 +46,7 @@ adb shell am force-stop com.termux
 log "== setup.sh (ohne Anmeldung) =="
 b64=$(base64 -w0 DroidAgent/app/src/main/assets/claude/setup.sh)
 start=$(date +%s)
-T "mkdir -p ~/.droidagent && echo $b64 | base64 -d > ~/.droidagent/setup.sh && DROIDAGENT_NO_LOGIN=1 bash ~/.droidagent/setup.sh < /dev/null" > "$OUT/setup.txt" 2>&1
+TT=2700 T "mkdir -p ~/.droidagent && echo $b64 | base64 -d > ~/.droidagent/setup.sh && DROIDAGENT_NO_LOGIN=1 bash ~/.droidagent/setup.sh < /dev/null" > "$OUT/setup.txt" 2>&1
 log "setup.sh: $(( $(date +%s) - start )) s"
 tail -n 25 "$OUT/setup.txt" | tee -a "$OUT/log.txt"
 grep -q "Fertig" "$OUT/setup.txt" || finish "FEHLER: setup.sh ist nicht durchgelaufen (siehe setup.txt)"
@@ -51,7 +54,7 @@ grep -q "Fertig" "$OUT/setup.txt" || finish "FEHLER: setup.sh ist nicht durchgel
 log "== DroidAgent: ClaudeCodeTermuxTest =="
 cd DroidAgent
 chmod +x gradlew
-if ./gradlew connectedDebugAndroidTest --no-daemon \
+if timeout 1800 ./gradlew connectedDebugAndroidTest --no-daemon \
     -Pandroid.testInstrumentationRunnerArguments.class=com.bollshii.droidagent.ClaudeCodeTermuxTest \
     -Pandroid.testInstrumentationRunnerArguments.claudeCodeTermux=true > "$OUT/gradle-test.log" 2>&1; then
   result="OK: Claude Code läuft in Termux und spricht mit DroidAgent"

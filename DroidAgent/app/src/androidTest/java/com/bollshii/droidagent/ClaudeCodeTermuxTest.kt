@@ -87,5 +87,6 @@ class ClaudeCodeTermuxTest {
         scenario.close()
         assertTrue("erwartet: nicht angemeldet, war: $error", error?.contains("nicht angemeldet") == true)
         assertTrue("DroidAgent-Werkzeuge nicht verbunden: ${ui.events}", ui.events.none { it.contains("nicht verbunden") })
+        assertTrue("Claude Codes englische Fehlermeldung im Chat: ${ui.events}", ui.events.none { it.startsWith("text:") })
     }
 }

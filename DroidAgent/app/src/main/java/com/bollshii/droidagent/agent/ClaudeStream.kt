@@ -50,7 +50,10 @@ class ClaudeStreamParser(
         when (o.optString("type")) {
             "system" -> system(o)
             "stream_event" -> o.optJSONObject("event")?.let { streamEvent(it) }
-            "assistant" -> o.optJSONObject("message")?.let { assistant(it) }
+            // Claude Code's own error texts ("Not logged in · Please run /login") come again in the result, translated.
+            "assistant" -> if (!o.optBoolean("is_api_error_message", false) && o.optString("error").isEmpty()) {
+                o.optJSONObject("message")?.let { assistant(it) }
+            }
             "user" -> o.optJSONObject("message")?.let { user(it) }
             "rate_limit_event" -> rateLimit(o.optJSONObject("rate_limit_info"))
             "result" -> {
