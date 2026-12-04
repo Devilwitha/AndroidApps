@@ -147,7 +147,7 @@ class AssistActivity : ComponentActivity() {
                     }
                     if (recent.isEmpty() && !session.busy) {
                         Text(
-                            if (session.settings.apiKey.isBlank()) "Zuerst in der App mit dem Claude-Konto anmelden."
+                            if (!session.settings.ready()) "Zuerst in der App einrichten: Einstellungen → Claude-Anbindung."
                             else "Sag oder tippe, was ich auf deinem Handy erledigen soll.",
                             style = Term.body.copy(color = Term.dim),
                         )

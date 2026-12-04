@@ -2,6 +2,7 @@ package com.bollshii.droidagent
 
 import android.content.Context
 import android.os.Environment
+import com.bollshii.droidagent.agent.ClaudeCode
 
 /** Simple wrapper around the app's private SharedPreferences. */
 class AppSettings(context: Context) {
@@ -10,6 +11,24 @@ class AppSettings(context: Context) {
     var apiKey: String
         get() = prefs.getString("api_key", "") ?: ""
         set(v) = prefs.edit().putString("api_key", v.trim()).apply()
+
+    /** How DroidAgent reaches Claude: [BACKEND_PLAN] (Claude Code with the Claude plan) or [BACKEND_API] (API key). */
+    var backend: String
+        get() = prefs.getString("backend", BACKEND_PLAN) ?: BACKEND_PLAN
+        set(v) = prefs.edit().putString("backend", v).apply()
+
+    /** Command in Termux that starts Claude Code. */
+    var claudeCommand: String
+        get() = prefs.getString("claude_command", null)?.takeIf { it.isNotBlank() } ?: ClaudeCode.DEFAULT_COMMAND
+        set(v) = prefs.edit().putString("claude_command", v.trim()).apply()
+
+    /** Claude Code answered or was found signed in the last time it was checked. */
+    var claudeCodeReady: Boolean
+        get() = prefs.getBoolean("claude_code_ready", false)
+        set(v) = prefs.edit().putBoolean("claude_code_ready", v).apply()
+
+    /** Set up enough to send requests. */
+    fun ready(): Boolean = if (backend == BACKEND_API) apiKey.isNotBlank() else claudeCodeReady
 
     var model: String
         get() = prefs.getString("model", DEFAULT_MODEL) ?: DEFAULT_MODEL
@@ -86,6 +105,8 @@ class AppSettings(context: Context) {
 
     companion object {
         const val DEFAULT_MODEL = "claude-opus-5-5"
+        const val BACKEND_PLAN = "plan"
+        const val BACKEND_API = "api"
         val STORAGE_ROOT: String = Environment.getExternalStorageDirectory().absolutePath
 
         val MODELS = listOf(

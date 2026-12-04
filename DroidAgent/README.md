@@ -5,6 +5,7 @@ Ein KI-Agent für Android, der wie Claude Code auf dem PC direkt auf dem Handy a
 ## Funktionen
 
 **Agent (Chat)**
+- Läuft mit deinem **Claude-Abo** (Pro/Max) über das offizielle Claude Code in Termux, ohne API-Key und ohne Guthaben, oder wahlweise mit einem API-Key
 - Claude (Standard: Opus 5.5) mit Streaming, sichtbaren Tool-Aufrufen und kurzen Zusammenfassungen seiner Überlegungen
 - Tools: `list_directory`, `read_file`, `write_file`, `edit_file`, `create_directory`, `delete_path`, `move_path`, `copy_path`, `search_files`, `file_info`, `run_shell`, `read_logcat`, `device_info`, `list_apps`, `launch_app`, `open_intent`, `device_control` (Lautstärke, Helligkeit, Taschenlampe, Vibration, Zwischenablage), `http_request`
 - Bestätigung vor verändernden Aktionen (abschaltbar), „Immer erlauben“ pro Tool und Sitzung
@@ -20,7 +21,9 @@ Ein KI-Agent für Android, der wie Claude Code auf dem PC direkt auf dem Handy a
 ## Einrichtung
 
 1. APK installieren (siehe unten) und die App öffnen.
-2. **„Mit Claude-Konto anmelden“** antippen. Die Claude-Plattform (platform.claude.com) öffnet sich im In-App-Browser: anmelden wie auf der Webseite, **Create Key** wählen und den Key kopieren. Zurück in der App wird er aus der Zwischenablage übernommen, geprüft und die Zwischenablage geleert. (Alternativ den Key in den Einstellungen von Hand einfügen.) Hinweis: API-Nutzung wird über die Plattform abgerechnet, nicht über ein claude.ai-Abo.
+2. Claude anbinden (Einstellungen → **Claude-Anbindung**):
+   - **Claude-Abo** (Standard): nutzt dein Pro- oder Max-Abo wie Claude Code am PC. Voraussetzung ist Termux mit Zugriff für DroidAgent (DroidSetup Schritt 4 richtet das ein). **„Claude Code installieren“** öffnet Termux und installiert Ubuntu (proot-distro, etwa 1 GB) und Claude Code mit dem offiziellen Installer von Anthropic. Das dauert beim ersten Mal 5–15 Minuten. Am Ende meldest du dich an: Link lange drücken → „Open URL“, im Browser mit dem Claude-Konto anmelden und einen angezeigten Code in Termux einfügen. Danach **„Prüfen“** antippen. Die Nutzung zählt zu den Limits deines Abos.
+   - **API-Key (Guthaben)**: „Mit Claude-Konto anmelden“ öffnet die Claude-Plattform (platform.claude.com). Dort **Create Key** wählen und den Key kopieren. Zurück in der App wird er aus der Zwischenablage übernommen, geprüft und die Zwischenablage geleert. Die Nutzung wird über die Plattform nach Verbrauch abgerechnet.
 3. **Zugriff auf alle Dateien erteilen** antippen und für DroidAgent erlauben.
 4. Optional, für mehr Zugriff ohne Root: am einfachsten mit dem Windows-Programm [DroidSetup](../DroidSetup/) („DroidAgent-Rechte erteilen“). Von Hand: USB-Debugging einschalten, das Handy an den PC anschließen und ausführen:
    ```
@@ -63,7 +66,8 @@ Die fertige APK für die Installation entsteht mit `./gradlew assembleRelease` u
 ## Technik
 
 - Kotlin, Jetpack Compose (Material 3), minSdk 26 (Android 8), targetSdk 35
-- Claude-Anbindung über das offizielle Anthropic Java SDK (`com.anthropic:anthropic-java`), Messages API (Beta-Namespace) mit Streaming und eigenem Agent-Loop auf dem Gerät, adaptivem Denken, Prompt-Caching und serverseitigen Refusal-Fallbacks (`fallbacks: "default"`; bei Haiku nicht verfügbar)
+- Claude-Abo: DroidAgent startet Claude Code in Termux (`claude -p` mit stream-json in beide Richtungen über eine lokale Verbindung) und lässt es zwischen den Anfragen weiterlaufen, nach 10 Minuten ohne Anfrage wird es beendet und beim nächsten Mal mit `--resume` fortgesetzt. DroidAgents Werkzeuge bekommt Claude Code als lokalen MCP-Server (127.0.0.1, zufälliger Token). Freigabe-Abfragen von Claude Code kommen über `--permission-prompt-tool` zurück in die App. Claude Code selbst läuft unverändert in Ubuntu (proot-distro), weil Anthropic keine Android-Version anbietet. Der Startbefehl lässt sich in den Einstellungen ändern.
+- API-Key: Anbindung über das offizielle Anthropic Java SDK (`com.anthropic:anthropic-java`), Messages API (Beta-Namespace) mit Streaming und eigenem Agent-Loop auf dem Gerät, adaptivem Denken, Prompt-Caching und serverseitigen Refusal-Fallbacks (`fallbacks: "default"`; bei Haiku nicht verfügbar)
 - Der API-Key wird nur in den privaten SharedPreferences der App gespeichert.
 - Der Chatverlauf liegt nur im Arbeitsspeicher und wird nicht dauerhaft gespeichert.
 

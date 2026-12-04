@@ -112,6 +112,34 @@ object Termux {
         }
     }
 
+    /**
+     * Runs [args] with bash in a new, visible Termux session and brings Termux to the front
+     * (for installations and sign-ins the user follows or types into).
+     */
+    fun openSession(ctx: Context, args: Array<String>, label: String) {
+        requireReady(ctx)
+        val intent = Intent("com.termux.RUN_COMMAND")
+            .setClassName(PKG, "com.termux.app.RunCommandService")
+            .putExtra("com.termux.RUN_COMMAND_PATH", "$PREFIX/bin/bash")
+            .putExtra("com.termux.RUN_COMMAND_ARGUMENTS", args)
+            .putExtra("com.termux.RUN_COMMAND_WORKDIR", HOME)
+            .putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+            .putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0")
+            .putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", label)
+        try {
+            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(intent) else ctx.startService(intent)
+        } catch (e: Exception) {
+            throw ToolError("Termux konnte nicht gestartet werden: ${e.message}. Termux einmal öffnen und erneut versuchen.")
+        }
+        // Termux may not start its window from the background; DroidAgent is in the foreground and can.
+        ctx.packageManager.getLaunchIntentForPackage(PKG)?.let {
+            try {
+                ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     suspend fun shell(ctx: Context, command: String, timeoutSec: Long, workDir: String? = null): Result =
         run(ctx, arrayOf("-c", command), timeoutSec, workDir)
 

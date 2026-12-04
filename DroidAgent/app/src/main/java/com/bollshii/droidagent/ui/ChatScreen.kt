@@ -45,6 +45,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bollshii.droidagent.ApiKeyLogin
+import com.bollshii.droidagent.AppSettings
 import com.bollshii.droidagent.agent.ChatItem
 import com.bollshii.droidagent.agent.ChatSession
 import com.bollshii.droidagent.voice.SpeechInput
@@ -57,7 +58,7 @@ private val tips = listOf(
 )
 
 @Composable
-fun ChatScreen(vm: ChatSession, modifier: Modifier = Modifier) {
+fun ChatScreen(vm: ChatSession, modifier: Modifier = Modifier, onOpenSettings: () -> Unit = {}) {
     val ctx = LocalContext.current
     val listState = rememberLazyListState()
     var listening by remember { mutableStateOf(false) }
@@ -123,7 +124,7 @@ fun ChatScreen(vm: ChatSession, modifier: Modifier = Modifier) {
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item { Welcome(vm, onTip = { vm.send(it) }, onLogin = { ApiKeyLogin.open(ctx) }) }
+            item { Welcome(vm, onTip = { vm.send(it) }, onLogin = { if (vm.settings.backend == AppSettings.BACKEND_API) ApiKeyLogin.open(ctx) else onOpenSettings() }) }
             items(vm.items) { TranscriptRow(it) }
             item {
                 if (vm.busy) BusyLine(vm.busySince) else Spacer(Modifier.size(1.dp))
@@ -191,9 +192,10 @@ private fun Welcome(vm: ChatSession, onTip: (String) -> Unit, onLogin: () -> Uni
             Text("  cwd: ${vm.settings.workDir}", style = Term.body.copy(color = Term.dim, fontSize = 12.sp))
             if (vm.settings.useRoot) Text("  root: aktiv", style = Term.body.copy(color = Term.dim, fontSize = 12.sp))
         }
-        if (vm.settings.apiKey.isBlank()) {
+        if (!vm.settings.ready()) {
             Text(
-                "  ⎿  Nicht angemeldet. Tippe hier, um dich mit deinem Claude-Konto anzumelden.",
+                if (vm.settings.backend == AppSettings.BACKEND_API) "  ⎿  Nicht angemeldet. Tippe hier, um dich mit deinem Claude-Konto anzumelden."
+                else "  ⎿  Claude Code ist noch nicht eingerichtet. Tippe hier, um es mit deinem Claude-Abo einzurichten.",
                 style = Term.body.copy(color = Term.accent),
                 modifier = Modifier.clickable(onClick = onLogin),
             )

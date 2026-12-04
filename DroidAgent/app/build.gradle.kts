@@ -107,6 +107,10 @@ dependencies {
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
 
+    // Local JVM tests (bridge, stream parser): real org.json instead of the Android stubs
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+
     androidTestImplementation(composeBom)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

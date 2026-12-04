@@ -56,7 +56,10 @@ class ApprovalRequest(
 class ChatSession(app: Application) {
     val settings = AppSettings(app)
     val tools = AgentTools(app, settings)
-    private val engine = AgentEngine(tools, settings)
+    private val apiEngine = AgentEngine(tools, settings)
+    private val planEngine = ClaudeCodeEngine(app, tools, settings)
+    /** API key or Claude plan (Claude Code in Termux), as chosen in the settings. */
+    private val engine: ChatEngine get() = if (settings.backend == AppSettings.BACKEND_API) apiEngine else planEngine
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -220,14 +223,16 @@ class ChatSession(app: Application) {
     fun stop() {
         pendingApproval?.result?.complete(false)
         job?.cancel()
-        engine.abortStream()
+        apiEngine.abortStream()
+        planEngine.abortStream()
         speakTurn = false
         stopSpeaking()
     }
 
     fun newChat() {
         stop()
-        engine.reset()
+        apiEngine.reset()
+        planEngine.reset()
         items.clear()
     }
 
@@ -241,6 +246,7 @@ class ChatSession(app: Application) {
             else -> "API-Fehler ${e.statusCode()}: ${e.message}"
         }
         is AnthropicIoException -> "Netzwerkfehler: ${e.message}"
+        is ClaudeCodeError, is ToolError -> e.message ?: "Unbekannter Fehler."
         is IllegalStateException -> e.message ?: "Unbekannter Fehler."
         else -> "${e.javaClass.simpleName}: ${e.message}"
     }

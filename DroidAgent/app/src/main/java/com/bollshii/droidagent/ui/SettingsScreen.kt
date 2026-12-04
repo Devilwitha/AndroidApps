@@ -70,7 +70,7 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(settings: AppSettings, tools: AgentTools, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var apiKey by remember { mutableStateOf(settings.apiKey) }
+    var backend by remember { mutableStateOf(settings.backend) }
     var model by remember { mutableStateOf(settings.model) }
     var effort by remember { mutableStateOf(settings.effort) }
     var ask by remember { mutableStateOf(settings.askBeforeChanges) }
@@ -79,7 +79,6 @@ fun SettingsScreen(settings: AppSettings, tools: AgentTools, modifier: Modifier 
     var modelMenu by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     var rootStatus by remember { mutableStateOf<String?>(null) }
-    var keyStatus by remember { mutableStateOf<String?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
 
@@ -102,43 +101,21 @@ fun SettingsScreen(settings: AppSettings, tools: AgentTools, modifier: Modifier 
             Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Section("Claude API") {
-                Button(onClick = { ApiKeyLogin.open(ctx) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (apiKey.isBlank()) "Mit Claude-Konto anmelden" else "Neuen API-Key holen")
+            Section("Claude-Anbindung") {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = backend == AppSettings.BACKEND_PLAN,
+                        onClick = { backend = AppSettings.BACKEND_PLAN; settings.backend = backend },
+                        label = { Text("Claude-Abo") },
+                    )
+                    FilterChip(
+                        selected = backend == AppSettings.BACKEND_API,
+                        onClick = { backend = AppSettings.BACKEND_API; settings.backend = backend },
+                        label = { Text("API-Key (Guthaben)") },
+                    )
                 }
-                Text(
-                    "Öffnet die Claude-Plattform. Dort anmelden wie auf der Webseite, „Create Key“ antippen und den Key kopieren. " +
-                        "Zurück in der App wird er automatisch übernommen und geprüft.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = {
-                        val key = ApiKeyLogin.takeKeyFromClipboard(ctx)
-                        if (key == null) {
-                            keyStatus = "Kein API-Key (sk-ant-…) in der Zwischenablage gefunden."
-                        } else {
-                            apiKey = key; settings.apiKey = key
-                            keyStatus = "prüfe…"
-                            scope.launch { keyStatus = ApiKeyLogin.validate(key) ?: "API-Key funktioniert ✓" }
-                        }
-                    }) { Text("Aus Zwischenablage") }
-                    TextButton(enabled = apiKey.isNotBlank(), onClick = {
-                        keyStatus = "prüfe…"
-                        scope.launch { keyStatus = ApiKeyLogin.validate(apiKey.trim()) ?: "API-Key funktioniert ✓" }
-                    }) { Text("Key prüfen") }
-                }
-                keyStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                OutlinedTextField(
-                    value = apiKey,
-                    onValueChange = { apiKey = it; settings.apiKey = it },
-                    label = { Text("Anthropic API-Key") },
-                    placeholder = { Text("sk-ant-…") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text("Der Key wird nur lokal in der App gespeichert.", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.size(4.dp))
+                if (backend == AppSettings.BACKEND_PLAN) ClaudePlanPanel(settings) else ApiKeyPanel(settings)
                 Spacer(Modifier.size(8.dp))
                 Text("Modell", style = MaterialTheme.typography.labelLarge)
                 Box {
@@ -160,7 +137,11 @@ fun SettingsScreen(settings: AppSettings, tools: AgentTools, modifier: Modifier 
                         FilterChip(selected = effort == e, onClick = { effort = e; settings.effort = e }, label = { Text(e) })
                     }
                 }
-                Text("Höher = gründlicher, aber langsamer und teurer. 'high' ist ein guter Standard.", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    if (backend == AppSettings.BACKEND_PLAN) "Höher = gründlicher, aber langsamer und verbraucht mehr von deinem Abo-Limit. 'high' ist ein guter Standard."
+                    else "Höher = gründlicher, aber langsamer und teurer. 'high' ist ein guter Standard.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
 
             Section("Agent") {
@@ -336,5 +317,56 @@ internal fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChan
             Text(subtitle, style = MaterialTheme.typography.bodySmall)
         }
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** Settings for the Claude API: sign in on the Claude Platform, take over and check the API key. */
+@Composable
+private fun ApiKeyPanel(settings: AppSettings) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var apiKey by remember { mutableStateOf(settings.apiKey) }
+    var keyStatus by remember { mutableStateOf<String?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            "Die Nutzung wird über die Claude-Plattform nach Verbrauch abgerechnet (Guthaben), nicht über ein claude.ai-Abo.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Button(onClick = { ApiKeyLogin.open(ctx) }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (apiKey.isBlank()) "Mit Claude-Konto anmelden" else "Neuen API-Key holen")
+        }
+        Text(
+            "Öffnet die Claude-Plattform. Dort anmelden wie auf der Webseite, „Create Key“ antippen und den Key kopieren. " +
+                "Zurück in der App wird er automatisch übernommen und geprüft.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = {
+                val key = ApiKeyLogin.takeKeyFromClipboard(ctx)
+                if (key == null) {
+                    keyStatus = "Kein API-Key (sk-ant-…) in der Zwischenablage gefunden."
+                } else {
+                    apiKey = key; settings.apiKey = key
+                    keyStatus = "prüfe…"
+                    scope.launch { keyStatus = ApiKeyLogin.validate(key) ?: "API-Key funktioniert ✓" }
+                }
+            }) { Text("Aus Zwischenablage") }
+            TextButton(enabled = apiKey.isNotBlank(), onClick = {
+                keyStatus = "prüfe…"
+                scope.launch { keyStatus = ApiKeyLogin.validate(apiKey.trim()) ?: "API-Key funktioniert ✓" }
+            }) { Text("Key prüfen") }
+        }
+        keyStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        OutlinedTextField(
+            value = apiKey,
+            onValueChange = { apiKey = it; settings.apiKey = it },
+            label = { Text("Anthropic API-Key") },
+            placeholder = { Text("sk-ant-…") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text("Der Key wird nur lokal in der App gespeichert.", style = MaterialTheme.typography.bodySmall)
     }
 }

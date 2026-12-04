@@ -39,7 +39,7 @@ interface AgentUi {
  * The agent loop: sends the conversation to Claude (Messages API, streaming), runs the requested
  * tools on the device, returns the results and repeats until Claude is done.
  */
-class AgentEngine(private val tools: AgentTools, private val settings: AppSettings) {
+class AgentEngine(private val tools: AgentTools, private val settings: AppSettings) : ChatEngine {
 
     private val history = mutableListOf<BetaMessageParam>()
     private var client: AnthropicClient? = null
@@ -48,12 +48,12 @@ class AgentEngine(private val tools: AgentTools, private val settings: AppSettin
     /** Tool approvals the user granted "for this session". */
     private val sessionApproved = mutableSetOf<String>()
 
-    fun reset() {
+    override fun reset() {
         history.clear()
         sessionApproved.clear()
     }
 
-    fun approveForSession(toolName: String) {
+    override fun approveForSession(toolName: String) {
         sessionApproved += toolName
     }
 
@@ -167,7 +167,7 @@ Arbeitsweise:
     }
 
     /** [spoken] = the request was asked by voice and the answer will be read aloud. */
-    suspend fun run(userText: String, ui: AgentUi, spoken: Boolean = false) = withContext(Dispatchers.IO) {
+    override suspend fun run(userText: String, ui: AgentUi, spoken: Boolean): Unit = withContext(Dispatchers.IO) {
         repairHistory()
         history += BetaMessageParam.ofUser(if (spoken) "$userText\n\n$VOICE_NOTE" else userText)
         try {
@@ -243,7 +243,7 @@ Arbeitsweise:
     private var currentStream: AutoCloseable? = null
 
     /** Closes an open response stream right away so a stop request doesn't wait for the next event. */
-    fun abortStream() {
+    override fun abortStream() {
         try {
             currentStream?.close()
         } catch (_: Exception) {

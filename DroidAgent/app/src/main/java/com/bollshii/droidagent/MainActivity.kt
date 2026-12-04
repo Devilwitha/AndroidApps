@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             DroidAgentTheme {
-                var tab by rememberSaveable { mutableIntStateOf(if (chat.settings.apiKey.isBlank()) 2 else 0) }
+                var tab by rememberSaveable { mutableIntStateOf(if (!chat.settings.ready()) 2 else 0) }
                 var editing by rememberSaveable { mutableStateOf<String?>(null) }
                 var keyVersion by remember { mutableIntStateOf(0) }
 
@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
                     val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
                     Box(Modifier.padding(bottom).consumeWindowInsets(bottom).fillMaxSize()) {
                         when (tab) {
-                            0 -> key(keyVersion) { ChatScreen(chat) }
+                            0 -> key(keyVersion) { ChatScreen(chat, onOpenSettings = { tab = 2 }) }
                             1 -> FilesScreen(
                                 fvm = files,
                                 onEdit = { editing = it.path },

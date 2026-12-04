@@ -289,22 +289,31 @@ class AgentTools(private val ctx: Context, private val settings: AppSettings) {
         "device_control" -> input.optString("action") + " " + input.optString("value")
         "http_request" -> input.optString("method", "GET") + " " + input.optString("url")
         "device_info" -> ""
-        else -> input.optString("path")
+        // Claude Code's own tools (when DroidAgent runs with the Claude plan)
+        "Bash" -> "$ " + input.optString("command")
+        "Read", "Write", "Edit", "MultiEdit" -> input.optString("file_path")
+        "NotebookEdit" -> input.optString("notebook_path")
+        "Glob", "Grep" -> input.optString("pattern") + input.optString("path").takeIf { it.isNotEmpty() }?.let { " in $it" }.orEmpty()
+        "WebFetch" -> input.optString("url")
+        "WebSearch" -> input.optString("query")
+        "Task", "Agent" -> input.optString("description")
+        else -> input.optString("path").ifEmpty { input.optString("file_path") }
     }
 
     /** Extra detail shown in the approval dialog. */
     fun approvalDetails(name: String, input: JSONObject): String = when (name) {
-        "write_file" -> "Inhalt (${input.optString("content").length} Zeichen):\n" + input.optString("content").take(1500)
-        "edit_file" -> "Alt:\n${input.optString("old_string").take(700)}\n\nNeu:\n${input.optString("new_string").take(700)}"
+        "write_file", "Write" -> "Inhalt (${input.optString("content").length} Zeichen):\n" + input.optString("content").take(1500)
+        "edit_file", "Edit" -> "Alt:\n${input.optString("old_string").take(700)}\n\nNeu:\n${input.optString("new_string").take(700)}"
         "http_request" -> input.optString("body").take(1000)
+        "Bash" -> input.optString("description")
         else -> ""
     }
 
     /** Diff-style preview shown under a tool call in the chat ('+' added, '-' removed). */
     fun diffPreview(name: String, input: JSONObject): List<Pair<Char, String>> = when (name) {
-        "edit_file" -> input.optString("old_string").lines().take(12).map { '-' to it } +
+        "edit_file", "Edit" -> input.optString("old_string").lines().take(12).map { '-' to it } +
             input.optString("new_string").lines().take(12).map { '+' to it }
-        "write_file" -> input.optString("content").lines().let { lines ->
+        "write_file", "Write" -> input.optString("content").lines().let { lines ->
             lines.take(10).map { '+' to it } + if (lines.size > 10) listOf(' ' to "… +${lines.size - 10} Zeilen") else emptyList()
         }
         else -> emptyList()
