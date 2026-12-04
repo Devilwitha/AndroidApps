@@ -23,7 +23,6 @@ Passing custom test runner argument android.testInstrumentationRunnerArguments.a
 > Task :app:preDebugAndroidTestBuild SKIPPED
 > Task :app:processDebugResources
 > Task :app:checkDebugAndroidTestAarMetadata
-> Task :app:compileDebugKotlin
 > Task :app:generateDebugAndroidTestResValues
 > Task :app:mapDebugAndroidTestSourceSetPaths
 > Task :app:generateDebugAndroidTestResources
@@ -36,6 +35,7 @@ Passing custom test runner argument android.testInstrumentationRunnerArguments.a
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
 > Task :app:compressDebugAssets
+> Task :app:compileDebugKotlin
 > Task :app:l8DexDesugarLibDebug
 > Task :app:desugarDebugFileDependencies
 > Task :app:checkDebugDuplicateClasses
@@ -47,13 +47,10 @@ w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/main/java
 > Task :app:compileDebugJavaWithJavac NO-SOURCE
 > Task :app:bundleDebugClassesToCompileJar
 > Task :app:compileDebugAndroidTestKotlin
-w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/androidTest/java/com/bollshii/droidagent/ClaudeCodeTermuxTest.kt:39:25 'val externalMediaDirs: (Array<File!>..Array<out File!>?)' is deprecated. Deprecated in Java.
-w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/androidTest/java/com/bollshii/droidagent/DeviceTests.kt:36:21 'val externalMediaDirs: (Array<File!>..Array<out File!>?)' is deprecated. Deprecated in Java.
-
 > Task :app:dexBuilderDebug
-> Task :app:compileDebugAndroidTestJavaWithJavac NO-SOURCE
 > Task :app:mergeDebugGlobalSynthetics
 > Task :app:processDebugJavaRes
+> Task :app:mergeDebugJavaResource
 > Task :app:mergeLibDexDebug
 > Task :app:mergeProjectDexDebug
 > Task :app:mergeDebugJniLibFolders
@@ -62,7 +59,12 @@ w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/androidTe
 > Task :app:stripDebugDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so.
 
+> Task :app:compileDebugAndroidTestKotlin
+w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/androidTest/java/com/bollshii/droidagent/ClaudeCodeTermuxTest.kt:39:25 'val externalMediaDirs: (Array<File!>..Array<out File!>?)' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/androidTest/java/com/bollshii/droidagent/DeviceTests.kt:36:21 'val externalMediaDirs: (Array<File!>..Array<out File!>?)' is deprecated. Deprecated in Java.
+
 > Task :app:validateSigningDebug
+> Task :app:compileDebugAndroidTestJavaWithJavac NO-SOURCE
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:mergeDebugAndroidTestShaders
@@ -72,23 +74,22 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:compressDebugAndroidTestAssets
 > Task :app:desugarDebugAndroidTestFileDependencies
 > Task :app:dexBuilderDebugAndroidTest
-> Task :app:mergeDebugJavaResource
 > Task :app:mergeDebugAndroidTestGlobalSynthetics
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
 > Task :app:processDebugAndroidTestJavaRes
-> Task :app:mergeDebugAndroidTestJavaResource
 > Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:mergeDebugAndroidTestJavaResource
 > Task :app:mergeExtDexDebugAndroidTest
 > Task :app:mergeLibDexDebugAndroidTest
-> Task :app:mergeProjectDexDebugAndroidTest
 > Task :app:mergeDebugAndroidTestJniLibFolders
 > Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
 > Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
 > Task :app:validateSigningDebugAndroidTest
+> Task :app:mergeProjectDexDebugAndroidTest
 > Task :app:writeDebugAndroidTestSigningConfigVersions
 > Task :app:packageDebugAndroidTest
 > Task :app:createDebugAndroidTestApkListingFileRedirect
-> Task :app:packageDebug
-> Task :app:createDebugApkListingFileRedirect
 [EmulatorConsole]: Failed to start Emulator console for 5554
 
 > Task :app:connectedDebugAndroidTest
@@ -99,9 +100,9 @@ com.bollshii.droidagent.ApiTest > realAgentCreatesFile[emulator-5554 - 14] [33m
 com.bollshii.droidagent.ClaudeCodeTermuxTest > claudeCodeRunsInTermux[emulator-5554 - 14] [33mSKIPPED [0m
 
 emulator-5554 - 14 Tests 10/19 completed. (2 skipped) (0 failed)
-emulator-5554 - 14 Tests 11/19 completed. (2 skipped) (0 failed)
+emulator-5554 - 14 Tests 16/19 completed. (2 skipped) (0 failed)
 Finished 21 tests on emulator-5554 - 14
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796374195573.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796381763789.json
 
-BUILD SUCCESSFUL in 15m 7s
+BUILD SUCCESSFUL in 12m 3s
 64 actionable tasks: 64 executed
