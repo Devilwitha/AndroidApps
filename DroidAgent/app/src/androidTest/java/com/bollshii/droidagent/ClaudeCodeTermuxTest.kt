@@ -98,7 +98,8 @@ class ClaudeCodeTermuxTest {
         report("== Remote Control ohne Anmeldung ==\n$rcOut")
         scenario.close()
         assertTrue("remote.sh lief nicht im Sitzungsordner: ${where.stdout}", where.stdout.lines().any { it.trim().endsWith("/.droidagent/remote") })
-        assertTrue("Konfiguration fehlt: ${files.stdout}", files.stdout.contains(url) && files.stdout.contains("DroidAgent") && files.stdout.contains("enableAllProjectMcpServers"))
+        // JSON writes "/" as "\/": check the address without slashes.
+        assertTrue("Konfiguration fehlt: ${files.stdout}", files.stdout.contains("127.0.0.1:1") && files.stdout.contains("DroidAgent") && files.stdout.contains("enableAllProjectMcpServers"))
         assertTrue("Remote Control hat nicht geantwortet: $rcOut", rcOut.contains("logged in", true) && rcOut.contains("Remote Control"))
         assertTrue("erwartet: nicht angemeldet, war: $error", error?.contains("nicht angemeldet") == true)
         assertTrue("DroidAgent-Werkzeuge nicht verbunden: ${ui.events}", ui.events.none { it.contains("nicht verbunden") })
