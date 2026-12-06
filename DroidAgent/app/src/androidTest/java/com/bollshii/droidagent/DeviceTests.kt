@@ -10,8 +10,7 @@ import androidx.test.core.app.ActivityScenario
 import com.bollshii.droidagent.agent.ImageData
 import com.bollshii.droidagent.agent.Images
 import com.bollshii.droidagent.agent.RemoteControlService
-import java.net.HttpURLConnection
-import java.net.URL
+import java.net.Socket
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -233,16 +232,18 @@ class RemoteControlTest {
             assertTrue("Dienst startet nicht: ${RemoteControlService.status}", waitFor(10_000) { RemoteControlService.running })
             var body = ""
             val ok = waitFor(10_000) {
+                // A plain socket: the app itself may not use cleartext HTTP (Claude Code in Termux is not affected).
                 body = try {
-                    val c = URL("http://127.0.0.1:${settings.remotePort}/mcp/${settings.remoteToken}").openConnection() as HttpURLConnection
-                    c.requestMethod = "POST"
-                    c.doOutput = true
-                    c.setRequestProperty("Content-Type", "application/json")
-                    c.setRequestProperty("Accept", "application/json, text/event-stream")
-                    c.outputStream.use { it.write(JSONObject().put("jsonrpc", "2.0").put("id", 1).put("method", "tools/list").toString().toByteArray()) }
-                    c.inputStream.bufferedReader().readText()
+                    val json = JSONObject().put("jsonrpc", "2.0").put("id", 1).put("method", "tools/list").toString().toByteArray()
+                    Socket("127.0.0.1", settings.remotePort).use { s ->
+                        s.soTimeout = 5_000
+                        val head = "POST /mcp/${settings.remoteToken} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n" +
+                            "Accept: application/json, text/event-stream\r\nContent-Length: ${json.size}\r\nConnection: close\r\n\r\n"
+                        s.getOutputStream().apply { write(head.toByteArray() + json); flush() }
+                        s.getInputStream().bufferedReader().readText()
+                    }
                 } catch (e: Exception) {
-                    ""
+                    "${e.javaClass.simpleName}: ${e.message} (Port ${settings.remotePort})"
                 }
                 body.contains("read_logcat")
             }
