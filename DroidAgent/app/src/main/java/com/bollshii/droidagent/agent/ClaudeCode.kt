@@ -85,8 +85,11 @@ Arbeitsweise:
 
     // ---------- Remote Control ----------
 
-    /** Folder of the Remote Control sessions (their .mcp.json and CLAUDE.md). */
-    const val REMOTE_DIR = "$TERMUX_DIR/remote"
+    /**
+     * Folder of the Remote Control sessions (their .mcp.json and CLAUDE.md) inside Ubuntu; remote.sh writes it there
+     * right before the start, independent of the bound Termux folder. Without Ubuntu: ~/.droidagent/remote.
+     */
+    const val REMOTE_DIR = "/root/.droidagent-remote"
 
     /** Name of the session in claude.ai/code and the Claude app. */
     val remoteName: String get() = "DroidAgent (${Build.MODEL})"

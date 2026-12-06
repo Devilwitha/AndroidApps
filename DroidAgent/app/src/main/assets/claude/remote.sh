@@ -4,16 +4,14 @@
 cmd=$1
 model=$2
 mode=$3
+mcp=$4
+md=$5
 name=$6
 base="$HOME/.droidagent"
-dir="$base/remote"
-mkdir -p "$dir"
-umask 077
-printf '%s\n' "$4" > "$dir/.mcp.json"
-printf '%s\n' "$5" > "$dir/CLAUDE.md"
-# DroidAgent's tools from .mcp.json without asking; no tool search (the tools are called directly).
-printf '%s\n' '{"enableAllProjectMcpServers":true,"env":{"ENABLE_TOOL_SEARCH":"false","MCP_TOOL_TIMEOUT":"3600000"}}' > "$base/remote-settings.json"
+mkdir -p "$base"
 echo $$ > "$base/remote.pid"
+# DroidAgent's tools from .mcp.json without asking; no tool search (the tools are called directly).
+settings_json='{"enableAllProjectMcpServers":true,"env":{"ENABLE_TOOL_SEARCH":"false","MCP_TOOL_TIMEOUT":"3600000"}}'
 
 echo "== DroidAgent Remote Control =="
 echo
@@ -22,13 +20,18 @@ echo "Leertaste zeigt einen QR-Code. Beim ersten Start fragt Claude Code nach: m
 echo "Beenden: in DroidAgent „Remote-Sitzung beenden“ oder hier Strg+C."
 echo
 
-# The sessions run in Remote Control's current folder: change into it inside Ubuntu, i.e. after the part of the
-# command up to "--" (proot-distro login …). Without "--" the command runs claude directly.
+# The sessions run in Remote Control's current folder. With Ubuntu (the command's part up to "--", proot-distro
+# login …) that folder lives inside Ubuntu, so it does not depend on the bound Termux folder; without "--" the
+# command runs claude directly in Termux.
 case "$cmd" in
-  *" -- "*) wrap="${cmd%% -- *} --"; bin="${cmd#* -- }" ;;
-  *) wrap=""; bin="$cmd" ;;
+  *" -- "*) wrap="${cmd%% -- *} --"; bin="${cmd#* -- }"; dir=/root/.droidagent-remote ;;
+  *) wrap=""; bin="$cmd"; dir="$base/remote" ;;
 esac
-eval "$wrap sh -c 'cd \"\$1\" || exit 1; shift; exec \"\$@\"' sh \"\$dir\" $bin --model \"\$model\" remote-control --name \"\$name\" --settings \"\$base/remote-settings.json\" --permission-mode \"\$mode\""
+# Runs where claude runs: writes the session files, changes into the folder and starts claude.
+inner='d=$1; umask 077; mkdir -p "$d" || exit 1
+printf "%s\n" "$2" > "$d/.mcp.json"; printf "%s\n" "$3" > "$d/CLAUDE.md"; printf "%s\n" "$4" > "$d.settings.json"
+cd "$d" || exit 1; shift 4; exec "$@"'
+eval "$wrap sh -c \"\$inner\" sh \"\$dir\" \"\$mcp\" \"\$md\" \"\$settings_json\" $bin --model \"\$model\" remote-control --name \"\$name\" --settings \"\$dir.settings.json\" --permission-mode \"\$mode\""
 code=$?
 rm -f "$base/remote.pid"
 echo
