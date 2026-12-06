@@ -158,20 +158,16 @@ class McpBridgeTest {
                 "--setting-sources", "", "--no-session-persistence",
                 "--permission-prompt-tool", McpBridge.PREFIX + McpBridge.PERMISSION_TOOL, "--permission-mode", "default",
             ).directory(dir).redirectErrorStream(true).start()
-            fun send(text: String) {
-                p.outputStream.write(
-                    (JSONObject().put("type", "user").put("session_id", "").put("parent_tool_use_id", JSONObject.NULL)
-                        .put("message", JSONObject().put("role", "user").put("content", JSONArray().put(JSONObject().put("type", "text").put("text", text))))
-                        .toString() + "\n").toByteArray()
-                )
+            fun send(line: String) {
+                p.outputStream.write((line + "\n").toByteArray())
                 p.outputStream.flush()
             }
             val reader = p.inputStream.bufferedReader(Charsets.UTF_8)
             val all = mutableListOf<String>()
-            fun turn(text: String): Pair<RecordingUi, ClaudeStreamParser> {
+            fun turn(text: String, images: List<ImageData> = emptyList()): Pair<RecordingUi, ClaudeStreamParser> {
                 val ui = RecordingUi()
                 val parser = ClaudeStreamParser(ui) { n, _ -> n.removePrefix(McpBridge.PREFIX) to "" }
-                send(text)
+                send(ClaudeCodeEngine.userMessage(text, images))
                 while (true) {
                     val line = reader.readLine() ?: break
                     all += line
@@ -181,6 +177,9 @@ class McpBridgeTest {
             }
             val (ui1, p1) = turn("Rufe genau einmal das Werkzeug mcp__droidagent__echo mit text='pong' auf und antworte dann nur mit dem Ergebnis.")
             val (ui2, p2) = turn("Lege jetzt mit dem Bash-Werkzeug genau einmal den Ordner 'neu' an (mkdir neu). Wird es abgelehnt, antworte nur mit ABGELEHNT.")
+            // An image in full size (longer edge 1568 px, like DroidAgent sends): one long stream-json line.
+            val image = ImageData("image/png", redPng())
+            val (ui3, p3) = turn("Welche Farbe hat dieses Bild überwiegend? Antworte nur mit einem deutschen Farbwort.", listOf(image))
             p.outputStream.close()
             p.waitFor(20, TimeUnit.SECONDS)
             p.destroyForcibly()
@@ -195,6 +194,8 @@ class McpBridgeTest {
             assertTrue(ui2.events.toString(), ui2.events.any { it.startsWith("done:") && it.endsWith(":true") })
             assertTrue(ui2.text.toString(), ui2.text.contains("ABGELEHNT"))
             assertEquals(p1.sessionId, p2.sessionId)
+            assertEquals(null, p3.failure())
+            assertTrue("Bild nicht erkannt (${image.base64.length / 1024} KB): " + ui3.text, ui3.text.toString().lowercase().contains("rot"))
         } finally {
             b.close()
             dir.deleteRecursively()
@@ -257,5 +258,47 @@ class McpBridgeTest {
             b.close()
             dir.deleteRecursively()
         }
+    }
+
+    /**
+     * A red PNG of 1568 x 1000 pixels with noisy 8x8 blocks (the size DroidAgent sends), written by hand: unit tests
+     * compile against android.jar, which has no java.awt / ImageIO.
+     */
+    private fun redPng(): String {
+        val w = 1568
+        val h = 1000
+        val rnd = java.util.Random(1)
+        val rows = Array(h / 8 + 1) {
+            ByteArray(1 + w * 3).also { row -> // first byte: filter type 0
+                for (bx in 0 until w step 8) {
+                    val n = rnd.nextInt(40)
+                    for (x in bx until minOf(bx + 8, w)) {
+                        row[1 + x * 3] = (215 + n).toByte()
+                        row[2 + x * 3] = n.toByte()
+                        row[3 + x * 3] = n.toByte()
+                    }
+                }
+            }
+        }
+        val raw = java.io.ByteArrayOutputStream()
+        for (y in 0 until h) raw.write(rows[y / 8])
+        val deflater = java.util.zip.Deflater(6).apply { setInput(raw.toByteArray()); finish() }
+        val idat = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(65536)
+        while (!deflater.finished()) idat.write(buf, 0, deflater.deflate(buf))
+        deflater.end()
+        fun chunk(type: String, data: ByteArray): ByteArray {
+            val crc = java.util.zip.CRC32().apply { update(type.toByteArray()); update(data) }
+            return java.nio.ByteBuffer.allocate(12 + data.size).putInt(data.size).put(type.toByteArray()).put(data)
+                .putInt(crc.value.toInt()).array()
+        }
+        val header = java.nio.ByteBuffer.allocate(13).putInt(w).putInt(h).put(8).put(2).put(0).put(0).put(0).array()
+        val png = java.io.ByteArrayOutputStream().apply {
+            write(byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10))
+            write(chunk("IHDR", header))
+            write(chunk("IDAT", idat.toByteArray()))
+            write(chunk("IEND", ByteArray(0)))
+        }
+        return java.util.Base64.getEncoder().encodeToString(png.toByteArray())
     }
 }

@@ -7,7 +7,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -31,6 +33,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.bollshii.droidagent.AppSettings
 import com.bollshii.droidagent.agent.ClaudeCode
+import com.bollshii.droidagent.agent.RemoteControlService
 import com.bollshii.droidagent.agent.Termux
 import com.bollshii.droidagent.agent.ToolError
 import kotlinx.coroutines.launch
@@ -126,4 +129,36 @@ internal fun ClaudePlanPanel(settings: AppSettings) {
             settings.claudeCommand = ClaudeCode.DEFAULT_COMMAND
         }) { Text("Standard wiederherstellen") }
     }
+
+    Spacer(Modifier.height(8.dp))
+    Text("Remote Control (Fernsteuerung)", style = MaterialTheme.typography.titleSmall)
+    Text(
+        "Steuere den Agenten auf diesem Handy von claude.ai/code oder der Claude-App aus, z.B. am PC – mit allen " +
+            "DroidAgent-Werkzeugen. Offizielle Funktion von Claude Code, läuft über dein Abo. Termux zeigt einen Link und " +
+            "(Leertaste) einen QR-Code; in claude.ai/code erscheint die Sitzung als „${ClaudeCode.remoteName}“. Beim ersten " +
+            "Start fragt Claude Code in Termux nach: mit y bestätigen. Freigaben für Aktionen bestätigst du auf dem Gerät, " +
+            "mit dem du steuerst. Hinweis: Solange die Fernsteuerung verbunden ist, speichert Anthropic den Verlauf der Sitzung.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (RemoteControlService.running) {
+        StatusRow("Remote Control läuft", true)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                ctx.packageManager.getLaunchIntentForPackage(Termux.PKG)?.let {
+                    ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }) { Text("Termux öffnen") }
+            Button(onClick = { RemoteControlService.stop(ctx) }) { Text("Remote-Sitzung beenden") }
+        }
+    } else {
+        Button(enabled = installed && allowed && ready, onClick = {
+            try {
+                RemoteControlService.start(ctx)
+            } catch (e: Exception) {
+                Toast.makeText(ctx, "Remote Control: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }) { Text("Remote-Sitzung starten") }
+        if (!ready) Text("Zuerst Claude Code installieren und anmelden („Prüfen“).", style = MaterialTheme.typography.bodySmall)
+    }
+    RemoteControlService.status.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }

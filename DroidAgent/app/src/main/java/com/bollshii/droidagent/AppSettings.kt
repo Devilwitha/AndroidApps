@@ -27,6 +27,20 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("claude_code_ready", false)
         set(v) = prefs.edit().putBoolean("claude_code_ready", v).apply()
 
+    /** Remote Control was started and not ended: DroidAgent resumes its tools for it when opened. */
+    var remoteActive: Boolean
+        get() = prefs.getBoolean("remote_active", false)
+        set(v) = prefs.edit().putBoolean("remote_active", v).apply()
+
+    /** Port and secret of DroidAgent's tools for Remote Control (kept, so its sessions find them after a restart). */
+    var remotePort: Int
+        get() = prefs.getInt("remote_port", 0)
+        set(v) = prefs.edit().putInt("remote_port", v).apply()
+
+    var remoteToken: String
+        get() = prefs.getString("remote_token", "") ?: ""
+        set(v) = prefs.edit().putString("remote_token", v).apply()
+
     /** Set up enough to send requests. */
     fun ready(): Boolean = if (backend == BACKEND_API) apiKey.isNotBlank() else claudeCodeReady
 

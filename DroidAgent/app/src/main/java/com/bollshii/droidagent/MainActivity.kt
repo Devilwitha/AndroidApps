@@ -1,6 +1,10 @@
 package com.bollshii.droidagent
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import androidx.core.content.IntentCompat
+import com.bollshii.droidagent.agent.RemoteControlService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
@@ -42,6 +46,26 @@ import java.io.File
 class MainActivity : ComponentActivity() {
     private val chat get() = chatSession
     private val files: FilesViewModel by viewModels()
+    /** Counts images shared to DroidAgent: the chat tab is shown for each. */
+    private var shared by mutableIntStateOf(0)
+
+    /** Images (and text) shared from another app ("Teilen → An DroidAgent") are attached to the next request. */
+    private fun handleShare(intent: Intent?) {
+        intent ?: return
+        val uris = when (intent.action) {
+            Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else -> return
+        }
+        intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() && chat.draft.isBlank() }?.let { chat.draft = it }
+        if (uris.isNotEmpty()) chat.addImages(uris)
+        shared++
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleShare(intent)
+    }
 
     override fun onResume() {
         super.onResume()
@@ -53,10 +77,13 @@ class MainActivity : ComponentActivity() {
         if (s.autoRebootEnabled && s.nextReboot < System.currentTimeMillis()) {
             com.bollshii.droidagent.system.AutoReboot.schedule(this)
         }
+        // Remote Control still runs in Termux, but DroidAgent was restarted: make its tools available again.
+        if (s.remoteActive && !RemoteControlService.running) RemoteControlService.resume(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) handleShare(intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -66,6 +93,12 @@ class MainActivity : ComponentActivity() {
                 var tab by rememberSaveable { mutableIntStateOf(if (!chat.settings.ready()) 2 else 0) }
                 var editing by rememberSaveable { mutableStateOf<String?>(null) }
                 var keyVersion by remember { mutableIntStateOf(0) }
+                LaunchedEffect(shared) {
+                    if (shared > 0) {
+                        editing = null
+                        tab = 0
+                    }
+                }
 
                 // Back from the sign-in tab: take over the API key the user copied there.
                 val windowInfo = LocalWindowInfo.current

@@ -19,6 +19,29 @@ class ClaudeStreamTest {
 
     private fun parser(ui: Ui) = ClaudeStreamParser(ui) { name, _ -> name to "" }
 
+    @Test
+    fun userMessageWithImages() {
+        val m = JSONObject(ClaudeCodeEngine.userMessage("Was ist das?", listOf(ImageData("image/jpeg", "AAAA"), ImageData("image/png", "BBBB"))))
+        assertEquals("user", m.getString("type"))
+        assertTrue(m.isNull("parent_tool_use_id"))
+        val content = m.getJSONObject("message").getJSONArray("content")
+        assertEquals(3, content.length())
+        val img = content.getJSONObject(0)
+        assertEquals("image", img.getString("type"))
+        assertEquals("base64", img.getJSONObject("source").getString("type"))
+        assertEquals("image/jpeg", img.getJSONObject("source").getString("media_type"))
+        assertEquals("AAAA", img.getJSONObject("source").getString("data"))
+        assertEquals("image/png", content.getJSONObject(1).getJSONObject("source").getString("media_type"))
+        assertEquals("Was ist das?", content.getJSONObject(2).getString("text"))
+        // Only images: no empty text block. Only text: one text block.
+        val onlyImage = JSONObject(ClaudeCodeEngine.userMessage("  ", listOf(ImageData("image/jpeg", "AAAA")))).getJSONObject("message").getJSONArray("content")
+        assertEquals(1, onlyImage.length())
+        assertEquals("image", onlyImage.getJSONObject(0).getString("type"))
+        val onlyText = JSONObject(ClaudeCodeEngine.userMessage("hallo")).getJSONObject("message").getJSONArray("content")
+        assertEquals(1, onlyText.length())
+        assertEquals("hallo", onlyText.getJSONObject(0).getString("text"))
+    }
+
     /** Shape of Claude Code 2.1.336 without a sign-in (captured with stream-json). */
     @Test
     fun notSignedInShowsOnlyTheTranslatedError() {

@@ -8,6 +8,7 @@ import com.bollshii.droidagent.agent.AgentUi
 import com.bollshii.droidagent.agent.ClaudeCode
 import com.bollshii.droidagent.agent.ClaudeCodeEngine
 import com.bollshii.droidagent.agent.ClaudeCodeError
+import com.bollshii.droidagent.agent.Termux
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
@@ -84,7 +85,21 @@ class ClaudeCodeTermuxTest {
         }
         report("== Anfrage ==\nFehler: $error\nEreignisse: ${ui.events}")
         engine.reset()
+
+        // Remote Control: remote.sh writes the configuration and changes into ~/.droidagent/remote inside Ubuntu
+        // (checked with pwd instead of claude); without a sign-in Remote Control itself says so.
+        val url = "http://127.0.0.1:1/mcp/test"
+        val where = Termux.run(ctx, ClaudeCode.remoteArgs(ctx, settings, url, "proot-distro login ubuntu --bind ${ClaudeCode.TERMUX_DIR} -- /bin/sh -c pwd"), 300)
+        report("== Remote: Ordner ==\n${where.stdout}${where.stderr}")
+        val files = Termux.run(ctx, arrayOf("-c", "cat ~/.droidagent/remote/.mcp.json; head -n 2 ~/.droidagent/remote/CLAUDE.md; cat ~/.droidagent/remote-settings.json"), 60)
+        report("== Remote: Dateien ==\n${files.stdout}${files.stderr}")
+        val rc = Termux.run(ctx, ClaudeCode.remoteArgs(ctx, settings, url), 300)
+        val rcOut = rc.stdout + rc.stderr
+        report("== Remote Control ohne Anmeldung ==\n$rcOut")
         scenario.close()
+        assertTrue("remote.sh lief nicht im Sitzungsordner: ${where.stdout}", where.stdout.lines().any { it.trim().endsWith("/.droidagent/remote") })
+        assertTrue("Konfiguration fehlt: ${files.stdout}", files.stdout.contains(url) && files.stdout.contains("DroidAgent") && files.stdout.contains("enableAllProjectMcpServers"))
+        assertTrue("Remote Control hat nicht geantwortet: $rcOut", rcOut.contains("logged in", true) && rcOut.contains("Remote Control"))
         assertTrue("erwartet: nicht angemeldet, war: $error", error?.contains("nicht angemeldet") == true)
         assertTrue("DroidAgent-Werkzeuge nicht verbunden: ${ui.events}", ui.events.none { it.contains("nicht verbunden") })
         assertTrue("Claude Codes englische Fehlermeldung im Chat: ${ui.events}", ui.events.none { it.startsWith("text:") })

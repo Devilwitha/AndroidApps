@@ -1,7 +1,17 @@
 package com.bollshii.droidagent
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.net.Uri
+import android.os.SystemClock
+import android.util.Base64
+import androidx.test.core.app.ActivityScenario
+import com.bollshii.droidagent.agent.ImageData
+import com.bollshii.droidagent.agent.Images
+import com.bollshii.droidagent.agent.RemoteControlService
+import java.net.HttpURLConnection
+import java.net.URL
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -135,6 +145,22 @@ class ApiTest {
         }
     }
 
+    /** A request with an image: the SDK must serialize the image block on Android (then 401 for the invalid key). */
+    @Test
+    fun imageRequestReachesApi() = runBlocking {
+        val settings = freshSettings()
+        val previous = settings.apiKey
+        settings.apiKey = "sk-ant-api03-invalid-key-for-ci-test-0000000000"
+        try {
+            AgentEngine(AgentTools(ctx, settings), settings).run("Was zeigt das Bild?", CollectingUi(), false, listOf(ImageData("image/png", TINY_PNG)))
+            throw AssertionError("Erwartet: 401 vom API-Server")
+        } catch (e: AnthropicServiceException) {
+            assertEquals(401, e.statusCode())
+        } finally {
+            settings.apiKey = previous
+        }
+    }
+
     /** Full end-to-end run with the real model; only when CI passes an API key (secret ANTHROPIC_API_KEY). */
     @Test
     fun realAgentCreatesFile() {
@@ -156,6 +182,76 @@ class ApiTest {
         settings.apiKey = ""
         assertTrue("Datei wurde nicht erstellt. Antwort: ${ui.text}", target.exists())
         assertTrue(target.readText().contains("OK"))
+    }
+}
+
+/** 1 x 1 red pixel. */
+private const val TINY_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="
+
+@RunWith(AndroidJUnit4::class)
+class ImagesTest {
+    /** A large image with transparency: scaled to 1568 px, JPEG, transparent parts white, small preview. */
+    @Test
+    fun loadScalesAndEncodes() {
+        val src = Bitmap.createBitmap(3000, 2000, Bitmap.Config.ARGB_8888)
+        Canvas(src).drawRect(1500f, 0f, 3000f, 2000f, android.graphics.Paint().apply { color = android.graphics.Color.BLUE })
+        val file = File(ctx.cacheDir, "bild-test.png")
+        file.outputStream().use { src.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val a = Images.load(ctx, Uri.fromFile(file))
+        assertEquals("image/jpeg", a.data.mediaType)
+        val bytes = Base64.decode(a.data.base64, Base64.DEFAULT)
+        val out = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        assertEquals(1568, out.width)
+        assertEquals(1045, out.height)
+        val left = out.getPixel(100, 500)
+        val right = out.getPixel(1400, 500)
+        assertTrue("transparent soll weiß werden: ${Integer.toHexString(left)}", android.graphics.Color.red(left) > 240 && android.graphics.Color.blue(left) > 240)
+        assertTrue("blau erwartet: ${Integer.toHexString(right)}", android.graphics.Color.blue(right) > 200 && android.graphics.Color.red(right) < 40)
+        assertTrue(maxOf(a.preview.width, a.preview.height) <= 360)
+        file.delete()
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+class RemoteControlTest {
+    private fun waitFor(ms: Long, ok: () -> Boolean): Boolean {
+        val end = SystemClock.uptimeMillis() + ms
+        while (SystemClock.uptimeMillis() < end) {
+            if (ok()) return true
+            Thread.sleep(100)
+        }
+        return ok()
+    }
+
+    /** The foreground service (type specialUse) starts and offers DroidAgent's tools to the remote sessions. */
+    @Test
+    fun serviceServesTools() {
+        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        val settings = AppSettings(ctx)
+        try {
+            RemoteControlService.resume(ctx)
+            assertTrue("Dienst startet nicht: ${RemoteControlService.status}", waitFor(10_000) { RemoteControlService.running })
+            var body = ""
+            val ok = waitFor(10_000) {
+                body = try {
+                    val c = URL("http://127.0.0.1:${settings.remotePort}/mcp/${settings.remoteToken}").openConnection() as HttpURLConnection
+                    c.requestMethod = "POST"
+                    c.doOutput = true
+                    c.setRequestProperty("Content-Type", "application/json")
+                    c.setRequestProperty("Accept", "application/json, text/event-stream")
+                    c.outputStream.use { it.write(JSONObject().put("jsonrpc", "2.0").put("id", 1).put("method", "tools/list").toString().toByteArray()) }
+                    c.inputStream.bufferedReader().readText()
+                } catch (e: Exception) {
+                    ""
+                }
+                body.contains("read_logcat")
+            }
+            assertTrue("Werkzeuge nicht erreichbar: $body", ok && body.contains("adb_shell"))
+        } finally {
+            RemoteControlService.stop(ctx)
+            assertTrue("Dienst endet nicht", waitFor(30_000) { !RemoteControlService.running })
+            scenario.close()
+        }
     }
 }
 
@@ -181,6 +277,7 @@ class UiTest {
         screenshot("1-einstellungen-api")
         rule.onNodeWithText("Claude-Abo").performClick()
         rule.onNodeWithText("Claude Code installieren").assertExists()
+        rule.onNodeWithText("Remote-Sitzung starten").assertExists()
         screenshot("1-einstellungen")
 
         tab("Dateien").performClick()
@@ -190,6 +287,12 @@ class UiTest {
         tab("Agent").performClick()
         rule.onNodeWithText("Willkommen bei", substring = true).assertExists()
         screenshot("3-agent")
+
+        rule.onNodeWithContentDescription("Bild anhängen").performClick()
+        rule.onNodeWithText("Bilder aus der Galerie").assertExists()
+        rule.onNodeWithText("Foto aufnehmen").assertExists()
+        screenshot("4-bild-anhaengen")
+        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
     }
 
     @Test

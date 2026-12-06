@@ -6,6 +6,7 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,10 +25,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 sealed class ChatItem {
-    class User(val text: String) : ChatItem()
+    class User(val text: String, val images: List<android.graphics.Bitmap> = emptyList()) : ChatItem()
     class Assistant(val text: MutableState<String> = mutableStateOf("")) : ChatItem()
     class Thinking(val text: MutableState<String> = mutableStateOf("")) : ChatItem()
     class Tool(
@@ -53,7 +55,7 @@ class ApprovalRequest(
  * The one conversation of the app. Shared by the chat screen and the voice assistant, so both show
  * the same history. Lives as long as the process (see DroidAgentApp).
  */
-class ChatSession(app: Application) {
+class ChatSession(private val app: Application) {
     val settings = AppSettings(app)
     val tools = AgentTools(app, settings)
     private val apiEngine = AgentEngine(tools, settings)
@@ -71,6 +73,10 @@ class ChatSession(app: Application) {
     var pendingApproval by mutableStateOf<ApprovalRequest?>(null)
         private set
     var draft by mutableStateOf("")
+    /** Images attached to the next request (gallery, camera, shared from another app). */
+    val attachments = mutableStateListOf<ImageAttachment>()
+    var loadingImages by mutableIntStateOf(0)
+        private set
 
     /** Speech output shared by chat and assistant panel. */
     val speaker = Speaker(app)
@@ -170,11 +176,40 @@ class ChatSession(app: Application) {
      * Sends a request. [voiceFrom] = the screen that recorded it by voice ("chat" / "assist"); the answer is
      * then also spoken (if enabled) and phrased for listening.
      */
+    /** Reads the images in the background (scaled for Claude) and attaches them to the next request. */
+    fun addImages(uris: List<android.net.Uri>) {
+        val free = Images.MAX_PER_MESSAGE - attachments.size - loadingImages
+        if (free <= 0) {
+            items += ChatItem.Notice("Höchstens ${Images.MAX_PER_MESSAGE} Bilder pro Nachricht.", isError = true)
+            return
+        }
+        if (uris.size > free) items += ChatItem.Notice("Höchstens ${Images.MAX_PER_MESSAGE} Bilder pro Nachricht – nur die ersten $free werden angehängt.")
+        uris.take(free).forEach { uri ->
+            loadingImages++
+            scope.launch {
+                try {
+                    val img = withContext(Dispatchers.IO) { Images.load(app, uri) }
+                    attachments += img
+                } catch (e: Exception) {
+                    items += ChatItem.Notice(e.message ?: "Bild konnte nicht gelesen werden.", isError = true)
+                } finally {
+                    loadingImages--
+                }
+            }
+        }
+    }
+
+    fun removeAttachment(a: ImageAttachment) {
+        attachments.remove(a)
+    }
+
     fun send(text: String = draft, voiceFrom: String? = null) {
         val msg = text.trim()
-        if (msg.isEmpty() || busy) return
+        if ((msg.isEmpty() && attachments.isEmpty()) || busy || loadingImages > 0) return
+        val images = attachments.toList()
+        attachments.clear()
         draft = ""
-        items += ChatItem.User(msg)
+        items += ChatItem.User(msg, images.map { it.preview })
         busy = true
         busySince = SystemClock.elapsedRealtime()
         stopSpeaking()
@@ -186,7 +221,7 @@ class ChatSession(app: Application) {
         job = scope.launch {
             var error: String? = null
             try {
-                engine.run(msg, agentUi, spoken)
+                engine.run(msg, agentUi, spoken, images.map { it.data })
             } catch (e: Exception) {
                 // Closing the stream on stop surfaces as an I/O error; report it as a stop.
                 if (e is CancellationException || !isActive) ui { items += ChatItem.Notice("Unterbrochen.") }
@@ -234,6 +269,7 @@ class ChatSession(app: Application) {
         apiEngine.reset()
         planEngine.reset()
         items.clear()
+        attachments.clear()
     }
 
     private fun describe(e: Exception): String = when (e) {

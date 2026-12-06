@@ -59,9 +59,13 @@ class BridgeStream(private val socket: Socket, private val input: InputStream, v
  * - raw connections that start with "DROIDAGENT <token> <id> <pid>": stdin/stdout of a started Claude Code process.
  * The random token keeps other apps on the phone out.
  */
-class McpBridge(private val backend: BridgeBackend) {
-    val token: String = ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-    private val server = ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))
+class McpBridge(
+    private val backend: BridgeBackend,
+    /** Port to try first (0 = any free port); Remote Control keeps its port so sessions find it again after a restart. */
+    preferredPort: Int = 0,
+    val token: String = newToken(),
+) {
+    private val server = bind(preferredPort)
     val port: Int get() = server.localPort
     val mcpUrl: String get() = "http://127.0.0.1:$port/mcp/$token"
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<BridgeStream>>()
@@ -300,6 +304,19 @@ class McpBridge(private val backend: BridgeBackend) {
         const val PERMISSION_TOOL = "permission_prompt"
         const val PREFIX = "mcp__${SERVER_NAME}__"
         const val PROTOCOL_VERSION = "2025-06-18"
+
+        /** Secret part of the URL: only processes that got the configuration can call the tools. */
+        fun newToken(): String = ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+
+        private fun bind(port: Int): ServerSocket {
+            val local = InetAddress.getByName("127.0.0.1")
+            return try {
+                ServerSocket(port, 16, local)
+            } catch (e: IOException) {
+                if (port == 0) throw e
+                ServerSocket(0, 16, local)
+            }
+        }
 
         /** Reads one line (without CR/LF) as UTF-8; null at the end of the stream. */
         fun readLine(input: InputStream, max: Int): String? {

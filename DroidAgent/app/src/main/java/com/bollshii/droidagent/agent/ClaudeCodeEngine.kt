@@ -1,7 +1,6 @@
 package com.bollshii.droidagent.agent
 
 import android.content.Context
-import android.os.Build
 import com.bollshii.droidagent.AppSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -61,16 +60,17 @@ class ClaudeCodeEngine(
         if (ui != null) endProcess(kill = true)
     }
 
-    override suspend fun run(userText: String, ui: AgentUi, spoken: Boolean): Unit = withContext(Dispatchers.IO) {
+    override suspend fun run(userText: String, ui: AgentUi, spoken: Boolean, images: List<ImageData>): Unit = withContext(Dispatchers.IO) {
         idleStop?.cancel()
         this@ClaudeCodeEngine.ui = ui
         val text = if (spoken) "$userText\n\n${AgentEngine.VOICE_NOTE}" else userText
+        val line = userMessage(text, images)
         try {
             var restarted = false
             while (true) {
                 val p = ensureProcess()
                 val parser = ClaudeStreamParser(ui, ::describe)
-                val finished = send(p, text) && readTurn(p, parser)
+                val finished = send(p, line) && readTurn(p, parser)
                 parser.sessionId?.let { sessionId = it }
                 if (finished) {
                     settings.claudeCodeReady = true
@@ -91,22 +91,13 @@ class ClaudeCodeEngine(
         }
     }
 
-    private fun send(p: Proc, text: String): Boolean {
-        val msg = JSONObject()
-            .put("type", "user")
-            .put("session_id", "")
-            .put("parent_tool_use_id", JSONObject.NULL)
-            .put(
-                "message", JSONObject().put("role", "user")
-                    .put("content", JSONArray().put(JSONObject().put("type", "text").put("text", text)))
-            )
-        return try {
-            p.stream.writeLine(msg.toString())
+    private fun send(p: Proc, line: String): Boolean =
+        try {
+            p.stream.writeLine(line)
             true
         } catch (_: IOException) {
             false
         }
-    }
 
     /** Reads Claude Code's output until the request is finished. False if the process ended before. */
     private suspend fun readTurn(p: Proc, parser: ClaudeStreamParser): Boolean {
@@ -139,9 +130,7 @@ class ClaudeCodeEngine(
         val b = bridge ?: McpBridge(this).also { bridge = it }
         val id = UUID.randomUUID().toString()
         val hello = b.expectStream(id)
-        val mcp = JSONObject().put(
-            "mcpServers", JSONObject().put(McpBridge.SERVER_NAME, JSONObject().put("type", "http").put("url", b.mcpUrl))
-        )
+        val mcp = ClaudeCode.mcpConfig(b.mcpUrl)
         val args = arrayOf(
             "-c", ClaudeCode.script(ctx, "launch.sh"), "droidagent",
             b.port.toString(), b.token, id, settings.claudeCommand, systemPrompt(), mcp.toString(),
@@ -248,21 +237,7 @@ class ClaudeCodeEngine(
 
     // ---------- BridgeBackend ----------
 
-    override fun toolList(): JSONArray = JSONArray().apply {
-        tools.defs.forEach { d ->
-            put(
-                JSONObject()
-                    .put("name", d.name)
-                    .put("description", d.description)
-                    .put(
-                        "inputSchema", JSONObject()
-                            .put("type", "object")
-                            .put("properties", JSONObject(d.props))
-                            .put("required", JSONArray(d.required))
-                    )
-            )
-        }
-    }
+    override fun toolList(): JSONArray = ClaudeCode.toolSchemas(tools)
 
     override suspend fun callTool(name: String, args: JSONObject): ToolOutcome = tools.execute(name, args)
 
@@ -275,37 +250,29 @@ class ClaudeCodeEngine(
         else "Der Benutzer hat diese Aktion abgelehnt."
     }
 
-    // ---------- prompt ----------
-
-    private fun systemPrompt(): String = """
-Du bist DroidAgent und läufst auf einem Android-Handy: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}).
-Der Benutzer schreibt dir über die DroidAgent-App, oft auch per Sprache.
-
-Du hast zwei Arten von Werkzeugen:
-- Deine eigenen (Bash, Read, Edit, Write, Glob, Grep, WebFetch …) arbeiten in einer Linux-Umgebung in Termux mit den Rechten von Termux (apt, python, git, curl …).
-- Die DroidAgent-Werkzeuge (mcp__droidagent__…) laufen mit den Rechten der App direkt auf dem Handy: Dateien im internen Speicher
-  (${AppSettings.STORAGE_ROOT}, Abkürzung ~), read_logcat, list_apps, launch_app, open_intent (Einstellungsseiten), device_control
-  (Lautstärke, Helligkeit, Taschenlampe, Zwischenablage), run_shell (Android-Shell der App${if (settings.useRoot) ", mit as_root=true als Root" else ""}),
-  termux_shell und adb_shell (ADB-Rechte: Bildschirm bedienen mit uiautomator dump /sdcard/ui.xml, input tap/swipe/text/keyevent,
-  screencap -p /sdcard/s.png, pm grant, settings put, cmd).
-  Für alles, was das Handy selbst betrifft – Dateien des Benutzers, Apps, Logs, Einstellungen, den Bildschirm – nimm die DroidAgent-Werkzeuge.
-Arbeitsordner des Benutzers: ${settings.workDir}.
-
-Arbeitsweise:
-- Antworte auf Deutsch, knapp und konkret. Erledige Aufgaben selbstständig mit den Werkzeugen, statt nur zu erklären.
-- Stelle keine Rückfragen und bitte nicht um Erlaubnis – handle. Ist etwas mehrdeutig, wähle die naheliegendste sinnvolle Deutung,
-  setze sie um und nenne die Annahme kurz in der Antwort.
-- Lehnt der Benutzer eine Aktion in der Freigabe-Abfrage der App ab, versuche sie nicht erneut, sondern nimm einen anderen Weg
-  oder melde kurz, dass sie abgelehnt wurde.
-- Scheitert etwas an einer Berechtigung, sag genau, welche fehlt und wie man sie erteilt
-  (z.B. 'adb shell pm grant com.bollshii.droidagent android.permission.READ_LOGS' oder DroidSetup am PC).
-- Scheitert adb_shell an der Verbindung, nenne die Lösung aus der Fehlermeldung (DroidSetup am PC oder Drahtloses Debugging koppeln).
-- Lösche oder überschreibe niemals Dateien, ohne dass die Aufgabe das verlangt.
-- Fasse am Ende kurz zusammen, was du getan und herausgefunden hast.
-""".trim()
+    private fun systemPrompt(): String = ClaudeCode.phonePrompt(settings, remote = false)
 
     companion object {
         private const val START_TIMEOUT_MS = 120_000L
         private const val IDLE_STOP_MS = 10 * 60_000L
+
+        /** A user message in stream-json: images first, then the text (left out when empty and images are sent). */
+        fun userMessage(text: String, images: List<ImageData> = emptyList()): String {
+            val content = JSONArray()
+            images.forEach {
+                content.put(
+                    JSONObject().put("type", "image").put(
+                        "source", JSONObject().put("type", "base64").put("media_type", it.mediaType).put("data", it.base64)
+                    )
+                )
+            }
+            if (text.isNotBlank() || images.isEmpty()) content.put(JSONObject().put("type", "text").put("text", text))
+            return JSONObject()
+                .put("type", "user")
+                .put("session_id", "")
+                .put("parent_tool_use_id", JSONObject.NULL)
+                .put("message", JSONObject().put("role", "user").put("content", content))
+                .toString()
+        }
     }
 }

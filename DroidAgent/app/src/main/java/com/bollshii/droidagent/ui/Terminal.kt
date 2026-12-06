@@ -1,5 +1,6 @@
 package com.bollshii.droidagent.ui
 
+import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
@@ -8,6 +9,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -27,6 +29,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Icon
@@ -42,6 +45,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.AnnotatedString
@@ -178,15 +186,21 @@ fun toolDisplayName(name: String) = toolNames[name] ?: name
 @Composable
 fun TranscriptRow(item: ChatItem) {
     when (item) {
-        is ChatItem.User -> SelectionContainer {
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(color = Term.dim)) { append("> ") }
-                    append(item.text)
-                },
-                style = Term.body.copy(color = Term.text.copy(alpha = 0.85f)),
-                modifier = Modifier.fillMaxWidth().background(Term.surface, RoundedCornerShape(4.dp)).padding(8.dp),
-            )
+        is ChatItem.User -> Column(
+            Modifier.fillMaxWidth().background(Term.surface, RoundedCornerShape(4.dp)).padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (item.images.isNotEmpty()) ImageStrip(item.images, size = 96.dp)
+            if (item.text.isNotEmpty() || item.images.isEmpty()) SelectionContainer {
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = Term.dim)) { append("> ") }
+                        append(item.text)
+                    },
+                    style = Term.body.copy(color = Term.text.copy(alpha = 0.85f)),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
 
         is ChatItem.Assistant -> Row(Modifier.fillMaxWidth()) {
@@ -281,6 +295,42 @@ private fun ToolBlock(item: ChatItem.Tool) {
     }
 }
 
+/** A row of image thumbnails; tapping one shows it large. [onRemove] adds a remove button to each. */
+@Composable
+fun ImageStrip(images: List<Bitmap>, size: Dp, onRemove: ((Int) -> Unit)? = null) {
+    var shown by remember { mutableStateOf<Bitmap?>(null) }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        images.forEachIndexed { i, bmp ->
+            Box {
+                Image(
+                    bmp.asImageBitmap(), "Bild ${i + 1}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(size).clip(RoundedCornerShape(4.dp)).border(1.dp, Term.border, RoundedCornerShape(4.dp))
+                        .clickable { shown = bmp },
+                )
+                if (onRemove != null) {
+                    Text(
+                        "✕",
+                        style = Term.body.copy(fontSize = 12.sp, color = Term.text),
+                        modifier = Modifier.align(Alignment.TopEnd).padding(2.dp)
+                            .background(Term.bg.copy(alpha = 0.8f), RoundedCornerShape(10.dp))
+                            .clickable { onRemove(i) }.padding(horizontal = 6.dp, vertical = 1.dp),
+                    )
+                }
+            }
+        }
+    }
+    shown?.let { bmp ->
+        Dialog(onDismissRequest = { shown = null }) {
+            Image(
+                bmp.asImageBitmap(), "Bild",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth().clickable { shown = null },
+            )
+        }
+    }
+}
+
 // ---------------------------------------------------------------- spinner
 
 private val spinnerFrames = listOf("·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢")
@@ -363,6 +413,9 @@ fun PromptInput(
     onMic: (() -> Unit)?,
     modifier: Modifier = Modifier,
     placeholder: String = "Aufgabe beschreiben…",
+    /** Shows the attach button (images); null = no attachments here. */
+    onAttach: (() -> Unit)? = null,
+    canSend: Boolean = value.isNotBlank(),
 ) {
     Row(
         modifier.fillMaxWidth().border(1.dp, if (listening) Term.accent else Term.border, RoundedCornerShape(6.dp))
@@ -383,6 +436,9 @@ fun PromptInput(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp),
             )
         }
+        if (onAttach != null && !busy) {
+            IconButton(onClick = onAttach) { Icon(Icons.Default.AttachFile, "Bild anhängen", tint = Term.dim) }
+        }
         if (onMic != null && !busy) {
             val pulse = rememberInfiniteTransition(label = "mic")
             val a by pulse.animateFloat(0.4f, 1f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "m")
@@ -393,8 +449,8 @@ fun PromptInput(
         if (busy) {
             IconButton(onClick = onStop) { Icon(Icons.Default.Stop, "Stopp", tint = Term.accent) }
         } else {
-            IconButton(onClick = onSend, enabled = value.isNotBlank()) {
-                Icon(Icons.AutoMirrored.Filled.Send, "Senden", tint = if (value.isNotBlank()) Term.accent else Term.border)
+            IconButton(onClick = onSend, enabled = canSend) {
+                Icon(Icons.AutoMirrored.Filled.Send, "Senden", tint = if (canSend) Term.accent else Term.border)
             }
         }
     }

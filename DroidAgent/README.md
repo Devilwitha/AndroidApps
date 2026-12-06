@@ -7,6 +7,8 @@ Ein KI-Agent für Android, der wie Claude Code auf dem PC direkt auf dem Handy a
 **Agent (Chat)**
 - Läuft mit deinem **Claude-Abo** (Pro/Max) über das offizielle Claude Code in Termux, ohne API-Key und ohne Guthaben, oder wahlweise mit einem API-Key
 - Claude (Standard: Opus 5.5) mit Streaming, sichtbaren Tool-Aufrufen und kurzen Zusammenfassungen seiner Überlegungen
+- **Bilder anhängen** (📎): aus der Galerie, mit der Kamera oder aus einer anderen App über „Teilen → An DroidAgent“. Bis zu 10 Bilder pro Nachricht, auf höchstens 1568 Pixel verkleinert; geht mit Abo und API-Key
+- **Remote Control**: den Agenten auf dem Handy von claude.ai/code oder der Claude-App aus steuern, z.B. am PC (siehe unten)
 - Tools: `list_directory`, `read_file`, `write_file`, `edit_file`, `create_directory`, `delete_path`, `move_path`, `copy_path`, `search_files`, `file_info`, `run_shell`, `read_logcat`, `device_info`, `list_apps`, `launch_app`, `open_intent`, `device_control` (Lautstärke, Helligkeit, Taschenlampe, Vibration, Zwischenablage), `http_request`
 - Bestätigung vor verändernden Aktionen (abschaltbar), „Immer erlauben“ pro Tool und Sitzung
 - Root-Modus: `su` für Shell-Befehle; Datei-Tools greifen bei fehlenden Rechten automatisch auf Root zurück
@@ -44,6 +46,12 @@ Mit Termux bekommt der Agent zwei weitere Werkzeuge:
 
 Beide Werkzeuge fragen vor jedem Befehl wie `run_shell` nach Bestätigung, außer im automatischen Modus. Einrichtung: [DroidSetup](../DroidSetup/) → „Termux + ADB für DroidAgent“. Von Hand: Termux von GitHub installieren und in DroidAgent unter Einstellungen → Termux & ADB den Zugriff erlauben. Dann den dort angezeigten Befehl einmal in Termux ausführen und am PC `adb tcpip 5555` eingeben. „Verbindung testen“ zeigt, ob alles klappt. Nach einem Neustart des Handys muss `adb tcpip 5555` erneut ausgeführt werden. Alternativ koppelst du Termux einmal über Drahtloses Debugging.
 
+## Remote Control (Fernsteuerung)
+
+Mit dem Claude-Abo lässt sich der Agent auf dem Handy auch von einem anderen Gerät aus steuern, über die offizielle Remote-Control-Funktion von Claude Code. Einstellungen → Claude-Anbindung → **„Remote-Sitzung starten“** öffnet Termux und startet `claude remote-control`. Termux zeigt einen Link und mit der Leertaste einen QR-Code. In claude.ai/code oder der Claude-App erscheint die Sitzung als „DroidAgent (Gerätename)“. Beim ersten Start fragt Claude Code in Termux nach, ob Remote Control eingeschaltet und der Ordner vertraut werden soll: jeweils mit `y` bestätigen.
+
+Die ferngesteuerten Sitzungen haben die DroidAgent-Werkzeuge (Dateien, Logs, Apps, Bildschirm über `adb_shell`). Freigaben für Aktionen bestätigst du auf dem Gerät, mit dem du steuerst. Solange Remote Control läuft, hält DroidAgent seine Werkzeuge mit einer Benachrichtigung bereit („Beenden“ stoppt alles). Hinweis: Während eine Sitzung verbunden ist, speichert Anthropic ihren Verlauf auf seinen Servern. Mit einem API-Key geht Remote Control nicht.
+
 ## Was ohne Root geht und was nicht
 
 Android isoliert jede App. Ohne Root sieht der Agent:
@@ -68,6 +76,8 @@ Die fertige APK für die Installation entsteht mit `./gradlew assembleRelease` u
 - Kotlin, Jetpack Compose (Material 3), minSdk 26 (Android 8), targetSdk 35
 - Claude-Abo: DroidAgent startet Claude Code in Termux (`claude -p` mit stream-json in beide Richtungen über eine lokale Verbindung) und lässt es zwischen den Anfragen weiterlaufen, nach 10 Minuten ohne Anfrage wird es beendet und beim nächsten Mal mit `--resume` fortgesetzt. DroidAgents Werkzeuge bekommt Claude Code als lokalen MCP-Server (127.0.0.1, zufälliger Token). Freigabe-Abfragen von Claude Code kommen über `--permission-prompt-tool` zurück in die App. Claude Code selbst läuft unverändert in Ubuntu (proot-distro), weil Anthropic keine Android-Version anbietet. Der Startbefehl lässt sich in den Einstellungen ändern.
 - API-Key: Anbindung über das offizielle Anthropic Java SDK (`com.anthropic:anthropic-java`), Messages API (Beta-Namespace) mit Streaming und eigenem Agent-Loop auf dem Gerät, adaptivem Denken, Prompt-Caching und serverseitigen Refusal-Fallbacks (`fallbacks: "default"`; bei Haiku nicht verfügbar)
+- Bilder: Android-Fotoauswahl (ohne Speicherberechtigung), Kamera über den FileProvider, Empfang über `ACTION_SEND`. Sie werden aufrecht gedreht, auf höchstens 1568 Pixel verkleinert und als JPEG (base64) vor dem Text in dieselbe Nachricht gelegt: als Bild-Block in stream-json für Claude Code bzw. im Java SDK.
+- Remote Control: `remote.sh` schreibt `.mcp.json` (DroidAgents MCP-Server), `CLAUDE.md` (Hinweise zu den Handy-Werkzeugen) und eine Einstellungsdatei in `~/.droidagent/remote` und startet dort in einer sichtbaren Termux-Sitzung `claude remote-control`. Ein Vordergrunddienst (`specialUse`) hält den MCP-Server mit festem Port und Token bereit, damit die Sitzungen ihn auch nach einem Neustart der App wiederfinden.
 - Der API-Key wird nur in den privaten SharedPreferences der App gespeichert.
 - Der Chatverlauf liegt nur im Arbeitsspeicher und wird nicht dauerhaft gespeichert.
 

@@ -1,13 +1,17 @@
 package com.bollshii.droidagent.ui
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.net.Uri
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,6 +28,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -34,6 +42,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +57,9 @@ import com.bollshii.droidagent.ApiKeyLogin
 import com.bollshii.droidagent.AppSettings
 import com.bollshii.droidagent.agent.ChatItem
 import com.bollshii.droidagent.agent.ChatSession
+import com.bollshii.droidagent.agent.Images
+import androidx.core.content.FileProvider
+import java.io.File
 import com.bollshii.droidagent.voice.SpeechInput
 
 private val tips = listOf(
@@ -76,6 +88,27 @@ fun ChatScreen(vm: ChatSession, modifier: Modifier = Modifier, onOpenSettings: (
     DisposableEffect(Unit) { onDispose { speech.stop() } }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) speech.start() else micHint = "Mikrofon-Berechtigung fehlt."
+    }
+    // Images: Android's photo picker (no storage permission needed) or the camera app.
+    var attachMenu by remember { mutableStateOf(false) }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(Images.MAX_PER_MESSAGE)) { uris ->
+        if (uris.isNotEmpty()) vm.addImages(uris)
+    }
+    var cameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val uri = cameraUri
+        if (ok && uri != null) vm.addImages(listOf(uri))
+    }
+    fun takePhoto() {
+        val dir = File(ctx.cacheDir, "camera").apply { mkdirs() }
+        dir.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 24 * 3600_000L }?.forEach { it.delete() }
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", File(dir, "foto-${System.currentTimeMillis()}.jpg"))
+        cameraUri = uri
+        try {
+            camera.launch(uri)
+        } catch (_: ActivityNotFoundException) {
+            micHint = "Keine Kamera-App gefunden."
+        }
     }
     // Conversation mode: after a spoken answer, listen again (only while this screen is in front).
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -136,23 +169,54 @@ fun ChatScreen(vm: ChatSession, modifier: Modifier = Modifier, onOpenSettings: (
             if (pending != null) {
                 ApprovalPanel(pending) { allow, forSession -> vm.answerApproval(allow, forSession) }
             } else {
-                PromptInput(
-                    value = vm.draft,
-                    onValueChange = { vm.draft = it },
-                    busy = vm.busy,
-                    listening = listening,
-                    onSend = { vm.send() },
-                    onStop = { vm.stop() },
-                    onMic = {
-                        if (listening) {
-                            speech.stop(); listening = false
-                        } else if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                            vm.stopSpeaking(); micHint = null; autoListen = false; speech.start()
-                        } else {
-                            micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    },
-                )
+                if (vm.attachments.isNotEmpty() || vm.loadingImages > 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ImageStrip(vm.attachments.map { it.preview }, size = 64.dp, onRemove = { i ->
+                            vm.attachments.getOrNull(i)?.let { vm.removeAttachment(it) }
+                        })
+                        if (vm.loadingImages > 0) Text("Bild wird vorbereitet…", style = Term.body.copy(color = Term.dim, fontSize = 12.sp))
+                    }
+                }
+                Box {
+                    PromptInput(
+                        value = vm.draft,
+                        onValueChange = { vm.draft = it },
+                        busy = vm.busy,
+                        listening = listening,
+                        onSend = { vm.send() },
+                        onStop = { vm.stop() },
+                        placeholder = if (vm.attachments.isNotEmpty()) "Frage zum Bild (optional)…" else "Aufgabe beschreiben…",
+                        onAttach = { attachMenu = true },
+                        canSend = (vm.draft.isNotBlank() || vm.attachments.isNotEmpty()) && vm.loadingImages == 0,
+                        onMic = {
+                            if (listening) {
+                                speech.stop(); listening = false
+                            } else if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                vm.stopSpeaking(); micHint = null; autoListen = false; speech.start()
+                            } else {
+                                micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        },
+                    )
+                    DropdownMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Bilder aus der Galerie") },
+                            leadingIcon = { Icon(Icons.Default.Image, null) },
+                            onClick = {
+                                attachMenu = false
+                                gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Foto aufnehmen") },
+                            leadingIcon = { Icon(Icons.Default.PhotoCamera, null) },
+                            onClick = {
+                                attachMenu = false
+                                takePhoto()
+                            },
+                        )
+                    }
+                }
             }
             if (vm.speaker.speaking) {
                 Text(

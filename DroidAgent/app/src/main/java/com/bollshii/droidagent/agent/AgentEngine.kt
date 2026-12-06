@@ -4,6 +4,7 @@ import android.os.Build
 import com.anthropic.client.AnthropicClient
 import com.anthropic.client.okhttp.AnthropicOkHttpClient
 import com.anthropic.helpers.BetaMessageAccumulator
+import com.anthropic.models.beta.messages.BetaBase64ImageSource
 import com.anthropic.models.beta.messages.BetaCacheControlEphemeral
 import com.anthropic.models.beta.messages.BetaContentBlockParam
 import com.anthropic.models.beta.messages.BetaFallbacksParam
@@ -11,6 +12,7 @@ import com.anthropic.models.beta.messages.BetaMessage
 import com.anthropic.models.beta.messages.BetaMessageParam
 import com.anthropic.models.beta.messages.BetaOutputConfig
 import com.anthropic.models.beta.messages.BetaStopReason
+import com.anthropic.models.beta.messages.BetaTextBlockParam
 import com.anthropic.models.beta.messages.BetaThinkingConfigAdaptive
 import com.anthropic.models.beta.messages.BetaToolResultBlockParam
 import com.anthropic.models.beta.messages.BetaToolUnion
@@ -167,9 +169,10 @@ Arbeitsweise:
     }
 
     /** [spoken] = the request was asked by voice and the answer will be read aloud. */
-    override suspend fun run(userText: String, ui: AgentUi, spoken: Boolean): Unit = withContext(Dispatchers.IO) {
+    override suspend fun run(userText: String, ui: AgentUi, spoken: Boolean, images: List<ImageData>): Unit = withContext(Dispatchers.IO) {
         repairHistory()
-        history += BetaMessageParam.ofUser(if (spoken) "$userText\n\n$VOICE_NOTE" else userText)
+        val text = if (spoken) "$userText\n\n$VOICE_NOTE" else userText
+        history += if (images.isEmpty()) BetaMessageParam.ofUser(text) else userMessage(text, images)
         try {
             var turns = 0
             while (true) {
@@ -276,6 +279,21 @@ Arbeitsweise:
         ui.toolFinished(tu.id(), outcome.text, outcome.isError)
         return toolResult(tu.id(), outcome.text, outcome.isError)
     }
+
+    /** Images first, then the text (recommended order); the text may be empty when only images are sent. */
+    private fun userMessage(text: String, images: List<ImageData>): BetaMessageParam =
+        BetaMessageParam.ofUserOfContentBlockParams(
+            images.map {
+                BetaContentBlockParam.ofImage(
+                    BetaBase64ImageSource.builder()
+                        .mediaType(BetaBase64ImageSource.MediaType.of(it.mediaType))
+                        .data(it.base64)
+                        .build()
+                )
+            } + listOfNotNull(text.takeIf { it.isNotBlank() }?.let {
+                BetaContentBlockParam.ofText(BetaTextBlockParam.builder().text(it).build())
+            })
+        )
 
     private fun toolResult(id: String, text: String, isError: Boolean): BetaContentBlockParam =
         BetaContentBlockParam.ofToolResult(
