@@ -465,8 +465,8 @@ class GameActivity : ComponentActivity() {
                     .padding(20.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(source.nameWithoutExtension, style = MaterialTheme.typography.titleMedium)
-                Text("${system.label} · ${core.name}", style = MaterialTheme.typography.bodySmall)
+                Text(source.nameWithoutExtension, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text("${system.label} · ${core.name}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = { toggleMenu() }, modifier = Modifier.fillMaxWidth()) { Text("Weiterspielen") }
                 for (slot in 1..3) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
