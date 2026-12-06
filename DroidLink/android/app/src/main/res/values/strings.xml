@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">DroidLink</string>
+    <string name="a11y_label">DroidLink-Steuerung vom PC</string>
+    <string name="a11y_description">Führt Tippen, Wischen, Zurück/Home und Texteingaben aus, die du am PC in DroidLink.exe machst, solange die Übertragung läuft. Liest keine Bildschirminhalte außer dem gerade gewählten Textfeld.</string>
+</resources>
