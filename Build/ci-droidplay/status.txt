@@ -1,0 +1,9 @@
+OK: Bibliothek zeigt die Spiele
+OK: gb läuft mit gambatte (Bilder: 120)
+OK: gbc läuft mit gambatte (Bilder: 120)
+OK: gb-sameboy läuft mit sameboy (Bilder: 120)
+OK: gb-zip läuft mit gambatte (Bilder: 120)
+OK: gba läuft mit mgba (Bilder: 120)
+OK: ds-melonds läuft mit melondsds (Bilder: 120)
+OK: ds-desmume läuft mit desmume (Bilder: 120)
+OK: gba-quer läuft mit mgba (Bilder: 120)
