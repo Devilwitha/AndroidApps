@@ -301,7 +301,7 @@ private fun GameRow(game: Game, folder: String, onPlay: (Game) -> Unit) {
             Text(game.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val sub = game.file.parentFile?.absolutePath?.removePrefix(folder)?.trimStart('/')?.takeIf { it.isNotEmpty() }
             Text(
-                listOfNotNull(sub, "%.1f MB".format(game.file.length() / 1048576.0)).joinToString(" · "),
+                listOfNotNull(sub, formatSize(game.file.length())).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

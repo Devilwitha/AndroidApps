@@ -50,7 +50,7 @@ object CoreStore {
 
     fun installed(ctx: Context, core: Core) = file(ctx, core).isFile
 
-    fun sizeMb(ctx: Context, core: Core): String = "%.1f MB".format(file(ctx, core).length() / 1048576.0)
+    fun sizeMb(ctx: Context, core: Core): String = formatSize(file(ctx, core).length())
 
     /** Downloads [core] (zip from the libretro buildbot) and unpacks it. [progress] gets 0..1. */
     suspend fun download(ctx: Context, core: Core, progress: (Float) -> Unit) = withContext(Dispatchers.IO) {
@@ -96,6 +96,12 @@ object CoreStore {
         val b = ByteArray(4)
         s.read(b) == 4 && b[0] == 0x7f.toByte() && b[1] == 'E'.code.toByte() && b[2] == 'L'.code.toByte() && b[3] == 'F'.code.toByte()
     }
+}
+
+fun formatSize(bytes: Long): String = when {
+    bytes >= 1L shl 30 -> "%.1f GB".format(bytes / 1073741824.0)
+    bytes >= 1L shl 20 -> "%.1f MB".format(bytes / 1048576.0)
+    else -> "${(bytes + 1023) / 1024} KB"
 }
 
 /** A game file of the user. */

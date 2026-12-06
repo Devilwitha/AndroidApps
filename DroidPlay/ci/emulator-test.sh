@@ -15,6 +15,8 @@ shot() { timeout -k 5 30 adb shell screencap -p /sdcard/ci.png > /dev/null 2>&1 
 A() { timeout -k 5 "${TT:-60}" adb "$@"; }
 
 A shell settings put global hide_error_dialogs 1 || true
+# Android's one-time "Viewing full screen" hint would cover the game and catch the Back key.
+A shell settings put secure immersive_mode_confirmations confirmed || true
 
 # Test ROMs: dmg-acid2 / cgb-acid2 (MIT), gba-tests (MIT), GodMode9i (GPL-3.0, DS homebrew).
 curl -fsSL -o "$ROMS/dmg-acid2.gb" https://github.com/mattcurrie/dmg-acid2/releases/download/v1.0/dmg-acid2.gb

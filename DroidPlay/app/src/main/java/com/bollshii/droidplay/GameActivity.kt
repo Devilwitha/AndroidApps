@@ -221,7 +221,7 @@ class GameActivity : ComponentActivity() {
                 }
             }
         }
-        if (frames % 600 == 0) Log.i(TAG, "Bilder: $frames (${core.id})")
+        if (frames % 120 == 0) Log.i(TAG, "Bilder: $frames (${core.id})")
     }
 
     private fun describe(code: Int): String = when (code) {
