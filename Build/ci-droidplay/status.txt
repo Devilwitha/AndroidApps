@@ -1,6 +1,6 @@
 OK: Bibliothek zeigt die Spiele
 OK: gb läuft mit gambatte (Bilder: 120)
-OK: gbc läuft mit gambatte (Bilder: 120)
+OK: gbc läuft mit gambatte (Bilder: 240)
 OK: gb-sameboy läuft mit sameboy (Bilder: 120)
 OK: gb-zip läuft mit gambatte (Bilder: 120)
 OK: gba läuft mit mgba (Bilder: 120)

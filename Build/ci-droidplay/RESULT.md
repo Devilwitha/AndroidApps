@@ -1,12 +1,12 @@
 # CI-Ergebnis DroidPlay
 
-Commit 97fd197 · 2026-12-06 12:49 UTC · Android 14 Emulator (Pixel 6)
+Commit ff2adb8 · 2026-12-06 13:02 UTC · Android 14 Emulator (Pixel 6)
 
 **Status: OK**
 
 OK: Bibliothek zeigt die Spiele
 OK: gb läuft mit gambatte (Bilder: 120)
-OK: gbc läuft mit gambatte (Bilder: 120)
+OK: gbc läuft mit gambatte (Bilder: 240)
 OK: gb-sameboy läuft mit sameboy (Bilder: 120)
 OK: gb-zip läuft mit gambatte (Bilder: 120)
 OK: gba läuft mit mgba (Bilder: 120)
