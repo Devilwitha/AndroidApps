@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -18,6 +19,10 @@ android {
         val ciBuild = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
         versionCode = ciBuild ?: 1
         versionName = "1.0" + (ciBuild?.let { ".$it" } ?: "")
+        // Read-only GitHub token for the in-app updater: GitHub secret UPDATE_TOKEN, injected by CI only (never in git).
+        // Stored reversed + Base64 so it is not a plain token string in the APK.
+        val updateToken = System.getenv("UPDATE_TOKEN").orEmpty().trim()
+        resValue("string", "update_token_enc", Base64.getEncoder().encodeToString(updateToken.reversed().toByteArray()))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -60,6 +65,8 @@ android {
     buildFeatures {
         compose = true
     }
+    // In-app updater from the GitHub releases, shared by all apps of the repo.
+    sourceSets["main"].java.srcDir("../../Shared/updater")
     packaging {
         resources {
             excludes += setOf(
@@ -99,6 +106,10 @@ dependencies {
     implementation("com.anthropic:anthropic-java:3.14.0")
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
+
+    // Local JVM tests (bridge, stream parser): real org.json instead of the Android stubs
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 
     androidTestImplementation(composeBom)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

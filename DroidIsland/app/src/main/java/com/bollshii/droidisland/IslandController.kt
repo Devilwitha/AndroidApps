@@ -59,7 +59,7 @@ class IslandController(
         mediaExpanded = true
         collapseJob?.cancel()
         collapseJob = scope.launch {
-            delay(8000)
+            delay(IslandSettings.config.value.mediaExpandSeconds * 1000L)
             mediaExpanded = false
         }
     }

@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "DroidAgent/**"
+      - "Shared/**"
       - ".github/workflows/build-droidagent.yml"
   workflow_dispatch:
 
@@ -57,6 +58,7 @@ jobs:
       - name: APK bauen
         working-directory: DroidAgent
         env:
+          UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
           DROIDAGENT_KEYSTORE_PASSWORD: ${{ secrets.DROIDAGENT_KEYSTORE_PASSWORD }}
           DROIDAGENT_KEY_ALIAS: ${{ secrets.DROIDAGENT_KEY_ALIAS }}
           DROIDAGENT_KEY_PASSWORD: ${{ secrets.DROIDAGENT_KEY_PASSWORD }}
@@ -66,7 +68,7 @@ jobs:
           exit ${PIPESTATUS[0]}
 
       - name: Build-Fehler nach Build/ci committen
-        if: failure() && github.event_name == 'push'
+        if: failure() && github.event_name != 'pull_request'
         run: |
           mkdir -p Build/ci
           {
@@ -163,19 +165,31 @@ jobs:
             echo
             if [ ! -f ci-out/done ] || [ -z "$(find DroidAgent/app/build/outputs/androidTest-results -name 'TEST-*.xml' 2>/dev/null)" ]; then
               touch test-failed
-              echo "**Status: UNVOLLSTÄNDIG** (Lauf abgebrochen oder Gradle-Fehler – siehe gradle-test.log)"
+              if [ ! -d ci-out ]; then
+                echo "**Status: UNVOLLSTÄNDIG** – das Test-Skript lief nicht: Der Emulator ist nicht gestartet oder der Lauf wurde abgebrochen."
+              else
+                echo "**Status: UNVOLLSTÄNDIG** (Lauf abgebrochen oder Gradle-Fehler – siehe gradle-test.log)"
+              fi
             elif [ -f test-failed ]; then echo "**Status: FEHLGESCHLAGEN**"; else echo "**Status: OK**"; fi
             echo
             cat ci-out/app-running.txt 2>/dev/null || echo "App-Start nicht geprüft."
             echo
-            for f in $(find DroidAgent/app/build/outputs/androidTest-results -name 'TEST-*.xml' 2>/dev/null); do
-              head=$(grep -o '<testsuite [^>]*>' "$f" | head -1)
+            cat ci-out/assistant-role.txt 2>/dev/null
+            echo
+            # File names contain spaces ("TEST-emulator-5554 - 14-…xml"), so read them line by line.
+            find DroidAgent/app/build/outputs/androidTest-results -name 'TEST-*.xml' 2>/dev/null | while IFS= read -r f; do
+              flat=$(tr '\n' ' ' < "$f")
+              suite=$(echo "$flat" | grep -o '<testsuite[^>]*' | head -1)
               for a in tests failures errors skipped; do
-                printf '%s=%s ' "$a" "$(echo "$head" | grep -o " $a=\"[0-9]*\"" | grep -o '[0-9]*')"
+                printf '%s=%s ' "$a" "$(echo "$suite" | grep -o "[^a-z]$a=\"[0-9]*\"" | grep -o '[0-9][0-9]*')"
               done
               echo
               echo
-              grep -o '<testcase name="[^"]*" classname="[^"]*"' "$f" | sed -E 's/<testcase name="([^"]*)" classname="[^"]*\.([^".]*)"/- \2.\1/'
+              echo "$flat" | grep -o '<testcase [^>]*' | while read -r tc; do
+                n=$(echo "$tc" | grep -o ' name="[^"]*"' | cut -d'"' -f2)
+                c=$(echo "$tc" | grep -o 'classname="[^"]*"' | cut -d'"' -f2 | sed 's/.*\.//')
+                echo "- $c.$n"
+              done
               if grep -q '<failure' "$f"; then
                 echo
                 echo '## Fehler'
@@ -196,7 +210,7 @@ jobs:
             DroidAgent/app/build/reports/androidTests/
 
       - name: Ergebnis nach Build/ci committen
-        if: always() && github.event_name == 'push'
+        if: always() && github.event_name != 'pull_request'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

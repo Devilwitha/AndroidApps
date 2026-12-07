@@ -3,6 +3,11 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Live hinge (Samsung Fold): second window type for the wallpaper command, granted by DroidSetup -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Only for the in-app update from the GitHub releases -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- App names and icons of the apps whose notifications are shown in the island -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
@@ -50,5 +55,10 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- Result of the in-app update (Shared/updater) -->
+        <receiver
+            android:name="com.bollshii.update.UpdateReceiver"
+            android:exported="false" />
     </application>
 </manifest>

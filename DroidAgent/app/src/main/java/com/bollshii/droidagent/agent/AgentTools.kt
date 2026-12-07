@@ -174,6 +174,28 @@ class AgentTools(private val ctx: Context, private val settings: AppSettings) {
             listOf("command"),
         ),
         ToolDef(
+            "termux_shell",
+            "Führt einen Befehl in Termux aus (bash mit allen Termux-Paketen: python, git, curl, ssh, ffmpeg, adb …, Heimordner ${Termux.HOME}). " +
+                "Pakete nachinstallieren mit 'pkg install -y <paket>'. Für Skripte und Werkzeuge, die die normale Android-Shell nicht hat.",
+            mapOf(
+                "command" to s("Bash-Befehl"),
+                "timeout_seconds" to i("Timeout in Sekunden, Standard 120, max 1800"),
+                "working_directory" to s("Arbeitsordner, Standard der Termux-Heimordner"),
+            ),
+            listOf("command"),
+        ),
+        ToolDef(
+            "adb_shell",
+            "Führt einen Befehl mit ADB-Shell-Rechten auf diesem Handy aus (über Termux und eine lokale ADB-Verbindung, ohne PC und ohne Root). " +
+                "Damit geht mehr als mit run_shell: input tap/swipe/text/keyevent (Bildschirm bedienen), screencap -p <datei>, uiautomator dump (Bildschirminhalt als XML), " +
+                "pm grant/revoke, pm disable-user, appops set, settings put system/secure/global, cmd, am start/force-stop, dumpsys, wm size/density.",
+            mapOf(
+                "command" to s("Befehl für die ADB-Shell, z.B. 'input tap 540 1200'"),
+                "timeout_seconds" to i("Timeout in Sekunden, Standard 60, max 600"),
+            ),
+            listOf("command"),
+        ),
+        ToolDef(
             "read_logcat",
             "Liest das Android-Systemlog (logcat). Ohne READ_LOGS-Berechtigung/Root sind nur die Logs dieser App sichtbar.",
             mapOf(
@@ -245,7 +267,7 @@ class AgentTools(private val ctx: Context, private val settings: AppSettings) {
     // ---------- approval & display ----------
 
     fun needsApproval(name: String, input: JSONObject): Boolean = when (name) {
-        "write_file", "edit_file", "delete_path", "move_path", "copy_path", "create_directory", "run_shell" -> true
+        "write_file", "edit_file", "delete_path", "move_path", "copy_path", "create_directory", "run_shell", "termux_shell", "adb_shell" -> true
         "http_request" -> input.has("save_to") || input.optString("method", "GET").uppercase() != "GET"
         "device_control" -> input.optString("action") !in setOf("get_volume", "get_clipboard")
         else -> false
@@ -253,6 +275,8 @@ class AgentTools(private val ctx: Context, private val settings: AppSettings) {
 
     fun summarize(name: String, input: JSONObject): String = when (name) {
         "run_shell" -> (if (input.optBoolean("as_root")) "# " else "$ ") + input.optString("command")
+        "termux_shell" -> "termux$ " + input.optString("command")
+        "adb_shell" -> "adb$ " + input.optString("command")
         "move_path", "copy_path" -> "${input.optString("source")} → ${input.optString("destination")}"
         "read_logcat" -> listOfNotNull(
             "logcat",
@@ -265,15 +289,34 @@ class AgentTools(private val ctx: Context, private val settings: AppSettings) {
         "device_control" -> input.optString("action") + " " + input.optString("value")
         "http_request" -> input.optString("method", "GET") + " " + input.optString("url")
         "device_info" -> ""
-        else -> input.optString("path")
+        // Claude Code's own tools (when DroidAgent runs with the Claude plan)
+        "Bash" -> "$ " + input.optString("command")
+        "Read", "Write", "Edit", "MultiEdit" -> input.optString("file_path")
+        "NotebookEdit" -> input.optString("notebook_path")
+        "Glob", "Grep" -> input.optString("pattern") + input.optString("path").takeIf { it.isNotEmpty() }?.let { " in $it" }.orEmpty()
+        "WebFetch" -> input.optString("url")
+        "WebSearch" -> input.optString("query")
+        "Task", "Agent" -> input.optString("description")
+        else -> input.optString("path").ifEmpty { input.optString("file_path") }
     }
 
     /** Extra detail shown in the approval dialog. */
     fun approvalDetails(name: String, input: JSONObject): String = when (name) {
-        "write_file" -> "Inhalt (${input.optString("content").length} Zeichen):\n" + input.optString("content").take(1500)
-        "edit_file" -> "Alt:\n${input.optString("old_string").take(700)}\n\nNeu:\n${input.optString("new_string").take(700)}"
+        "write_file", "Write" -> "Inhalt (${input.optString("content").length} Zeichen):\n" + input.optString("content").take(1500)
+        "edit_file", "Edit" -> "Alt:\n${input.optString("old_string").take(700)}\n\nNeu:\n${input.optString("new_string").take(700)}"
         "http_request" -> input.optString("body").take(1000)
+        "Bash" -> input.optString("description")
         else -> ""
+    }
+
+    /** Diff-style preview shown under a tool call in the chat ('+' added, '-' removed). */
+    fun diffPreview(name: String, input: JSONObject): List<Pair<Char, String>> = when (name) {
+        "edit_file", "Edit" -> input.optString("old_string").lines().take(12).map { '-' to it } +
+            input.optString("new_string").lines().take(12).map { '+' to it }
+        "write_file", "Write" -> input.optString("content").lines().let { lines ->
+            lines.take(10).map { '+' to it } + if (lines.size > 10) listOf(' ' to "… +${lines.size - 10} Zeilen") else emptyList()
+        }
+        else -> emptyList()
     }
 
     // ---------- execution ----------
@@ -292,6 +335,14 @@ class AgentTools(private val ctx: Context, private val settings: AppSettings) {
                 "search_files" -> searchFiles(input)
                 "file_info" -> fileInfo(input)
                 "run_shell" -> runShell(input)
+                "termux_shell" -> {
+                    val timeout = optInt(input, "timeout_seconds", 120).coerceIn(1, 1800).toLong()
+                    Termux.format(Termux.shell(ctx, str(input, "command"), timeout, optStr(input, "working_directory")), timeout)
+                }
+                "adb_shell" -> {
+                    val timeout = optInt(input, "timeout_seconds", 60).coerceIn(1, 600).toLong()
+                    Termux.format(Termux.adbShell(ctx, str(input, "command"), timeout), timeout)
+                }
                 "read_logcat" -> readLogcat(input)
                 "device_info" -> deviceInfo()
                 "list_apps" -> listApps(input)

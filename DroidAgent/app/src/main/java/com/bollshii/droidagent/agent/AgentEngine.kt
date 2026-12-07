@@ -4,6 +4,7 @@ import android.os.Build
 import com.anthropic.client.AnthropicClient
 import com.anthropic.client.okhttp.AnthropicOkHttpClient
 import com.anthropic.helpers.BetaMessageAccumulator
+import com.anthropic.models.beta.messages.BetaBase64ImageSource
 import com.anthropic.models.beta.messages.BetaCacheControlEphemeral
 import com.anthropic.models.beta.messages.BetaContentBlockParam
 import com.anthropic.models.beta.messages.BetaFallbacksParam
@@ -11,6 +12,7 @@ import com.anthropic.models.beta.messages.BetaMessage
 import com.anthropic.models.beta.messages.BetaMessageParam
 import com.anthropic.models.beta.messages.BetaOutputConfig
 import com.anthropic.models.beta.messages.BetaStopReason
+import com.anthropic.models.beta.messages.BetaTextBlockParam
 import com.anthropic.models.beta.messages.BetaThinkingConfigAdaptive
 import com.anthropic.models.beta.messages.BetaToolResultBlockParam
 import com.anthropic.models.beta.messages.BetaToolUnion
@@ -29,7 +31,7 @@ interface AgentUi {
     fun assistantTurnStarted()
     fun textDelta(text: String)
     fun thinkingDelta(text: String)
-    fun toolStarted(id: String, name: String, summary: String)
+    fun toolStarted(id: String, name: String, summary: String, input: JSONObject?)
     fun toolFinished(id: String, output: String, isError: Boolean)
     fun notice(text: String)
     suspend fun approve(name: String, summary: String, details: String): Boolean
@@ -39,7 +41,7 @@ interface AgentUi {
  * The agent loop: sends the conversation to Claude (Messages API, streaming), runs the requested
  * tools on the device, returns the results and repeats until Claude is done.
  */
-class AgentEngine(private val tools: AgentTools, private val settings: AppSettings) {
+class AgentEngine(private val tools: AgentTools, private val settings: AppSettings) : ChatEngine {
 
     private val history = mutableListOf<BetaMessageParam>()
     private var client: AnthropicClient? = null
@@ -48,12 +50,19 @@ class AgentEngine(private val tools: AgentTools, private val settings: AppSettin
     /** Tool approvals the user granted "for this session". */
     private val sessionApproved = mutableSetOf<String>()
 
-    fun reset() {
+    override fun reset() = restoreState(null)
+
+    override fun saveState(): Any = history.toList()
+
+    override fun restoreState(state: Any?) {
         history.clear()
+        (state as? List<*>)?.filterIsInstance<BetaMessageParam>()?.let { history += it }
         sessionApproved.clear()
     }
 
-    fun approveForSession(toolName: String) {
+    override fun hasContext(): Boolean = history.isNotEmpty()
+
+    override fun approveForSession(toolName: String) {
         sessionApproved += toolName
     }
 
@@ -85,9 +94,16 @@ Arbeitsweise:
 - Verschaffe dir zuerst einen Überblick (list_directory, file_info, device_info), bevor du Dateien änderst.
 - Für Log-Analyse: read_logcat (Priorität E/W, buffer crash, Filter nach Paket oder Stichwort). Weitere nützliche Befehle über run_shell:
   getprop, dumpsys (battery, meminfo, package <pkg>, activity), pm list packages, df -h, top -n 1, ps -A, settings get/put, cmd, am, ls /data/anr, /data/tombstones (Root).
+- Termux: termux_shell für Linux-Werkzeuge (python, git, curl …). adb_shell für alles, was ADB-Rechte braucht – vor allem
+  den Bildschirm bedienen: uiautomator dump /sdcard/ui.xml und die Datei lesen, um Knöpfe und Koordinaten zu finden, dann
+  input tap/swipe/text/keyevent; screencap -p /sdcard/s.png. Scheitert adb_shell an der Verbindung, nenne dem Benutzer die
+  Lösung aus der Fehlermeldung (DroidSetup am PC oder Drahtloses Debugging koppeln).
 - Nicht jede Information ist ohne Root bzw. ohne per ADB erteilte Berechtigung verfügbar. Wenn etwas an Berechtigungen scheitert, sag dem Benutzer genau,
   welche Berechtigung fehlt und wie er sie erteilt (z.B. 'adb shell pm grant com.bollshii.droidagent android.permission.READ_LOGS').
-- Verändernde Aktionen können vom Benutzer abgelehnt werden. Bei einer Ablehnung nicht erneut versuchen, sondern nachfragen.
+- Arbeite im automatischen Modus: Stelle keine Rückfragen und bitte nicht um Erlaubnis oder Bestätigung – handle einfach.
+  Ist etwas mehrdeutig, wähle die naheliegendste sinnvolle Deutung, setze sie um und nenne die Annahme kurz in der Antwort.
+- Falls der Benutzer eine Aktion in der Bestätigungsabfrage der App ablehnt, versuche sie nicht erneut, sondern nimm einen anderen Weg
+  oder melde kurz, dass sie abgelehnt wurde.
 - Lösche oder überschreibe niemals Dateien, ohne dass die Aufgabe das verlangt. Große Dateien in Teilen lesen (offset/limit).
 - Fasse am Ende kurz zusammen, was du getan und herausgefunden hast.
 """.trim()
@@ -159,9 +175,11 @@ Arbeitsweise:
         return content.filterIndexed { i, _ -> i > lastFallback }.mapNotNull { it.toolUse().orElse(null) }
     }
 
-    suspend fun run(userText: String, ui: AgentUi) = withContext(Dispatchers.IO) {
+    /** [spoken] = the request was asked by voice and the answer will be read aloud. */
+    override suspend fun run(userText: String, ui: AgentUi, spoken: Boolean, images: List<ImageData>): Unit = withContext(Dispatchers.IO) {
         repairHistory()
-        history += BetaMessageParam.ofUser(userText)
+        val text = if (spoken) "$userText\n\n$VOICE_NOTE" else userText
+        history += if (images.isEmpty()) BetaMessageParam.ofUser(text) else userMessage(text, images)
         try {
             var turns = 0
             while (true) {
@@ -235,7 +253,7 @@ Arbeitsweise:
     private var currentStream: AutoCloseable? = null
 
     /** Closes an open response stream right away so a stop request doesn't wait for the next event. */
-    fun abortStream() {
+    override fun abortStream() {
         try {
             currentStream?.close()
         } catch (_: Exception) {
@@ -250,12 +268,12 @@ Arbeitsweise:
         }
         if (input == null) {
             val msg = "Ungültige Tool-Eingabe (kein gültiges JSON-Objekt): ${tu._input().toString().take(500)}"
-            ui.toolStarted(tu.id(), tu.name(), "")
+            ui.toolStarted(tu.id(), tu.name(), "", null)
             ui.toolFinished(tu.id(), msg, true)
             return toolResult(tu.id(), msg, true)
         }
         val summary = tools.summarize(tu.name(), input)
-        ui.toolStarted(tu.id(), tu.name(), summary)
+        ui.toolStarted(tu.id(), tu.name(), summary, input)
         if (settings.askBeforeChanges && tools.needsApproval(tu.name(), input) && tu.name() !in sessionApproved) {
             val ok = ui.approve(tu.name(), summary, tools.approvalDetails(tu.name(), input))
             if (!ok) {
@@ -269,6 +287,21 @@ Arbeitsweise:
         return toolResult(tu.id(), outcome.text, outcome.isError)
     }
 
+    /** Images first, then the text (recommended order); the text may be empty when only images are sent. */
+    private fun userMessage(text: String, images: List<ImageData>): BetaMessageParam =
+        BetaMessageParam.ofUserOfContentBlockParams(
+            images.map {
+                BetaContentBlockParam.ofImage(
+                    BetaBase64ImageSource.builder()
+                        .mediaType(BetaBase64ImageSource.MediaType.of(it.mediaType))
+                        .data(it.base64)
+                        .build()
+                )
+            } + listOfNotNull(text.takeIf { it.isNotBlank() }?.let {
+                BetaContentBlockParam.ofText(BetaTextBlockParam.builder().text(it).build())
+            })
+        )
+
     private fun toolResult(id: String, text: String, isError: Boolean): BetaContentBlockParam =
         BetaContentBlockParam.ofToolResult(
             BetaToolResultBlockParam.builder().toolUseId(id).content(text.ifEmpty { "(leer)" }).isError(isError).build()
@@ -276,5 +309,10 @@ Arbeitsweise:
 
     companion object {
         const val MAX_TURNS = 60
+
+        /** Appended to spoken requests: the answer is read aloud, so it must sound natural. */
+        const val VOICE_NOTE = "(Per Sprache gestellt – deine Antwort wird vorgelesen. Erledige die Aufgabe vollständig mit den Tools, " +
+            "antworte dann kurz und natürlich wie im Gespräch, meist ein bis drei Sätze, ohne Markdown, Listen, Tabellen oder Code, " +
+            "Zahlen und Einheiten so, wie man sie ausspricht. Kurze Zwischenbemerkungen vor längeren Schritten sind in Ordnung.)"
     }
 }

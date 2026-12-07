@@ -1,0 +1,9 @@
+cannot connect to daemon at tcp:5037: Connection refused
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
+connected to 127.0.0.1:5555
+List of devices attached
+127.0.0.1:5555	device
+emulator-5554	device
+
+shell

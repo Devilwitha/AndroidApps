@@ -1,0 +1,4 @@
+--------- beginning of main
+12-06 13:01:21.344  5858  5858 I DroidPlay: Starte zip-test.zip mit gambatte (x86_64)
+12-06 13:01:22.073  5858  5858 I DroidPlay: Erstes Bild: zip-test.zip läuft mit gambatte
+12-06 13:01:30.537  5858  5858 I DroidPlay: Bilder: 120 (gambatte)

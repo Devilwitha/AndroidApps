@@ -62,6 +62,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +80,8 @@ import com.bollshii.droidisland.MediaInfo
 import com.bollshii.droidisland.NotificationAlert
 import com.bollshii.droidisland.RingerAlert
 import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.sin
 
 private enum class Mode { IDLE, MEDIA_COMPACT, MEDIA_EXPANDED, ALERT_COMPACT, ALERT_WIDE }
 
@@ -86,7 +91,7 @@ private val Red = Color(0xFFFF453A)
 private val Gray = Color(0xFF9A9AA2)
 
 @Composable
-fun IslandRoot(c: IslandController) {
+fun IslandRoot(c: IslandController, onWidth: (Int) -> Unit = {}) {
     val cfg by IslandSettings.config.collectAsState()
     val media by IslandBus.media.collectAsState()
     val alert = c.alert
@@ -100,14 +105,16 @@ fun IslandRoot(c: IslandController) {
         hasMedia -> Mode.MEDIA_COMPACT
         else -> Mode.IDLE
     }
+    // On the wide inner screen of a Fold (or a tablet) a full-width island would look stretched.
+    val wideW = minOf(screenW - 16.dp, cfg.wideMaxWidth.dp)
     val idleW = cfg.idleWidth.dp
     val idleH = cfg.idleHeight.dp
     val (targetW, targetH) = when (mode) {
         Mode.IDLE -> idleW to idleH
         Mode.MEDIA_COMPACT -> (idleW + 120.dp) to idleH
         Mode.ALERT_COMPACT -> (idleW + 170.dp) to (idleH + 4.dp)
-        Mode.ALERT_WIDE -> (screenW - 16.dp) to 80.dp
-        Mode.MEDIA_EXPANDED -> (screenW - 16.dp) to 196.dp
+        Mode.ALERT_WIDE -> wideW to cfg.notifHeight.dp
+        Mode.MEDIA_EXPANDED -> wideW to cfg.mediaHeight.dp
     }
     // Springy, slightly overshooting size changes give the "liquid" feel.
     val sizeSpring = spring<Dp>(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow)
@@ -115,14 +122,29 @@ fun IslandRoot(c: IslandController) {
     val h by animateDpAsState(targetH, sizeSpring, label = "h")
     val hidden = mode == Mode.IDLE && !cfg.showIdle
     val alpha by animateFloatAsState(if (hidden) 0f else 1f, tween(250), label = "alpha")
-    val corner = minOf(h / 2, 42.dp)
+
+    // Fold opened/closed: while the island glides to the other camera it is translucent and stretched
+    // like a drop (wider and flatter in the middle of the way), then becomes solid again.
+    val travel by IslandBus.travel.collectAsState()
+    val stretch = if (travel < 1f) sin(PI * travel).toFloat() else 0f
+    val drawW = w * (1f + 0.6f * stretch)
+    val drawH = h * (1f - 0.2f * stretch)
+    val fill = Color.Black.copy(alpha = 0.25f + 0.75f * travel)
+    // The small pill stays fully round; the corner setting is for the large views.
+    val isWide = mode == Mode.ALERT_WIDE || mode == Mode.MEDIA_EXPANDED
+    val cornerMax by animateDpAsState(if (isWide) cfg.wideCorner.dp else 100.dp, tween(300), label = "corner")
+    val drawCorner = minOf(drawH / 2, cornerMax)
+    // Report the animated width (not the measured one) so the service can keep the island on screen.
+    val density = LocalDensity.current
+    SideEffect { onWidth(with(density) { drawW.roundToPx() }) }
 
     Box(
         Modifier
-            .size(w, h)
+            // requiredSize: never let the (possibly narrower) window frame squeeze the island.
+            .requiredSize(drawW, drawH)
             .graphicsLayer { this.alpha = alpha }
-            .clip(RoundedCornerShape(corner))
-            .background(Color.Black)
+            .clip(RoundedCornerShape(drawCorner))
+            .background(fill)
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { c.onTap() }, onLongPress = { c.onLongPress() })
             },

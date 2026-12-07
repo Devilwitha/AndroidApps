@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A handheld with two stacked screens, cross and two buttons (original design). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- body -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M38,26h32a6,6 0,0 1,6 6v44a6,6 0,0 1,-6 6h-32a6,6 0,0 1,-6 -6v-44a6,6 0,0 1,6 -6z" />
+    <!-- screens -->
+    <path
+        android:fillColor="#FF3B2C9E"
+        android:pathData="M40,31h28a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-28a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2z" />
+    <path
+        android:fillColor="#FF5ED3B4"
+        android:pathData="M42,50h24a2,2 0,0 1,2 2v8a2,2 0,0 1,-2 2h-24a2,2 0,0 1,-2 -2v-8a2,2 0,0 1,2 -2z" />
+    <!-- cross -->
+    <path
+        android:fillColor="#FF3B2C9E"
+        android:pathData="M42,68h3v-3h3v3h3v3h-3v3h-3v-3h-3z" />
+    <!-- buttons -->
+    <path
+        android:fillColor="#FFE0A030"
+        android:pathData="M63,69m-2.6,0a2.6,2.6 0,1 1,5.2 0a2.6,2.6 0,1 1,-5.2 0" />
+    <path
+        android:fillColor="#FFD94F4F"
+        android:pathData="M58,73m-2.6,0a2.6,2.6 0,1 1,5.2 0a2.6,2.6 0,1 1,-5.2 0" />
+</vector>

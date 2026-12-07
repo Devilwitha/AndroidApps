@@ -1,0 +1,170 @@
+name: Build DroidSetup
+
+# Builds the Windows tool DroidSetup.exe with the .NET Framework C# compiler of the Windows runner,
+# commits it to Build/ and publishes it as a GitHub release (the tool updates itself from there).
+on:
+  push:
+    paths:
+      - "DroidSetup/**"
+      - ".github/workflows/build-droidsetup.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-droidsetup-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versionsnummer und Update-Token eintragen
+        shell: pwsh
+        env:
+          UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
+        run: |
+          $f = "DroidSetup/DroidSetup.cs"
+          $s = Get-Content $f -Raw -Encoding utf8
+          $s = $s.Replace('public const string Build = "0";', 'public const string Build = "${{ github.run_number }}";')
+          $s = $s.Replace('[assembly: AssemblyVersion("1.0.0.0")]', '[assembly: AssemblyVersion("1.0.${{ github.run_number }}.0")]')
+          $s = $s.Replace('[assembly: AssemblyFileVersion("1.0.0.0")]', '[assembly: AssemblyFileVersion("1.0.${{ github.run_number }}.0")]')
+          $s = $s.Replace('[assembly: AssemblyInformationalVersion("1.0.0")]', '[assembly: AssemblyInformationalVersion("1.0.${{ github.run_number }}")]')
+          $t = "$env:UPDATE_TOKEN".Trim()
+          if ($t) {
+            $rev = -join ($t.ToCharArray()[($t.Length - 1)..0])
+            $enc = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($rev))
+            $s = $s.Replace('const string EmbeddedTokenEnc = "";', "const string EmbeddedTokenEnc = `"$enc`";")
+          } else {
+            Write-Host "::warning::Secret UPDATE_TOKEN fehlt – DroidSetup braucht dann einen eigenen Token für GitHub-Downloads."
+          }
+          [IO.File]::WriteAllText($f, $s, [Text.UTF8Encoding]::new($false))
+
+      - name: Duo-Wächter-Skript testen (ohne Handy)
+        shell: bash
+        run: bash DroidSetup/termux/test-duo-guard.sh
+
+      - name: DroidSetup.exe bauen
+        shell: cmd
+        run: |
+          if not exist Build mkdir Build
+          call DroidSetup\build.cmd Build\DroidSetup.exe
+          if errorlevel 1 exit /b 1
+          dir Build\DroidSetup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DroidSetup-exe
+          path: Build/DroidSetup.exe
+
+      - name: EXE nach Build/ committen
+        if: ${{ github.event_name != 'pull_request' }}
+        shell: bash
+        run: |
+          git checkout -- DroidSetup/DroidSetup.cs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Build/DroidSetup.exe
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Build DroidSetup.exe (${GITHUB_SHA::7}) [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            sleep 5
+          done
+
+  phone:
+    # Step 7 (Duo-Wächter) on an Android emulator with the same adb commands as DroidSetup.exe.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: KVM für den Emulator freigeben
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The result is decided by the files of the test script (setup-failed, ci-out-setup/done).
+      - name: Duo-Wächter im Android-Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 35
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: bash DroidSetup/ci/emulator-test.sh
+
+      - name: Ergebnis zusammenfassen
+        if: always()
+        run: |
+          D=Build/ci-droidsetup
+          mkdir -p $D
+          rm -f $D/*
+          cp ci-out-setup/* $D/ 2>/dev/null || true
+          {
+            echo "# CI-Ergebnis DroidSetup (Schritt 7: Duo-Wächter)"
+            echo
+            echo "Commit ${GITHUB_SHA::7} · $(date -u '+%Y-%m-%d %H:%M UTC') · Android 14 Emulator (Pixel 6)"
+            echo
+            if [ ! -f ci-out-setup/done ]; then touch setup-failed; echo "**Status: UNVOLLSTÄNDIG**"
+            elif [ -f setup-failed ]; then echo "**Status: FEHLGESCHLAGEN**"
+            else echo "**Status: OK**"; fi
+            echo
+            cat ci-out-setup/status.txt 2>/dev/null
+          } > $D/RESULT.md
+          cat $D/RESULT.md
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DroidSetup-phone-test
+          path: Build/ci-droidsetup/
+
+      - name: Ergebnis nach Build/ci-droidsetup committen
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Build/ci-droidsetup
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "CI-Ergebnis DroidSetup (${GITHUB_SHA::7}) [skip ci]"
+          for i in 1 2 3 4; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            sleep 5
+          done
+
+      - name: Job fehlschlagen lassen, wenn der Test fehlschlägt
+        if: always()
+        run: test ! -f setup-failed
+
+  release:
+    needs: [build, phone]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DroidSetup-exe
+          path: out
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: droidsetup-v1.0.${{ github.run_number }}
+          name: DroidSetup 1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ github.ref_name != 'main' }}
+          make_latest: false
+          files: out/DroidSetup.exe
+          body: |
+            **DroidSetup.exe** herunterladen und starten (Windows 10/11, keine Installation nötig).
+            Windows SmartScreen warnt bei unsignierten Programmen: „Weitere Informationen“ → „Trotzdem ausführen“.
+
+            Branch `${{ github.ref_name }}` · Commit ${{ github.sha }}

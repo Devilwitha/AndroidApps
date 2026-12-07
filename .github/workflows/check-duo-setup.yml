@@ -1,0 +1,53 @@
+name: Duo-Einrichtung prüfen (Emulator)
+
+# Checks the screen automation of DroidSetup step 6 (Duo Fold Live + Shizuku) on an Android emulator:
+# runs the same ADB commands and taps and uploads what uiautomator saw at every stage.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/ci/duo-check.py"
+      - ".github/workflows/check-duo-setup.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: KVM für den Emulator freigeben
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Schritt 6 im Emulator durchspielen
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          heap-size: 576M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 .github/ci/duo-check.py ci-out-duo
+
+      - name: Ergebnis
+        if: always()
+        run: cat ci-out-duo/status.txt || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: duo-check
+          path: ci-out-duo/
