@@ -1,6 +1,6 @@
 # CI-Ergebnis DroidAgent
 
-Commit 121cc7f · 2026-12-06 12:54 UTC · Android 14 Emulator (Pixel 6)
+Commit fc03157 · 2026-12-07 17:41 UTC · Android 14 Emulator (Pixel 6)
 
 **Status: OK**
 
@@ -9,12 +9,15 @@ App läuft nach dem Start (kein Absturz).
 Standard-Assistent: ja (com.bollshii.droidagent)
 Aktivierungswort mit Auftrag: Fenster geöffnet, kein Absturz.
 
-tests=22 failures=0 errors=0 skipped=2 
+tests=25 failures=0 errors=0 skipped=3 
 
 - ApiTest.realAgentCreatesFile
 - ApiTest.imageRequestReachesApi
 - ApiTest.agentLoopReachesApi
 - ApiTest.invalidKeyIsRejectedByApi
+- ChatsTest.realChatContinuesAfterRestart
+- ChatsTest.sessionSwitchesChats
+- ChatsTest.storeKeepsChats
 - ClaudeCodeTermuxTest.claudeCodeRunsInTermux
 - ImagesTest.loadScalesAndEncodes
 - RemoteControlTest.serviceServesTools
