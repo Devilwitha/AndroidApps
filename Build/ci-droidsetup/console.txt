@@ -1,23 +1,27 @@
 OK: Termux (GitHub) eingerichtet, run-as geht
-OK: adb und tmux in Termux installiert
+OK: adb und tmux laufen in Termux (Android Debug Bridge version 1.0.41)
 Port 5555 war schon offen
 nach tcpip: service.adb.tcp.port= Port 5555 offen: ja
-helper-adb-verbinden: 1 file pushed, 0 skipped. 3.8 MB/s (403 bytes in 0.000s)
-FEHLER: Termux bekommt keine ADB-Verbindung: CANNOT LINK EXECUTABLE "adb": cannot locate symbol "_ZNSt6__ndk113__hash_memoryEPKvm" referenced by "/data/data/com.termux/files/usr/bin/adb"... CANNOT LINK EXECUTABLE "adb": cannot locate symbol "_ZNSt6__ndk113__hash_memoryEPKvm" referenced by "/data/data/com.termux/files/usr/bin/adb"... CANNOT LIN
+helper-adb-verbinden: 1 file pushed, 0 skipped. 4.3 MB/s (403 bytes in 0.000s)
+OK: Termux ist mit ADB verbunden (in der Termux-App, shell)
 OK: Shizuku läuft (per ADB gestartet)
-rish: 1 file pushed, 0 skipped. 12.7 MB/s (889 bytes in 0.000s)
-rish_shizuku.dex: 1 file pushed, 0 skipped. 361.6 MB/s (59672 bytes in 0.000s)
+rish: 1 file pushed, 0 skipped. 12.2 MB/s (889 bytes in 0.000s)
+rish_shizuku.dex: 1 file pushed, 0 skipped. 271.5 MB/s (59672 bytes in 0.000s)
 helper-rish-test: 1 file pushed, 0 skipped. 2.9 MB/s (232 bytes in 0.000s)
+erster rish-Aufruf nach der Freigabe: Terminated   – zweiter Aufruf
+helper-rish-test: 1 file pushed, 0 skipped. 3.5 MB/s (232 bytes in 0.000s)
 FEHLER: rish geht nicht: Terminated  
-DroidSetup/termux/duo-guard.sh: 1 file pushed, 0 skipped. 45.5 MB/s (5991 bytes in 0.000s)
-DroidSetup/termux/start-duo-guard: 1 file pushed, 0 skipped. 3.9 MB/s (503 bytes in 0.000s)
+helper-rish-hinten: 1 file pushed, 0 skipped. 2.9 MB/s (245 bytes in 0.000s)
+FEHLER: rish im Hintergrund: Terminated  
+DroidSetup/termux/duo-guard.sh: 1 file pushed, 0 skipped. 76.5 MB/s (6202 bytes in 0.000s)
+DroidSetup/termux/start-duo-guard: 1 file pushed, 0 skipped. 7.5 MB/s (503 bytes in 0.000s)
 OK: Skripte in Termux angelegt
 OK: Wächter läuft (in Termux eingetippt)
 OK: Wächter hat Bedienungshilfe und Zuklappen-Einstellung repariert
 OK: andere Bedienungshilfen bleiben an
-FEHLER: Log ohne ADB-Verbindung
-FEHLER: zweite Runde hat die Bedienungshilfe nicht eingeschaltet
-helper-rish-runde: 1 file pushed, 0 skipped. 7.1 MB/s (456 bytes in 0.000s)
+OK: Log: verbunden über ADB
+OK: nach 57 s wieder eingeschaltet (prüft jede Minute)
+helper-rish-runde: 1 file pushed, 0 skipped. 6.9 MB/s (456 bytes in 0.000s)
 OK: ohne ADB: repariert über Shizuku (rish)
-OK: zweiter Start löst den laufenden Wächter ab (PID 8348)
-OK: nach dem Neustart von Termux:Boot gestartet (2026-12-07 17:56:59 Duo-Wächter gestartet (PID 4041, prüft alle 60s))
+OK: zweiter Start löst den laufenden Wächter ab (PID 8940)
+OK: nach dem Neustart von Termux:Boot gestartet (2026-12-07 18:09:45 Duo-Wächter gestartet (PID 3985, prüft alle 60s))

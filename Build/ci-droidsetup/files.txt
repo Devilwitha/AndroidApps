@@ -1,7 +1,9 @@
--rwx------ 1 u0_a192 u0_a192 403 2026-12-07 17:50 /data/data/com.termux/files/home/.droidsetup/adb-verbinden
--rwx------ 1 u0_a192 u0_a192 889 2026-12-07 17:52 /data/data/com.termux/files/home/rish
--r-------- 1 u0_a192 u0_a192 59672 2026-12-07 17:52 /data/data/com.termux/files/home/rish_shizuku.dex
--rwx------ 1 u0_a192 u0_a192 232 2026-12-07 17:52 /data/data/com.termux/files/home/.droidsetup/rish-test
--rwx------ 1 u0_a192 u0_a192 5991 2026-12-07 17:53 /data/data/com.termux/files/home/duo-guard.sh
--rwx------ 1 u0_a192 u0_a192 503 2026-12-07 17:53 /data/data/com.termux/files/home/.termux/boot/start-duo-guard
--rwx------ 1 u0_a192 u0_a192 456 2026-12-07 17:54 /data/data/com.termux/files/home/.droidsetup/rish-runde
+-rwx------ 1 u0_a192 u0_a192 403 2026-12-07 18:03 /data/data/com.termux/files/home/.droidsetup/adb-verbinden
+-rwx------ 1 u0_a192 u0_a192 889 2026-12-07 18:04 /data/data/com.termux/files/home/rish
+-r-------- 1 u0_a192 u0_a192 59672 2026-12-07 18:04 /data/data/com.termux/files/home/rish_shizuku.dex
+-rwx------ 1 u0_a192 u0_a192 232 2026-12-07 18:04 /data/data/com.termux/files/home/.droidsetup/rish-test
+-rwx------ 1 u0_a192 u0_a192 232 2026-12-07 18:04 /data/data/com.termux/files/home/.droidsetup/rish-test
+-rwx------ 1 u0_a192 u0_a192 245 2026-12-07 18:05 /data/data/com.termux/files/home/.droidsetup/rish-hinten
+-rwx------ 1 u0_a192 u0_a192 6202 2026-12-07 18:06 /data/data/com.termux/files/home/duo-guard.sh
+-rwx------ 1 u0_a192 u0_a192 503 2026-12-07 18:06 /data/data/com.termux/files/home/.termux/boot/start-duo-guard
+-rwx------ 1 u0_a192 u0_a192 456 2026-12-07 18:07 /data/data/com.termux/files/home/.droidsetup/rish-runde

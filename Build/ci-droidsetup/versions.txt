@@ -1,0 +1,5 @@
+Android Debug Bridge version 1.0.41
+Version 37.0.1-android-tools
+Installed as /data/data/com.termux/files/usr/bin/adb
+Running on Linux 6.1.23-android14-4-00257-g7e35917775b8-ab9964412 (x86_64)
+tmux 3.8

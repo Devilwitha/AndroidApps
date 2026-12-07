@@ -1,20 +1,22 @@
 OK: Termux (GitHub) eingerichtet, run-as geht
-OK: adb und tmux in Termux installiert
+OK: adb und tmux laufen in Termux (Android Debug Bridge version 1.0.41)
 Port 5555 war schon offen
 nach tcpip: service.adb.tcp.port= Port 5555 offen: ja
-FEHLER: Termux bekommt keine ADB-Verbindung: CANNOT LINK EXECUTABLE "adb": cannot locate symbol "_ZNSt6__ndk113__hash_memoryEPKvm" referenced by "/data/data/com.termux/files/usr/bin/adb"... CANNOT LINK EXECUTABLE "adb": cannot locate symbol "_ZNSt6__ndk113__hash_memoryEPKvm" referenced by "/data/data/com.termux/files/usr/bin/adb"... CANNOT LIN
+OK: Termux ist mit ADB verbunden (in der Termux-App, shell)
 OK: Shizuku läuft (per ADB gestartet)
+erster rish-Aufruf nach der Freigabe: Terminated   – zweiter Aufruf
 FEHLER: rish geht nicht: Terminated  
+FEHLER: rish im Hintergrund: Terminated  
 OK: Skripte in Termux angelegt
 OK: Wächter läuft (in Termux eingetippt)
 OK: Wächter hat Bedienungshilfe und Zuklappen-Einstellung repariert
 OK: andere Bedienungshilfen bleiben an
-FEHLER: Log ohne ADB-Verbindung
-FEHLER: zweite Runde hat die Bedienungshilfe nicht eingeschaltet
+OK: Log: verbunden über ADB
+OK: nach 57 s wieder eingeschaltet (prüft jede Minute)
 OK: ohne ADB: repariert über Shizuku (rish)
-OK: zweiter Start löst den laufenden Wächter ab (PID 8348)
-OK: nach dem Neustart von Termux:Boot gestartet (2026-12-07 17:56:59 Duo-Wächter gestartet (PID 4041, prüft alle 60s))
-2026-12-07 17:54:54 keine ADB-Verbindung (127.0.0.1:5555) und Shizuku nicht erreichbar – warte (am PC: DroidSetup Schritt 4 oder 7)
-2026-12-07 17:55:23 abgelöst von einem neu gestarteten Wächter (PID 9632) – beende PID 8348
-2026-12-07 17:56:59 Duo-Wächter gestartet (PID 4041, prüft alle 60s)
-2026-12-07 17:57:01 keine ADB-Verbindung (127.0.0.1:5555) und Shizuku nicht erreichbar – warte (am PC: DroidSetup Schritt 4 oder 7)
+OK: zweiter Start löst den laufenden Wächter ab (PID 8940)
+OK: nach dem Neustart von Termux:Boot gestartet (2026-12-07 18:09:45 Duo-Wächter gestartet (PID 3985, prüft alle 60s))
+2026-12-07 18:09:47 verbunden über ADB (127.0.0.1:5555)
+2026-12-07 18:09:47 Shizuku läuft nicht – starte es neu
+2026-12-07 18:09:50 Shizuku läuft wieder
+2026-12-07 18:09:51 Duo: Akku-Ausnahme wieder gesetzt
