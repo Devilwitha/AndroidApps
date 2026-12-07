@@ -1,19 +1,20 @@
 OK: Termux (GitHub) eingerichtet, run-as geht
 OK: adb und tmux in Termux installiert
-ro.adb.secure=0 service.adb.tcp.port=
-FEHLER: Termux bekommt keine ADB-Verbindung
+Port 5555 war schon offen
+nach tcpip: service.adb.tcp.port= Port 5555 offen: ja
+FEHLER: Termux bekommt keine ADB-Verbindung: CANNOT LINK EXECUTABLE "adb": cannot locate symbol "_ZNSt6__ndk113__hash_memoryEPKvm" referenced by "/data/data/com.termux/files/usr/bin/adb"... CANNOT LINK EXECUTABLE "adb": cannot locate symbol "_ZNSt6__ndk113__hash_memoryEPKvm" referenced by "/data/data/com.termux/files/usr/bin/adb"... CANNOT LIN
 OK: Shizuku läuft (per ADB gestartet)
-FEHLER: rish geht nicht ()
+FEHLER: rish geht nicht: Terminated  
 OK: Skripte in Termux angelegt
-Eintippen hat nicht geklappt – Start über run-as
-OK: Wächter läuft (gestartet: run-as)
-FEHLER: Wächter hat nichts repariert: com.example/.Other / sleep_on_fold_key
-FEHLER: Liste der Bedienungshilfen: com.example/.Other
+OK: Wächter läuft (in Termux eingetippt)
+OK: Wächter hat Bedienungshilfe und Zuklappen-Einstellung repariert
+OK: andere Bedienungshilfen bleiben an
 FEHLER: Log ohne ADB-Verbindung
 FEHLER: zweite Runde hat die Bedienungshilfe nicht eingeschaltet
-FEHLER: ohne ADB über Shizuku: 2026-12-07 17:36:22 Duo-Wächter gestartet (PID 9029, prüft alle 60s) 2026-12-07 17:36:24 keine ADB-Verbindung (127.0.0.1:5999) und Shizuku nicht erreichbar – warte (am PC: DroidSetup Schritt 4 oder 7) 
-FEHLER: nach dem Neustart läuft kein Wächter (Termux:Boot)
-2026-12-07 17:34:28 Duo-Wächter gestartet (PID 8321, prüft alle 60s)
-2026-12-07 17:34:30 keine ADB-Verbindung (127.0.0.1:5555) und Shizuku nicht erreichbar – warte (am PC: DroidSetup Schritt 4 oder 7)
-2026-12-07 17:37:15 Duo-Wächter gestartet (PID 3873, prüft alle 60s)
-2026-12-07 17:37:17 keine ADB-Verbindung (127.0.0.1:5555) und Shizuku nicht erreichbar – warte (am PC: DroidSetup Schritt 4 oder 7)
+OK: ohne ADB: repariert über Shizuku (rish)
+OK: zweiter Start löst den laufenden Wächter ab (PID 8348)
+OK: nach dem Neustart von Termux:Boot gestartet (2026-12-07 17:56:59 Duo-Wächter gestartet (PID 4041, prüft alle 60s))
+2026-12-07 17:54:54 keine ADB-Verbindung (127.0.0.1:5555) und Shizuku nicht erreichbar – warte (am PC: DroidSetup Schritt 4 oder 7)
+2026-12-07 17:55:23 abgelöst von einem neu gestarteten Wächter (PID 9632) – beende PID 8348
+2026-12-07 17:56:59 Duo-Wächter gestartet (PID 4041, prüft alle 60s)
+2026-12-07 17:57:01 keine ADB-Verbindung (127.0.0.1:5555) und Shizuku nicht erreichbar – warte (am PC: DroidSetup Schritt 4 oder 7)

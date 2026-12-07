@@ -1,2 +1,5 @@
-2026-12-07 17:34:28 Duo-Wächter gestartet (PID 8321, prüft alle 60s)
-2026-12-07 17:34:30 keine ADB-Verbindung (127.0.0.1:5555) und Shizuku nicht erreichbar – warte (am PC: DroidSetup Schritt 4 oder 7)
+2026-12-07 17:53:17 Duo-Wächter gestartet (PID 8348, prüft alle 60s)
+2026-12-07 17:53:19 verbunden über Shizuku (rish)
+2026-12-07 17:53:20 Duo-Bedienungshilfe ist aus – schalte sie ein
+2026-12-07 17:53:21 Zuklappen: Apps bleiben wach (fold_lock_behavior_setting) wieder gesetzt
+2026-12-07 17:53:21 Duo: Akku-Ausnahme wieder gesetzt

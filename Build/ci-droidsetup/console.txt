@@ -1,20 +1,23 @@
 OK: Termux (GitHub) eingerichtet, run-as geht
 OK: adb und tmux in Termux installiert
-ro.adb.secure=0 service.adb.tcp.port=
-FEHLER: Termux bekommt keine ADB-Verbindung
+Port 5555 war schon offen
+nach tcpip: service.adb.tcp.port= Port 5555 offen: ja
+helper-adb-verbinden: 1 file pushed, 0 skipped. 3.8 MB/s (403 bytes in 0.000s)
+FEHLER: Termux bekommt keine ADB-Verbindung: CANNOT LINK EXECUTABLE "adb": cannot locate symbol "_ZNSt6__ndk113__hash_memoryEPKvm" referenced by "/data/data/com.termux/files/usr/bin/adb"... CANNOT LINK EXECUTABLE "adb": cannot locate symbol "_ZNSt6__ndk113__hash_memoryEPKvm" referenced by "/data/data/com.termux/files/usr/bin/adb"... CANNOT LIN
 OK: Shizuku läuft (per ADB gestartet)
-rish: 1 file pushed, 0 skipped. 12.9 MB/s (889 bytes in 0.000s)
-rish_shizuku.dex: 1 file pushed, 0 skipped. 327.2 MB/s (59672 bytes in 0.000s)
-FEHLER: rish geht nicht ()
-DroidSetup/termux/duo-guard.sh: 1 file pushed, 0 skipped. 69.9 MB/s (5657 bytes in 0.000s)
-DroidSetup/termux/start-duo-guard: 1 file pushed, 0 skipped. 4.6 MB/s (334 bytes in 0.000s)
+rish: 1 file pushed, 0 skipped. 12.7 MB/s (889 bytes in 0.000s)
+rish_shizuku.dex: 1 file pushed, 0 skipped. 361.6 MB/s (59672 bytes in 0.000s)
+helper-rish-test: 1 file pushed, 0 skipped. 2.9 MB/s (232 bytes in 0.000s)
+FEHLER: rish geht nicht: Terminated  
+DroidSetup/termux/duo-guard.sh: 1 file pushed, 0 skipped. 45.5 MB/s (5991 bytes in 0.000s)
+DroidSetup/termux/start-duo-guard: 1 file pushed, 0 skipped. 3.9 MB/s (503 bytes in 0.000s)
 OK: Skripte in Termux angelegt
-Warning: Activity not started, its current task has been brought to the front
-Eintippen hat nicht geklappt – Start über run-as
-OK: Wächter läuft (gestartet: run-as)
-FEHLER: Wächter hat nichts repariert: com.example/.Other / sleep_on_fold_key
-FEHLER: Liste der Bedienungshilfen: com.example/.Other
+OK: Wächter läuft (in Termux eingetippt)
+OK: Wächter hat Bedienungshilfe und Zuklappen-Einstellung repariert
+OK: andere Bedienungshilfen bleiben an
 FEHLER: Log ohne ADB-Verbindung
 FEHLER: zweite Runde hat die Bedienungshilfe nicht eingeschaltet
-FEHLER: ohne ADB über Shizuku: 2026-12-07 17:36:22 Duo-Wächter gestartet (PID 9029, prüft alle 60s) 2026-12-07 17:36:24 keine ADB-Verbindung (127.0.0.1:5999) und Shizuku nicht erreichbar – warte (am PC: DroidSetup Schritt 4 oder 7) 
-FEHLER: nach dem Neustart läuft kein Wächter (Termux:Boot)
+helper-rish-runde: 1 file pushed, 0 skipped. 7.1 MB/s (456 bytes in 0.000s)
+OK: ohne ADB: repariert über Shizuku (rish)
+OK: zweiter Start löst den laufenden Wächter ab (PID 8348)
+OK: nach dem Neustart von Termux:Boot gestartet (2026-12-07 17:56:59 Duo-Wächter gestartet (PID 4041, prüft alle 60s))
