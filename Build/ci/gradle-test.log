@@ -7,8 +7,8 @@ Passing custom test runner argument android.testInstrumentationRunnerArguments.a
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
-> Task :app:generateDebugResValues
 > Task :app:checkDebugAarMetadata
+> Task :app:generateDebugResValues
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
@@ -20,18 +20,18 @@ Passing custom test runner argument android.testInstrumentationRunnerArguments.a
 > Task :app:processDebugManifest
 > Task :app:preDebugAndroidTestBuild SKIPPED
 > Task :app:javaPreCompileDebug
+> Task :app:processDebugManifestForPackage
 > Task :app:checkDebugAndroidTestAarMetadata
 > Task :app:generateDebugAndroidTestResValues
 > Task :app:mapDebugAndroidTestSourceSetPaths
 > Task :app:generateDebugAndroidTestResources
-> Task :app:processDebugManifestForPackage
+> Task :app:processDebugResources
 > Task :app:mergeDebugAndroidTestResources
 > Task :app:processDebugAndroidTestManifest
 > Task :app:javaPreCompileDebugAndroidTest
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
-> Task :app:processDebugResources
 > Task :app:mergeDebugAssets
 > Task :app:processDebugAndroidTestResources
 > Task :app:compressDebugAssets
@@ -39,8 +39,8 @@ Passing custom test runner argument android.testInstrumentationRunnerArguments.a
 > Task :app:mergeDebugJniLibFolders
 > Task :app:checkDebugDuplicateClasses
 > Task :app:mergeDebugNativeLibs
-> Task :app:compileDebugKotlin
 > Task :app:l8DexDesugarLibDebug
+> Task :app:compileDebugKotlin
 > Task :app:mergeExtDexDebug
 
 > Task :app:compileDebugKotlin
@@ -72,8 +72,8 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:mergeDebugAndroidTestAssets
 > Task :app:compressDebugAndroidTestAssets
 > Task :app:desugarDebugAndroidTestFileDependencies
-> Task :app:dexBuilderDebugAndroidTest
 > Task :app:mergeDebugJavaResource
+> Task :app:dexBuilderDebugAndroidTest
 > Task :app:mergeDebugAndroidTestGlobalSynthetics
 > Task :app:processDebugAndroidTestJavaRes
 > Task :app:checkDebugAndroidTestDuplicateClasses
@@ -101,11 +101,11 @@ com.bollshii.droidagent.ChatsTest > realChatContinuesAfterRestart[emulator-5554 
 
 com.bollshii.droidagent.ClaudeCodeTermuxTest > claudeCodeRunsInTermux[emulator-5554 - 14] [33mSKIPPED [0m
 
-emulator-5554 - 14 Tests 12/25 completed. (3 skipped) (0 failed)
+emulator-5554 - 14 Tests 14/25 completed. (3 skipped) (0 failed)
 emulator-5554 - 14 Tests 17/25 completed. (3 skipped) (0 failed)
-emulator-5554 - 14 Tests 26/25 completed. (3 skipped) (0 failed)
+emulator-5554 - 14 Tests 28/25 completed. (3 skipped) (0 failed)
 Finished 28 tests on emulator-5554 - 14
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796664788381.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796667830620.json
 
-BUILD SUCCESSFUL in 7m 58s
+BUILD SUCCESSFUL in 6m 26s
 64 actionable tasks: 64 executed
