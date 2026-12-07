@@ -71,6 +71,14 @@ namespace DroidLink
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
             if (args.Length > 0 && args[0] == "--selftest")
                 return SelfTest.Run(args.Length > 1 ? args[1] : "selftest.txt");
+            // Developer check of the QR encoder: --qr <text> <mask or -1> <out.txt> [out.png]
+            if (args.Length >= 4 && args[0] == "--qr")
+            {
+                var m = QrCode.Encode(args[1], int.Parse(args[2]));
+                File.WriteAllText(args[3], QrCode.Text(m));
+                if (args.Length > 4) using (var b = QrCode.Render(m, 8)) b.Save(args[4], ImageFormat.Png);
+                return 0;
+            }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MainForm());
@@ -160,6 +168,8 @@ namespace DroidLink
                 StandardOutputEncoding = Encoding.UTF8,
                 StandardErrorEncoding = Encoding.UTF8,
             };
+            // adb's own mDNS (finds phones with wireless debugging in the Wi-Fi, needed for the QR pairing).
+            psi.EnvironmentVariables["ADB_MDNS_OPENSCREEN"] = "1";
             var sb = new StringBuilder();
             using (var p = new Process { StartInfo = psi })
             {
@@ -194,6 +204,7 @@ namespace DroidLink
                 StandardErrorEncoding = Encoding.UTF8,
             };
             psi.EnvironmentVariables["ADB"] = Adb;
+            psi.EnvironmentVariables["ADB_MDNS_OPENSCREEN"] = "1";
             var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
             DataReceivedEventHandler h = (s, e) => { if (!string.IsNullOrEmpty(e.Data)) log("  scrcpy: " + e.Data); };
             p.OutputDataReceived += h;
@@ -1055,6 +1066,414 @@ namespace DroidLink
     }
 
     /// <summary>Small input dialog (PIN, addresses).</summary>
+    /// <summary>
+    /// QR code for "Pair device with QR code" of wireless debugging: byte mode, error correction level M, versions
+    /// 1–10. Follows ISO/IEC 18004 like the reference implementation by Project Nayuki (MIT).
+    /// </summary>
+    static class QrCode
+    {
+        static readonly int[] EccPerBlock = { -1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26 };
+        static readonly int[] Blocks = { -1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5 };
+
+        class Grid
+        {
+            public readonly int Ver, Size;
+            public readonly bool[,] Dark, Fixed; // [y, x]
+            public Grid(int ver) { Ver = ver; Size = ver * 4 + 17; Dark = new bool[Size, Size]; Fixed = new bool[Size, Size]; }
+            public void Set(int x, int y, bool dark) { Dark[y, x] = dark; Fixed[y, x] = true; }
+        }
+
+        /// <summary>Modules ([y, x], true = dark) of the smallest code for the text; mask -1 picks the best one.</summary>
+        public static bool[,] Encode(string text, int mask = -1)
+        {
+            byte[] data = Encoding.UTF8.GetBytes(text);
+            int ver = 1;
+            while (ver <= 10 && 4 + (ver < 10 ? 8 : 16) + data.Length * 8 > DataCodewords(ver) * 8) ver++;
+            if (ver > 10) throw new ArgumentException("Text zu lang für den QR-Code");
+            var bits = new List<bool>();
+            Append(bits, 4, 4); // byte mode
+            Append(bits, data.Length, ver < 10 ? 8 : 16);
+            foreach (byte b in data) Append(bits, b, 8);
+            int capacity = DataCodewords(ver) * 8;
+            Append(bits, 0, Math.Min(4, capacity - bits.Count));
+            Append(bits, 0, (8 - bits.Count % 8) % 8);
+            for (int pad = 0xEC; bits.Count < capacity; pad ^= 0xEC ^ 0x11) Append(bits, pad, 8);
+            var codewords = new byte[bits.Count / 8];
+            for (int i = 0; i < bits.Count; i++) if (bits[i]) codewords[i >> 3] |= (byte)(1 << (7 - (i & 7)));
+
+            var g = new Grid(ver);
+            DrawFunctions(g);
+            DrawCodewords(g, AddEcc(codewords, ver));
+            if (mask < 0)
+            {
+                int best = int.MaxValue;
+                for (int m = 0; m < 8; m++)
+                {
+                    ApplyMask(g, m);
+                    DrawFormat(g, m);
+                    int p = Penalty(g);
+                    if (p < best) { best = p; mask = m; }
+                    ApplyMask(g, m); // XOR again = undo
+                }
+            }
+            ApplyMask(g, mask);
+            DrawFormat(g, mask);
+            return g.Dark;
+        }
+
+        /// <summary>Black on white with the quiet zone of 4 modules.</summary>
+        public static Bitmap Render(bool[,] m, int scale)
+        {
+            int n = m.GetLength(0), quiet = 4, size = (n + 2 * quiet) * scale;
+            var bmp = new Bitmap(size, size);
+            using (var gr = Graphics.FromImage(bmp))
+            {
+                gr.Clear(Color.White);
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                        if (m[y, x]) gr.FillRectangle(Brushes.Black, (x + quiet) * scale, (y + quiet) * scale, scale, scale);
+            }
+            return bmp;
+        }
+
+        /// <summary>Rows of 0 and 1 (tests).</summary>
+        public static string Text(bool[,] m)
+        {
+            var sb = new StringBuilder();
+            for (int y = 0; y < m.GetLength(0); y++)
+            {
+                for (int x = 0; x < m.GetLength(1); x++) sb.Append(m[y, x] ? '1' : '0');
+                sb.Append('\n');
+            }
+            return sb.ToString();
+        }
+
+        static int RawModules(int ver)
+        {
+            int r = (16 * ver + 128) * ver + 64;
+            if (ver >= 2)
+            {
+                int n = ver / 7 + 2;
+                r -= (25 * n - 10) * n - 55;
+                if (ver >= 7) r -= 36;
+            }
+            return r;
+        }
+
+        static int DataCodewords(int ver) { return RawModules(ver) / 8 - EccPerBlock[ver] * Blocks[ver]; }
+
+        static void Append(List<bool> bits, int value, int len)
+        {
+            for (int i = len - 1; i >= 0; i--) bits.Add(((value >> i) & 1) != 0);
+        }
+
+        static bool Bit(int x, int i) { return ((x >> i) & 1) != 0; }
+
+        static byte[] AddEcc(byte[] data, int ver)
+        {
+            int nb = Blocks[ver], ecc = EccPerBlock[ver], raw = RawModules(ver) / 8;
+            int shortBlocks = nb - raw % nb, shortLen = raw / nb;
+            var div = RsDivisor(ecc);
+            var blocks = new List<byte[]>();
+            for (int i = 0, k = 0; i < nb; i++)
+            {
+                int len = shortLen - ecc + (i < shortBlocks ? 0 : 1);
+                var dat = new byte[len];
+                Array.Copy(data, k, dat, 0, len);
+                k += len;
+                var block = new byte[shortLen + 1];
+                Array.Copy(dat, block, len);
+                Array.Copy(RsRemainder(dat, div), 0, block, block.Length - ecc, ecc);
+                blocks.Add(block);
+            }
+            var result = new List<byte>();
+            for (int i = 0; i < blocks[0].Length; i++)
+                for (int j = 0; j < blocks.Count; j++)
+                    if (i != shortLen - ecc || j >= shortBlocks) result.Add(blocks[j][i]);
+            return result.ToArray();
+        }
+
+        static byte[] RsDivisor(int degree)
+        {
+            var r = new byte[degree];
+            r[degree - 1] = 1;
+            int root = 1;
+            for (int i = 0; i < degree; i++)
+            {
+                for (int j = 0; j < degree; j++)
+                {
+                    r[j] = Mul(r[j], root);
+                    if (j + 1 < degree) r[j] ^= r[j + 1];
+                }
+                root = Mul(root, 2);
+            }
+            return r;
+        }
+
+        static byte[] RsRemainder(byte[] data, byte[] div)
+        {
+            var r = new byte[div.Length];
+            foreach (byte b in data)
+            {
+                int f = b ^ r[0];
+                Array.Copy(r, 1, r, 0, r.Length - 1);
+                r[r.Length - 1] = 0;
+                for (int i = 0; i < r.Length; i++) r[i] ^= Mul(div[i], f);
+            }
+            return r;
+        }
+
+        static byte Mul(int x, int y)
+        {
+            int z = 0;
+            for (int i = 7; i >= 0; i--)
+            {
+                z = (z << 1) ^ ((z >> 7) * 0x11D);
+                z ^= ((y >> i) & 1) * x;
+            }
+            return (byte)z;
+        }
+
+        static void DrawFunctions(Grid g)
+        {
+            int n = g.Size;
+            for (int i = 0; i < n; i++) { g.Set(6, i, i % 2 == 0); g.Set(i, 6, i % 2 == 0); }
+            Finder(g, 3, 3);
+            Finder(g, n - 4, 3);
+            Finder(g, 3, n - 4);
+            var pos = AlignPositions(g.Ver);
+            int c = pos.Length;
+            for (int i = 0; i < c; i++)
+                for (int j = 0; j < c; j++)
+                    if (!(i == 0 && j == 0 || i == 0 && j == c - 1 || i == c - 1 && j == 0)) Align(g, pos[i], pos[j]);
+            DrawFormat(g, 0);
+            DrawVersion(g);
+        }
+
+        static void Finder(Grid g, int x, int y)
+        {
+            for (int dy = -4; dy <= 4; dy++)
+                for (int dx = -4; dx <= 4; dx++)
+                {
+                    int d = Math.Max(Math.Abs(dx), Math.Abs(dy)), xx = x + dx, yy = y + dy;
+                    if (xx >= 0 && xx < g.Size && yy >= 0 && yy < g.Size) g.Set(xx, yy, d != 2 && d != 4);
+                }
+        }
+
+        static void Align(Grid g, int x, int y)
+        {
+            for (int dy = -2; dy <= 2; dy++)
+                for (int dx = -2; dx <= 2; dx++) g.Set(x + dx, y + dy, Math.Max(Math.Abs(dx), Math.Abs(dy)) != 1);
+        }
+
+        static int[] AlignPositions(int ver)
+        {
+            if (ver == 1) return new int[0];
+            int n = ver / 7 + 2, size = ver * 4 + 17;
+            int step = (ver * 4 + n * 2 + 1) / (n * 2 - 2) * 2;
+            var r = new int[n];
+            r[0] = 6;
+            for (int i = n - 1, pos = size - 7; i >= 1; i--, pos -= step) r[i] = pos;
+            return r;
+        }
+
+        static void DrawFormat(Grid g, int mask)
+        {
+            int data = mask; // level M has the format bits 00
+            int rem = data;
+            for (int i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >> 9) * 0x537);
+            int bits = (data << 10 | rem) ^ 0x5412;
+            int n = g.Size;
+            for (int i = 0; i <= 5; i++) g.Set(8, i, Bit(bits, i));
+            g.Set(8, 7, Bit(bits, 6));
+            g.Set(8, 8, Bit(bits, 7));
+            g.Set(7, 8, Bit(bits, 8));
+            for (int i = 9; i < 15; i++) g.Set(14 - i, 8, Bit(bits, i));
+            for (int i = 0; i < 8; i++) g.Set(n - 1 - i, 8, Bit(bits, i));
+            for (int i = 8; i < 15; i++) g.Set(8, n - 15 + i, Bit(bits, i));
+            g.Set(8, n - 8, true);
+        }
+
+        static void DrawVersion(Grid g)
+        {
+            if (g.Ver < 7) return;
+            int rem = g.Ver;
+            for (int i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >> 11) * 0x1F25);
+            int bits = g.Ver << 12 | rem;
+            for (int i = 0; i < 18; i++)
+            {
+                bool b = Bit(bits, i);
+                int a = g.Size - 11 + i % 3, c = i / 3;
+                g.Set(a, c, b);
+                g.Set(c, a, b);
+            }
+        }
+
+        static void DrawCodewords(Grid g, byte[] data)
+        {
+            int i = 0, n = g.Size;
+            for (int right = n - 1; right >= 1; right -= 2)
+            {
+                if (right == 6) right = 5;
+                for (int vert = 0; vert < n; vert++)
+                    for (int j = 0; j < 2; j++)
+                    {
+                        int x = right - j;
+                        bool up = ((right + 1) & 2) == 0;
+                        int y = up ? n - 1 - vert : vert;
+                        if (!g.Fixed[y, x] && i < data.Length * 8)
+                        {
+                            g.Dark[y, x] = Bit(data[i >> 3], 7 - (i & 7));
+                            i++;
+                        }
+                    }
+            }
+        }
+
+        static void ApplyMask(Grid g, int m)
+        {
+            for (int y = 0; y < g.Size; y++)
+                for (int x = 0; x < g.Size; x++)
+                {
+                    bool inv;
+                    switch (m)
+                    {
+                        case 0: inv = (x + y) % 2 == 0; break;
+                        case 1: inv = y % 2 == 0; break;
+                        case 2: inv = x % 3 == 0; break;
+                        case 3: inv = (x + y) % 3 == 0; break;
+                        case 4: inv = (x / 3 + y / 2) % 2 == 0; break;
+                        case 5: inv = x * y % 2 + x * y % 3 == 0; break;
+                        case 6: inv = (x * y % 2 + x * y % 3) % 2 == 0; break;
+                        default: inv = ((x + y) % 2 + x * y % 3) % 2 == 0; break;
+                    }
+                    if (inv && !g.Fixed[y, x]) g.Dark[y, x] = !g.Dark[y, x];
+                }
+        }
+
+        /// <summary>The standard's penalty (runs, 2×2 blocks, finder-like patterns, dark share): lower reads better.</summary>
+        static int Penalty(Grid g)
+        {
+            int n = g.Size, p = 0;
+            for (int line = 0; line < n; line++)
+                for (int col = 0; col < 2; col++)
+                {
+                    int run = 0;
+                    bool last = false;
+                    for (int i = 0; i < n; i++)
+                    {
+                        bool c = col == 0 ? g.Dark[line, i] : g.Dark[i, line];
+                        if (i > 0 && c == last) { run++; if (run == 5) p += 3; else if (run > 5) p++; }
+                        else { run = 1; last = c; }
+                    }
+                }
+            for (int y = 0; y + 1 < n; y++)
+                for (int x = 0; x + 1 < n; x++)
+                {
+                    bool c = g.Dark[y, x];
+                    if (c == g.Dark[y, x + 1] && c == g.Dark[y + 1, x] && c == g.Dark[y + 1, x + 1]) p += 3;
+                }
+            bool[] pa = { true, false, true, true, true, false, true, false, false, false, false };
+            bool[] pb = { false, false, false, false, true, false, true, true, true, false, true };
+            for (int line = 0; line < n; line++)
+                for (int start = 0; start + 11 <= n; start++)
+                    for (int col = 0; col < 2; col++)
+                    {
+                        bool ma = true, mb = true;
+                        for (int k = 0; k < 11 && (ma || mb); k++)
+                        {
+                            bool c = col == 0 ? g.Dark[line, start + k] : g.Dark[start + k, line];
+                            if (c != pa[k]) ma = false;
+                            if (c != pb[k]) mb = false;
+                        }
+                        if (ma) p += 40;
+                        if (mb) p += 40;
+                    }
+            int dark = 0;
+            foreach (bool c in g.Dark) if (c) dark++;
+            int total = n * n;
+            p += ((Math.Abs(dark * 20 - total * 10) + total - 1) / total - 1) * 10;
+            return p;
+        }
+    }
+
+    /// <summary>One line of "adb mdns services": instance name, service type and address.</summary>
+    class MdnsService
+    {
+        public string Name, Type, Addr;
+    }
+
+    static class Mdns
+    {
+        public static List<MdnsService> Parse(string output)
+        {
+            var list = new List<MdnsService>();
+            foreach (var raw in (output ?? "").Split('\n'))
+            {
+                var p = raw.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (p.Length < 3 || !p[1].StartsWith("_adb")) continue;
+                list.Add(new MdnsService { Name = p[0], Type = p[1], Addr = p[p.Length - 1] });
+            }
+            return list;
+        }
+
+        /// <summary>Random text for the QR code (no characters that need escaping in WIFI:…;;).</summary>
+        public static string RandomText(int length)
+        {
+            const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+            var bytes = new byte[length];
+            using (var rng = new RNGCryptoServiceProvider()) rng.GetBytes(bytes);
+            return new string(bytes.Select(b => chars[b % chars.Length]).ToArray());
+        }
+
+        /// <summary>What the phone scans: Android's format for pairing with wireless debugging.</summary>
+        public static string QrText(string name, string password)
+        {
+            return "WIFI:T:ADB;S:" + name + ";P:" + password + ";;";
+        }
+    }
+
+    /// <summary>Shows the pairing QR code while DroidLink waits for the phone (modeless; closing it cancels).</summary>
+    class QrPairForm : Form
+    {
+        readonly Label status = new Label { Dock = DockStyle.Bottom, Height = 54, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 10f) };
+        public volatile bool Cancelled;
+
+        public QrPairForm(Bitmap qr)
+        {
+            Text = "Mit QR-Code koppeln – DroidLink";
+            Icon = MainForm.AppIcon;
+            Font = new Font("Segoe UI", 9.5f);
+            ClientSize = new Size(440, 600);
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = MinimizeBox = false;
+            StartPosition = FormStartPosition.CenterParent;
+            BackColor = Color.White;
+            var info = new Label
+            {
+                Dock = DockStyle.Top, Height = 96, Padding = new Padding(12, 10, 12, 0),
+                Text = "Am Handy: Einstellungen → Entwickleroptionen → Drahtloses Debugging → „Gerät über QR-Code koppeln“ " +
+                       "und diesen Code scannen.\nPC und Handy müssen im selben WLAN sein. Fragt Windows nach dem Netzwerkzugriff für adb: „Zulassen“.",
+            };
+            var pic = new PictureBox { Dock = DockStyle.Fill, Image = qr, SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(20) };
+            var cancel = new Button { Text = "Abbrechen", Dock = DockStyle.Bottom, Height = 34 };
+            cancel.Click += (s, e) => Close();
+            Controls.Add(pic);
+            Controls.Add(info);
+            Controls.Add(status);
+            Controls.Add(cancel);
+            SetStatus("Warte auf das Handy …");
+            FormClosing += (s, e) => Cancelled = true;
+        }
+
+        public void SetStatus(string text)
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired) { try { BeginInvoke(new Action<string>(SetStatus), text); } catch { } return; }
+            status.Text = text;
+        }
+    }
+
     static class Ask
     {
         public static string Text(IWin32Window owner, string title, string label, string value)
@@ -1139,7 +1558,9 @@ namespace DroidLink
             // ---- right: Wi-Fi ADB and options
             var right = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
             right.Controls.Add(Heading("WLAN-ADB (für scrcpy)"));
-            right.Controls.Add(Hint("Am Handy: Entwickleroptionen → Drahtloses Debugging → „Gerät mit Kopplungscode koppeln“. Adresse (IP:Port) und Code hier eintragen."));
+            right.Controls.Add(Hint("Am einfachsten mit QR-Code: am Handy Entwickleroptionen → Drahtloses Debugging → „Gerät über QR-Code koppeln“ und den Code scannen."));
+            right.Controls.Add(Btn("Mit QR-Code koppeln", PairQr));
+            right.Controls.Add(Hint("Oder mit Kopplungscode: „Gerät mit Kopplungscode koppeln“, Adresse (IP:Port) und Code hier eintragen."));
             right.Controls.Add(Row(new Label { Text = "Kopplung", Width = 70, TextAlign = ContentAlignment.MiddleLeft }, pairAddr, pairCode, Btn("Koppeln", Pair)));
             right.Controls.Add(Hint("Danach verbinden mit der Adresse oben auf der Seite „Drahtloses Debugging“ (andere Port-Nummer als beim Koppeln):"));
             right.Controls.Add(Row(new Label { Text = "Adresse", Width = 70, TextAlign = ContentAlignment.MiddleLeft }, connectAddr, Btn("Verbinden", ConnectAdbWifi)));
@@ -1322,6 +1743,96 @@ namespace DroidLink
                 if (r.Output.Contains("Successfully paired")) Log("✓ Gekoppelt. Jetzt mit der Adresse der Seite „Drahtloses Debugging“ verbinden.");
                 FindDevices();
             });
+        }
+
+        /// <summary>
+        /// "Pair device with QR code" like Android Studio: the phone scans WIFI:T:ADB;S:name;P:password;; and then offers a
+        /// pairing service with that name in the Wi-Fi (mDNS). adb finds it, pairs with the password and connects.
+        /// </summary>
+        void PairQr()
+        {
+            if (busy) { Log("Bitte warten – es läuft noch etwas."); return; }
+            string name = "droidlink-" + Mdns.RandomText(6), password = Mdns.RandomText(10);
+            var form = new QrPairForm(QrCode.Render(QrCode.Encode(Mdns.QrText(name, password)), 8));
+            form.Show(this);
+            RunBusy(() =>
+            {
+                try { PairQrWork(form, name, password); }
+                finally { Ui(() => { if (!form.IsDisposed) form.Close(); return 0; }); }
+            });
+        }
+
+        void PairQrWork(QrPairForm form, string name, string password)
+        {
+            EnsureTools();
+            string check = tools.RunAdb("mdns check", 15000).Output;
+            if (check.Contains("unavailable") || check.Contains("ERROR"))
+            {
+                // A server started without mDNS (e.g. by another program): start it again with mDNS.
+                Log("ADB sucht nicht im WLAN (" + check.Split('\n')[0].Trim() + ") – starte ADB neu …");
+                tools.RunAdb("kill-server", 15000);
+                tools.RunAdb("start-server", 30000);
+                check = tools.RunAdb("mdns check", 15000).Output;
+            }
+            Log("mDNS: " + check.Split('\n')[0].Trim());
+            Log("QR-Code angezeigt – am Handy unter Drahtloses Debugging „Gerät über QR-Code koppeln“ scannen.");
+
+            MdnsService pairing = null;
+            var end = DateTime.Now.AddMinutes(3);
+            while (pairing == null && !form.Cancelled && DateTime.Now < end)
+            {
+                pairing = Mdns.Parse(tools.RunAdb("mdns services", 10000).Output)
+                    .FirstOrDefault(s => s.Name == name && s.Type.StartsWith("_adb-tls-pairing"));
+                if (pairing == null) Thread.Sleep(1000);
+            }
+            if (form.Cancelled) { Log("QR-Kopplung abgebrochen."); return; }
+            if (pairing == null)
+            {
+                Log("✗ In 3 Minuten hat kein Handy den Code gescannt (oder ADB sieht es nicht im WLAN: gleiches WLAN? Windows-Firewall für adb erlaubt?). " +
+                    "Alternativ mit Kopplungscode koppeln.");
+                return;
+            }
+            form.SetStatus("Handy gefunden (" + pairing.Addr + ") – kopple …");
+            var r = tools.RunAdb("pair " + pairing.Addr + " " + password, 30000);
+            Log(r.Output);
+            if (!r.Output.Contains("Successfully paired")) { Log("✗ Kopplung fehlgeschlagen – noch einmal versuchen."); return; }
+
+            // adb usually connects to a freshly paired phone by itself; otherwise connect to its mDNS service.
+            form.SetStatus("Gekoppelt – verbinde …");
+            string ip = pairing.Addr.Substring(0, pairing.Addr.LastIndexOf(':'));
+            string serial = null;
+            var until = DateTime.Now.AddSeconds(40);
+            while (serial == null && DateTime.Now < until && !form.Cancelled)
+            {
+                var services = Mdns.Parse(tools.RunAdb("mdns services", 10000).Output)
+                    .Where(s => s.Type.StartsWith("_adb-tls-connect") && s.Addr.StartsWith(ip + ":")).ToList();
+                serial = ConnectedSerial(ip, services);
+                if (serial == null && services.Count > 0)
+                {
+                    Log(tools.RunAdb("connect " + services[0].Addr, 20000).Output);
+                    serial = ConnectedSerial(ip, services);
+                }
+                if (serial == null) Thread.Sleep(1500);
+            }
+            if (serial != null)
+            {
+                Log("✓ Per QR-Code gekoppelt und verbunden (" + serial + "). Jetzt „Mit scrcpy verbinden“.");
+                Ui(() => { connectAddr.Text = serial.Contains("_adb") ? connectAddr.Text : serial; return 0; });
+            }
+            else Log("✓ Gekoppelt. Zum Verbinden die Adresse oben auf der Seite „Drahtloses Debugging“ unten bei „Adresse“ eintragen.");
+            FindDevices();
+        }
+
+        /// <summary>The adb serial of the phone with this IP once it is connected (ip:port or its mDNS name).</summary>
+        string ConnectedSerial(string ip, List<MdnsService> connectServices)
+        {
+            foreach (var line in tools.RunAdb("devices", 15000).Output.Split('\n').Skip(1))
+            {
+                var p = line.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (p.Length < 2 || p[1] != "device") continue;
+                if (p[0].StartsWith(ip + ":") || connectServices.Any(s => p[0].StartsWith(s.Name))) return p[0];
+            }
+            return null;
         }
 
         void ConnectAdbWifi()
@@ -1597,6 +2108,32 @@ namespace DroidLink
                 var dev = Discovery.Parse("DROIDLINK|Galaxy Z Fold|50505|1", "192.168.1.20");
                 check(dev != null && dev.Name == "Galaxy Z Fold" && dev.Port == 50505 && dev.Host == "192.168.1.20", "Antwort der Suche gelesen");
                 check(Discovery.Parse("HELLO", "1.2.3.4") == null, "Fremde Antworten ignoriert");
+
+                // QR code: the same modules as the reference library (python-qrcode 8.2, level M, byte mode) for all masks.
+                string[] qrRef =
+                {
+                    "c0dfffab52fdc57eb591c67fb456aaea799d9435", "f4e41df9472c0f6be23d45df92e7ac80888122a0",
+                    "97a22fdad2a2ed802660db205085737da8602e49", "d704e881e9189e43708a362b9e1aae190be2c0bf",
+                    "e9652fa183074557e89e628f02e13370fbbf9075", "223162e814f530e6ee7d0158a1a62dccaa92df71",
+                    "378976c4e26af7f0fc801cb1a9ffe08a2be2fec8", "9da279666c40b40b43e88d52ea62a6d820fe5b83",
+                };
+                string qrText = Mdns.QrText("droidlink-TEST01", "Pass123456");
+                int qrSame = 0;
+                using (var sha = SHA1.Create())
+                    for (int m = 0; m < 8; m++)
+                    {
+                        string hex = BitConverter.ToString(sha.ComputeHash(Encoding.ASCII.GetBytes(QrCode.Text(QrCode.Encode(qrText, m))))).Replace("-", "").ToLowerInvariant();
+                        if (hex == qrRef[m]) qrSame++;
+                    }
+                check(qrSame == 8, "QR-Code wie die Referenz (" + qrSame + "/8 Masken)");
+                var auto = QrCode.Encode(qrText);
+                check(auto.GetLength(0) == 33, "QR-Code für die Kopplung: Version 4 (" + auto.GetLength(0) + " Module)");
+                var svc = Mdns.Parse("List of discovered mdns services\ndroidlink-TEST01\t_adb-tls-pairing._tcp\t192.168.1.20:37099\n" +
+                                     "adb-R5CX123-Ab12Cd\t_adb-tls-connect._tcp\t192.168.1.20:41235\n");
+                check(svc.Count == 2 && svc[0].Name == "droidlink-TEST01" && svc[0].Type.StartsWith("_adb-tls-pairing") && svc[0].Addr == "192.168.1.20:37099" &&
+                      svc[1].Type.StartsWith("_adb-tls-connect"), "mDNS-Liste von adb gelesen");
+                string rnd = Mdns.RandomText(10);
+                check(rnd.Length == 10 && rnd.All(char.IsLetterOrDigit), "Zufallstext für den QR-Code: " + rnd.Length + " Zeichen");
             }
             catch (Exception e)
             {

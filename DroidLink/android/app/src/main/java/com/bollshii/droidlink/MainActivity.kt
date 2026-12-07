@@ -197,8 +197,9 @@ private fun App(autoStart: Boolean) {
                 Text("scrcpy (USB oder WLAN-ADB)", fontWeight = FontWeight.Bold)
                 Text(
                     "Beste Bildqualität, Ton und Controller als echtes Gamepad. Braucht USB-Debugging bzw. „Drahtloses Debugging“ " +
-                        "in den Entwickleroptionen. In DroidLink.exe das Handy wählen und „Mit scrcpy verbinden“. Beim ersten Mal per WLAN: " +
-                        "Drahtloses Debugging → „Gerät mit Kopplungscode koppeln“ und Adresse und Code in DroidLink.exe eingeben.",
+                        "in den Entwickleroptionen. In DroidLink.exe das Handy wählen und „Mit scrcpy verbinden“. Beim ersten Mal per WLAN " +
+                        "mit QR-Code: in DroidLink.exe „Mit QR-Code koppeln“, dann hier Drahtloses Debugging → „Gerät über QR-Code koppeln“ " +
+                        "und den Code am PC scannen (oder „Gerät mit Kopplungscode koppeln“ und Adresse und Code in DroidLink.exe eingeben).",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 StatusRow("USB-Debugging", usbDebug)
@@ -213,8 +214,13 @@ private fun App(autoStart: Boolean) {
                     })
                 }
                 OutlinedButton(onClick = {
-                    ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }) { Text("Entwickleroptionen öffnen") }
+                    // Jumps to "Wireless debugging" in the developer options (tap it there for the QR code scanner).
+                    ctx.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                            .putExtra(":settings:fragment_args_key", "toggle_adb_wireless")
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }) { Text("Drahtloses Debugging öffnen (QR-Code)") }
                 if (!canSecure) Text(
                     "Tipp: DroidLink.exe → „App einrichten“ erlaubt DroidLink, Drahtloses Debugging selbst einzuschalten, " +
                         "und schaltet Bedienungshilfe und Aufnahme-Freigabe ein.",

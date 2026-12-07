@@ -25,7 +25,8 @@ Für Spiele mit Controller ist scrcpy der beste Weg. Die DroidLink-Übertragung 
 1. DroidLink.exe starten und **„Suchen“** drücken. Beim ersten Mal lädt es scrcpy (mit ADB, etwa 6 MB) von GitHub herunter.
 2. Handy verbinden:
    - **USB:** Kabel anstecken, USB-Debugging an, am Handy „Zulassen“.
-   - **WLAN-ADB:** Am Handy Entwickleroptionen → Drahtloses Debugging → „Gerät mit Kopplungscode koppeln“. Adresse und Code in DroidLink.exe unter „Kopplung“ eintragen, dann mit der Adresse oben auf der Seite verbinden. Das Koppeln ist nur einmal nötig.
+   - **WLAN-ADB mit QR-Code:** In DroidLink.exe **„Mit QR-Code koppeln“** drücken. Am Handy Entwickleroptionen → Drahtloses Debugging → „Gerät über QR-Code koppeln“ und den Code am PC scannen. In der App führt „Drahtloses Debugging öffnen (QR-Code)“ direkt dorthin. DroidLink.exe findet das Handy dann im WLAN (mDNS), koppelt es und verbindet sich. PC und Handy müssen im selben WLAN sein. Fragt Windows nach dem Netzwerkzugriff für adb, „Zulassen“ wählen.
+   - **WLAN-ADB mit Kopplungscode:** Am Handy „Gerät mit Kopplungscode koppeln“. Adresse und Code in DroidLink.exe unter „Kopplung“ eintragen, dann mit der Adresse oben auf der Seite verbinden. Das Koppeln ist nur einmal nötig, egal auf welchem Weg.
    - **DroidLink-App:** In der App **„Übertragung starten“** antippen. DroidLink.exe findet sie im selben WLAN, die App zeigt eine PIN.
 3. Optional **„App aufs Handy + einrichten“** (braucht USB oder WLAN-ADB): installiert die App und schaltet die Bedienungshilfe ein. Die Bildschirmaufnahme läuft danach ohne Nachfrage, und die App darf Drahtloses Debugging selbst ein- und ausschalten.
 4. **„Mit scrcpy verbinden“** oder **„Mit DroidLink verbinden“**. Ein Doppelklick in der Liste wählt den passenden Weg.
