@@ -92,6 +92,21 @@ expect "nach Neustart über Shizuku (rish)" 'grep -q "über Shizuku" "$PHONE/log
 
 run paused 'touch "$PHONE/off"'
 expect "pausiert" 'grep -q "pausiert" "$PHONE/log" && [ ! -f "$PHONE/commands" ]'
+expect "Lebenszeichen für DroidSetup" '[ $(( $(date +%s) - $(cat "$PHONE/.duo-guard.alive") )) -lt 30 ]'
+
+# A newer guard takes over: the running one notices it in its next round and ends.
+name=takeover
+export PHONE="$T/takeover" PHONE_SH="$T/phone.sh"
+mkdir -p "$PHONE"; touch "$PHONE/off"
+DUO_GUARD_INTERVAL=1 DUO_GUARD_ADB="$T/adb" DUO_GUARD_RISH="$T/none" DUO_GUARD_LOG="$PHONE/log" DUO_GUARD_OFF="$PHONE/off" \
+  HOME="$PHONE" bash "$GUARD" > /dev/null 2>&1 &
+guard=$!
+sleep 2
+expect "trägt sich ein" '[ "$(cat "$PHONE/.duo-guard.pid")" = "$guard" ]'
+echo 999999 > "$PHONE/.duo-guard.pid"
+for i in 1 2 3 4 5 6; do kill -0 $guard 2>/dev/null || break; sleep 1; done
+expect "älterer Wächter beendet sich" '! kill -0 $guard 2>/dev/null && grep -q "abgelöst" "$PHONE/log"'
+kill $guard 2>/dev/null
 
 if [ "$fails" -gt 0 ]; then echo "$fails Test(s) fehlgeschlagen"; exit 1; fi
 echo "Duo-Wächter: alle Tests OK"

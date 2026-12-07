@@ -3,4 +3,7 @@
 # Die Wake-Lock hält Termux im Vordergrund, damit Android den Wächter nicht beendet.
 termux-wake-lock
 tmux kill-session -t duo-guard 2>/dev/null
-tmux new-session -d -s duo-guard "$HOME/duo-guard.sh"
+# Ohne tmux-Sitzung (z. B. wenn ein anderer tmux-Server den Platz belegt) läuft er im Hintergrund weiter.
+if ! tmux new-session -d -s duo-guard "$HOME/duo-guard.sh"; then
+  nohup "$HOME/duo-guard.sh" > /dev/null 2>&1 &
+fi

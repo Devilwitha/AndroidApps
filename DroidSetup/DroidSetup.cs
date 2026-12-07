@@ -1984,41 +1984,103 @@ namespace DroidSetup
             return true;
         }
 
+        static readonly Regex AdbDeviceRx = new Regex("(?m)^127\\.0\\.0\\.1:5555\\s+device");
+
         bool TermuxAdbConnected()
         {
-            var d = TermuxRun("adb connect 127.0.0.1:5555 >/dev/null 2>&1; adb devices", 20000).Output;
-            return d.Split('\n').Any(l => l.StartsWith("127.0.0.1:5555") && l.TrimEnd().EndsWith("device"));
+            return AdbDeviceRx.IsMatch(TermuxRun("adb connect 127.0.0.1:5555 >/dev/null 2>&1; adb devices", 20000).Output);
+        }
+
+        bool Port5555Open()
+        {
+            // 5555 = 0x15B3, state 0A = listening
+            return Shell("cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | grep -i ':15B3 .* 0A '").Output.Trim().Length > 0;
         }
 
         /// <summary>Termux's adb connects to the phone itself (port 5555, open until the next reboot).</summary>
         bool TermuxAdb()
         {
-            TermuxRun("adb start-server >/dev/null 2>&1", 30000);
             if (TermuxAdbConnected())
             {
                 Log("  ✓ Termux ist schon mit ADB verbunden (Port 5555)");
                 return true;
             }
-            Log("  Schalte ADB über TCP (Port 5555) ein …");
-            LogResult(adb.Run(S() + "tcpip 5555", 30000));
-            Thread.Sleep(3000);
-            adb.Run(S() + "wait-for-device", 30000);
+            if (!Port5555Open())
+            {
+                Log("  Schalte ADB über TCP (Port 5555) ein …");
+                LogResult(adb.Run(S() + "tcpip 5555", 30000));
+                Thread.Sleep(3000);
+                adb.Run(S() + "wait-for-device", 30000);
+            }
 
             Log("  Termux verbindet sich mit dem Handy – jetzt am Handy bei „USB-Debugging zulassen?“");
             Log("  „Immer zulassen“ ankreuzen und „Zulassen“ tippen.");
-            bool connected = false;
-            for (int i = 0; i < 45 && !connected; i++)
+            // From inside the Termux app, like the guard later: its adb server then has the app's rights.
+            TermuxAppStart("adb-verbinden", "adb kill-server\nadb start-server\nfor i in $(seq 1 45); do\n" +
+                "  adb connect 127.0.0.1:5555\n  adb devices | grep -q '^127.0.0.1:5555[[:space:]]*device' && break\n  sleep 2\ndone\n" +
+                "adb devices\nadb -s 127.0.0.1:5555 shell id -un");
+            string o = TermuxAppWait("adb-verbinden", 120, null);
+            bool connected = o != null && AdbDeviceRx.IsMatch(o);
+            if (o == null && !TermuxAppStarted("adb-verbinden"))
             {
-                connected = TermuxAdbConnected();
-                if (!connected) Thread.Sleep(2000);
+                Log("  (Eintippen in Termux hat nicht geklappt – verbinde direkt)");
+                for (int i = 0; i < 45 && !connected; i++)
+                {
+                    connected = TermuxAdbConnected();
+                    if (!connected) Thread.Sleep(2000);
+                }
             }
-            if (connected)
+            if (connected) Log("  ✓ Termux hat ADB-Rechte (Port 5555)");
+            else
             {
-                var who = TermuxRun("adb -s 127.0.0.1:5555 shell id -un", 20000).Output.Trim();
-                Log("  ✓ Termux hat ADB-Rechte (Benutzer: " + who + ")");
+                Log("  ✗ Termux ist nicht mit ADB verbunden. Wurde die Abfrage am Handy bestätigt? Den Schritt einfach wiederholen.");
+                if (o != null) Log("    " + string.Join("\n    ", o.Split('\n').Select(x => x.TrimEnd()).Where(x => x.Length > 0).Reverse().Take(4).Reverse()));
             }
-            else Log("  ✗ Termux ist nicht mit ADB verbunden. Wurde die Abfrage am Handy bestätigt? Den Schritt einfach wiederholen.");
+            Shell("input keyevent 3");
             return connected;
+        }
+
+        // ---------------------------------------------------------------- commands inside the Termux app
+
+        const string Helpers = TermuxHome + "/.droidsetup";
+
+        /// <summary>
+        /// Starts a script inside the Termux app by typing its path into Termux's terminal. Processes there have all
+        /// rights of the app (network, Shizuku's permission dialog, signals to the guard), which run-as does not always
+        /// give. Output goes to ~/.droidsetup/name.out; see <see cref="TermuxAppWait"/>.
+        /// </summary>
+        void TermuxAppStart(string name, string body)
+        {
+            string path = Helpers + "/" + name;
+            PushToTermux("#!/data/data/com.termux/files/usr/bin/sh\n# von DroidSetup – läuft in der Termux-App\n(\n" + body + "\n) > " +
+                path + ".out 2>&1\ntouch " + path + ".done\n", ".droidsetup/" + name, "700", true);
+            TermuxRun("rm -f " + path + ".out " + path + ".done");
+            Shell("input keyevent 224");
+            Shell("wm dismiss-keyguard");
+            Shell("am start -n com.termux/.app.TermuxActivity");
+            Thread.Sleep(2000);
+            TypeLine(path); // only letters, / . - : the virtual keyboard map types them reliably (unlike ~)
+        }
+
+        /// <summary>Output of a script from <see cref="TermuxAppStart"/>; null if it did not finish in time.</summary>
+        string TermuxAppWait(string name, int seconds, Action tick)
+        {
+            string path = Helpers + "/" + name;
+            var end = DateTime.Now.AddSeconds(seconds);
+            while (DateTime.Now < end)
+            {
+                if (TermuxRun("test -f " + path + ".done").Ok) return TermuxRun("cat " + path + ".out").Output;
+                if (tick != null) tick();
+                Thread.Sleep(1000);
+                // Typing did not reach Termux (e.g. locked phone): no need to wait the whole time.
+                if (DateTime.Now > end.AddSeconds(-seconds + 15) && !TermuxAppStarted(name)) return null;
+            }
+            return null;
+        }
+
+        bool TermuxAppStarted(string name)
+        {
+            return TermuxRun("test -f " + Helpers + "/" + name + ".out").Ok;
         }
 
         // ---------------------------------------------------------------- Duo-Wächter (step 7)
@@ -2082,30 +2144,51 @@ namespace DroidSetup
             return Shell("run-as " + TermuxPkg + " ls " + TermuxHome + "/duo-guard.sh").Ok;
         }
 
-        bool GuardRunning()
+        long TermuxNumber(string cmd)
         {
-            return TermuxRun("kill -0 $(cat ~/.duo-guard.pid 2>/dev/null) 2>/dev/null && echo LAEUFT", 20000).Output.Contains("LAEUFT");
+            long n;
+            return long.TryParse(TermuxRun(cmd, 20000).Output.Trim(), out n) ? n : 0;
         }
 
         /// <summary>
-        /// Starts the guard inside the Termux app (typed into its terminal), so it lives in Termux and keeps running when
-        /// adbd restarts; if typing does not work (locked phone) it starts through run-as instead.
+        /// The guard writes the time into ~/.duo-guard.alive every round (a minute). A signal check (kill -0) would not
+        /// work: run-as may not signal processes the Termux app started.
+        /// </summary>
+        bool GuardRunning()
+        {
+            long beat = TermuxNumber("cat ~/.duo-guard.alive 2>/dev/null");
+            return beat > 0 && TermuxNumber("date +%s") - beat < 150;
+        }
+
+        bool GuardStartedSince(long since, int seconds)
+        {
+            for (int i = 0; i < seconds; i++)
+            {
+                Thread.Sleep(1000);
+                if (TermuxNumber("cat ~/.duo-guard.alive 2>/dev/null") >= since) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Starts the guard inside the Termux app (its start script typed into the terminal), so it has the app's rights
+        /// and keeps running when adbd restarts; if typing does not work (locked phone) it starts through run-as instead.
+        /// A guard that already runs hands over to the new one by itself.
         /// </summary>
         bool StartGuard()
         {
-            TermuxRun("kill $(cat ~/.duo-guard.pid 2>/dev/null) 2>/dev/null; tmux kill-session -t duo-guard 2>/dev/null; true", 20000);
+            long since = TermuxNumber("date +%s");
             Shell("input keyevent 224");
             Shell("wm dismiss-keyguard");
             Shell("am start -n com.termux/.app.TermuxActivity");
-            Thread.Sleep(2500);
-            TypeLine("~/.termux/boot/start-duo-guard");
-            bool running = false;
-            for (int i = 0; i < 8 && !running; i++) { Thread.Sleep(1000); running = GuardRunning(); }
+            Thread.Sleep(2000);
+            TypeLine(TermuxHome + "/.termux/boot/start-duo-guard");
+            bool running = GuardStartedSince(since, 10);
             if (!running)
             {
-                Log("  (Eintippen in Termux hat nicht geklappt – starte den Wächter direkt)");
-                TermuxRun("~/.termux/boot/start-duo-guard", 30000);
-                for (int i = 0; i < 6 && !running; i++) { Thread.Sleep(1000); running = GuardRunning(); }
+                Log("  (Eintippen in Termux hat nicht geklappt – starte den Wächter direkt; er hat dann bis zum nächsten Neustart weniger Rechte)");
+                TermuxRun(TermuxHome + "/.termux/boot/start-duo-guard", 30000);
+                running = GuardStartedSince(since, 8);
             }
             Shell("input keyevent 3");
             return running;
@@ -2136,34 +2219,29 @@ namespace DroidSetup
             }
             PushToTermux(rish.Replace("RISH_APPLICATION_ID=\"PKG\"", "RISH_APPLICATION_ID=\"" + TermuxPkg + "\""), "rish", "700");
             PushFileToTermux(dex, "rish_shizuku.dex", "400"); // Android 14+ loads no writable dex
-            if (RishWorks()) { Log("  ✓ Termux darf Shizuku nutzen (rish)"); return true; }
 
-            Log("  Shizuku fragt am Handy, ob Termux zugreifen darf – DroidSetup tippt „Immer zulassen“ …");
-            Shell("input keyevent 224");
-            Shell("wm dismiss-keyguard");
-            var run = Task.Run(() => TermuxRun("timeout 40 ~/rish -c id", 60000));
-            var until = DateTime.Now.AddSeconds(35);
+            // rish in the Termux app (like the guard): the first time Shizuku asks whether Termux may use it.
+            Log("  Termux fragt Shizuku um Erlaubnis – DroidSetup tippt „Immer zulassen“ (sonst am Handy selbst tippen) …");
+            TermuxAppStart("rish-test", "timeout 45 " + TermuxHome + "/rish -c id");
             bool tapped = false;
-            while (!run.IsCompleted && !tapped && DateTime.Now < until)
+            string o = TermuxAppWait("rish-test", 60, () =>
             {
-                Thread.Sleep(800);
+                if (tapped) return;
                 var ui = Screen();
-                if (ui == null) continue;
+                if (ui == null) return;
                 var shizuku = ui.Where(n => n.Pkg == ShizukuPkg).ToList();
                 var allow = Node(shizuku, AllowAlwaysRx) ?? Node(shizuku, AllowRx);
                 if (allow != null) { Tap(allow); tapped = true; }
+            });
+            Shell("input keyevent 3");
+            bool ok = o != null && (o.Contains("uid=2000") || o.Contains("uid=0("));
+            if (ok) Log("  ✓ Termux darf Shizuku nutzen (rish)");
+            else
+            {
+                Log("  ✗ Shizuku hat Termux nicht freigegeben. Von Hand: in Termux ~/rish -c id eingeben und in Shizuku „Immer zulassen“ tippen.");
+                if (!string.IsNullOrEmpty(o)) Log("    rish: " + FirstLine(o));
             }
-            run.Wait(70000);
-            bool ok = RishWorks();
-            Log(ok ? "  ✓ Termux darf Shizuku nutzen (rish)"
-                   : "  ✗ Shizuku hat Termux nicht freigegeben. Von Hand: in Termux ~/rish -c id eingeben und in Shizuku „Immer zulassen“ tippen.");
             return ok;
-        }
-
-        bool RishWorks()
-        {
-            var o = TermuxRun("timeout 25 ~/rish -c id", 40000).Output;
-            return o.Contains("uid=2000") || o.Contains("uid=0(");
         }
 
         static string Resource(string name)
@@ -2175,18 +2253,18 @@ namespace DroidSetup
             }
         }
 
-        void PushToTermux(string content, string rel, string mode)
+        void PushToTermux(string content, string rel, string mode, bool quiet = false)
         {
             string local = Path.Combine(Cache, Path.GetFileName(rel));
             File.WriteAllText(local, content.Replace("\r\n", "\n"), new UTF8Encoding(false));
-            PushFileToTermux(local, rel, mode);
+            PushFileToTermux(local, rel, mode, quiet);
         }
 
         /// <summary>
         /// Copies a file into Termux's home: adb push to /data/local/tmp, then Termux (run-as) copies it to its own folder –
         /// with cp, or from the pipe where an Android version does not let apps read /data/local/tmp.
         /// </summary>
-        void PushFileToTermux(string local, string rel, string mode)
+        void PushFileToTermux(string local, string rel, string mode, bool quiet = false)
         {
             string tmp = "/data/local/tmp/droidsetup-" + Path.GetFileName(rel);
             string target = TermuxHome + "/" + rel;
@@ -2200,7 +2278,7 @@ namespace DroidSetup
             }
             Shell("rm -f " + tmp);
             bool ok = r.Ok && Shell("run-as " + TermuxPkg + " ls " + target).Ok;
-            Log((ok ? "  ✓ " : "  ✗ ") + "~/" + rel + (ok ? "" : " – " + FirstLine(r.Output)));
+            if (!ok || !quiet) Log((ok ? "  ✓ " : "  ✗ ") + "~/" + rel + (ok ? "" : " – " + FirstLine(r.Output)));
             if (!ok) throw new Exception("Datei ließ sich nicht nach Termux kopieren: ~/" + rel);
         }
 

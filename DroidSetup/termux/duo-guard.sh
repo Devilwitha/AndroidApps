@@ -16,6 +16,7 @@ RISH="${DUO_GUARD_RISH:-$HOME/rish}"
 LOG="${DUO_GUARD_LOG:-$HOME/duo-guard.log}"
 OFF="${DUO_GUARD_OFF:-$HOME/.duo-guard-off}"
 PIDFILE="${DUO_GUARD_PID:-$HOME/.duo-guard.pid}"
+ALIVE="${DUO_GUARD_ALIVE:-$HOME/.duo-guard.alive}"
 INTERVAL="${DUO_GUARD_INTERVAL:-60}"
 DUO=org.duofold.live
 A11Y=$DUO/$DUO.StandaloneService
@@ -119,19 +120,19 @@ trim_log() {
   fi
 }
 
-# Nur ein Wächter gleichzeitig.
-if [ -z "$DUO_GUARD_ONCE" ]; then
-  old=$(cat "$PIDFILE" 2>/dev/null)
-  if [ -n "$old" ] && [ "$old" != $$ ] && kill -0 "$old" 2>/dev/null; then
-    echo "Der Duo-Wächter läuft schon (PID $old)."
-    exit 0
-  fi
-  echo $$ > "$PIDFILE"
-fi
+# Nur ein Wächter gleichzeitig: der neueste trägt sich ein, ein älterer merkt das und beendet sich.
+# (Ein Signal an den alten ginge nicht immer – über run-as gestartete Prozesse dürfen die der App nicht beenden.)
+[ -z "$DUO_GUARD_ONCE" ] && echo $$ > "$PIDFILE"
 
 pip=0
 log "Duo-Wächter gestartet (PID $$, prüft alle ${INTERVAL}s)"
 while true; do
+  if [ -z "$DUO_GUARD_ONCE" ] && [ "$(cat "$PIDFILE" 2>/dev/null)" != "$$" ]; then
+    log "abgelöst von einem neu gestarteten Wächter (PID $(cat "$PIDFILE" 2>/dev/null)) – beende PID $$"
+    exit 0
+  fi
+  # Lebenszeichen für DroidSetup (Sekunden seit 1970).
+  date +%s > "$ALIVE"
   check
   trim_log
   [ -n "$DUO_GUARD_ONCE" ] && break
