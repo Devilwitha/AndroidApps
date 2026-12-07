@@ -1,0 +1,2 @@
+2026-12-07 17:36:22 Duo-Wächter gestartet (PID 9029, prüft alle 60s)
+2026-12-07 17:36:24 keine ADB-Verbindung (127.0.0.1:5999) und Shizuku nicht erreichbar – warte (am PC: DroidSetup Schritt 4 oder 7)

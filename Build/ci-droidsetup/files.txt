@@ -1,0 +1,4 @@
+-rwx------ 1 u0_a192 u0_a192 889 2026-12-07 17:32 /data/data/com.termux/files/home/rish
+-r-------- 1 u0_a192 u0_a192 59672 2026-12-07 17:32 /data/data/com.termux/files/home/rish_shizuku.dex
+-rwx------ 1 u0_a192 u0_a192 5657 2026-12-07 17:34 /data/data/com.termux/files/home/duo-guard.sh
+-rwx------ 1 u0_a192 u0_a192 334 2026-12-07 17:34 /data/data/com.termux/files/home/.termux/boot/start-duo-guard

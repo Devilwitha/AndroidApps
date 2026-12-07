@@ -1,0 +1,20 @@
+OK: Termux (GitHub) eingerichtet, run-as geht
+OK: adb und tmux in Termux installiert
+ro.adb.secure=0 service.adb.tcp.port=
+FEHLER: Termux bekommt keine ADB-Verbindung
+OK: Shizuku läuft (per ADB gestartet)
+rish: 1 file pushed, 0 skipped. 12.9 MB/s (889 bytes in 0.000s)
+rish_shizuku.dex: 1 file pushed, 0 skipped. 327.2 MB/s (59672 bytes in 0.000s)
+FEHLER: rish geht nicht ()
+DroidSetup/termux/duo-guard.sh: 1 file pushed, 0 skipped. 69.9 MB/s (5657 bytes in 0.000s)
+DroidSetup/termux/start-duo-guard: 1 file pushed, 0 skipped. 4.6 MB/s (334 bytes in 0.000s)
+OK: Skripte in Termux angelegt
+Warning: Activity not started, its current task has been brought to the front
+Eintippen hat nicht geklappt – Start über run-as
+OK: Wächter läuft (gestartet: run-as)
+FEHLER: Wächter hat nichts repariert: com.example/.Other / sleep_on_fold_key
+FEHLER: Liste der Bedienungshilfen: com.example/.Other
+FEHLER: Log ohne ADB-Verbindung
+FEHLER: zweite Runde hat die Bedienungshilfe nicht eingeschaltet
+FEHLER: ohne ADB über Shizuku: 2026-12-07 17:36:22 Duo-Wächter gestartet (PID 9029, prüft alle 60s) 2026-12-07 17:36:24 keine ADB-Verbindung (127.0.0.1:5999) und Shizuku nicht erreichbar – warte (am PC: DroidSetup Schritt 4 oder 7) 
+FEHLER: nach dem Neustart läuft kein Wächter (Termux:Boot)
