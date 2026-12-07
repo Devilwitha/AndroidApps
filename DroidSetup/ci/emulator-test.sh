@@ -145,11 +145,11 @@ unzip -p shizuku-base.apk assets/rish_shizuku.dex > rish_shizuku.dex
 push rish rish 700
 push rish_shizuku.dex rish_shizuku.dex 400
 tapped=""
-app_start rish-test "timeout 45 $TH/rish -c id"
+app_start rish-test "timeout 45 $TH/rish -c id < /dev/null"
 app_wait rish-test 60 '[ -z "$tapped" ] && { dump; if grep -q moe.shizuku.privileged.api "$OUT/ui.xml"; then shot 2-shizuku-frage; xy=$(centre "Allow all the time|Immer zulassen|Immer erlauben|Allow|Zulassen") && { A shell input tap $xy; tapped=1; }; fi; }' > "$OUT/rish-test.txt"
 if ! grep -qE 'uid=(2000|0)\(' "$OUT/rish-test.txt" && [ -n "$tapped" ]; then
   log "erster rish-Aufruf nach der Freigabe: $(tr '\n' ' ' < "$OUT/rish-test.txt" | cut -c1-100) – zweiter Aufruf"
-  app_start rish-test "timeout 30 $TH/rish -c id"
+  app_start rish-test "timeout 30 $TH/rish -c id < /dev/null"
   app_wait rish-test 45 > "$OUT/rish-test.txt"
 fi
 if grep -qE 'uid=(2000|0)\(' "$OUT/rish-test.txt"; then ok "Termux darf Shizuku nutzen (rish${tapped:+, Freigabe angetippt})"
@@ -158,7 +158,7 @@ A shell input keyevent 3
 
 # The guard needs rish while Termux is in the background (after a reboot nobody opens it): start, then Home.
 app_start rish-hinten "sleep 15
-timeout 30 $TH/rish -c id"
+timeout 30 $TH/rish -c id < /dev/null"
 A shell input keyevent 3
 app_wait rish-hinten 70 > "$OUT/rish-hinten.txt"
 if grep -qE 'uid=(2000|0)\(' "$OUT/rish-hinten.txt"; then ok "rish geht auch mit Termux im Hintergrund"
@@ -204,13 +204,15 @@ again=""
 for i in $(seq 1 80); do sleep 1; case ":$(setting secure enabled_accessibility_services):" in *":$DUO_A11Y:"*) again=1; break ;; esac; done
 [ -n "$again" ] && ok "nach $i s wieder eingeschaltet (prüft jede Minute)" || fail "zweite Runde hat die Bedienungshilfe nicht eingeschaltet"
 
-# Without ADB (as after a reboot) over Shizuku: pause the running guard, one round with a closed port, in the app.
+# Without ADB (as after a reboot) over Shizuku: pause the running guard, one round with a closed port, inside the
+# app but with Termux in the background (after a reboot nobody opens it).
 T "touch ~/.duo-guard-off" > /dev/null
 A shell settings put system fold_lock_behavior_setting sleep_on_fold_key
-app_start rish-runde "DUO_GUARD_ONCE=1 DUO_GUARD_DEVICE=127.0.0.1:5999 DUO_GUARD_LOG=$TH/rish-test.log DUO_GUARD_OFF=$TH/nicht-da DUO_GUARD_ALIVE=$TH/rish-test.alive $TH/duo-guard.sh"
-app_wait rish-runde 90 > "$OUT/rish-runde.txt"
+app_start rish-runde "sleep 15
+DUO_GUARD_ONCE=1 DUO_GUARD_DEVICE=127.0.0.1:5999 DUO_GUARD_LOG=$TH/rish-test.log DUO_GUARD_OFF=$TH/nicht-da DUO_GUARD_ALIVE=$TH/rish-test.alive $TH/duo-guard.sh"
 A shell input keyevent 3
-if grep -q "über Shizuku" "$OUT/rish-runde.txt" && [ "$(setting system fold_lock_behavior_setting)" = stay_awake_on_fold_key ]; then ok "ohne ADB: repariert über Shizuku (rish)"
+app_wait rish-runde 100 > "$OUT/rish-runde.txt"
+if grep -q "über Shizuku" "$OUT/rish-runde.txt" && [ "$(setting system fold_lock_behavior_setting)" = stay_awake_on_fold_key ]; then ok "ohne ADB, Termux im Hintergrund: repariert über Shizuku (rish)"
 else fail "ohne ADB über Shizuku: $(tr '\n' ' ' < "$OUT/rish-runde.txt" | cut -c1-300)"; fi
 T "rm -f ~/.duo-guard-off" > /dev/null
 

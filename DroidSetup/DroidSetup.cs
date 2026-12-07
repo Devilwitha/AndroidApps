@@ -2226,7 +2226,7 @@ namespace DroidSetup
 
             // rish in the Termux app (like the guard): the first time Shizuku asks whether Termux may use it.
             Log("  Termux fragt Shizuku um Erlaubnis – DroidSetup tippt „Immer zulassen“ (sonst am Handy selbst tippen) …");
-            TermuxAppStart("rish-test", "timeout 45 " + TermuxHome + "/rish -c id");
+            TermuxAppStart("rish-test", "timeout 45 " + TermuxHome + "/rish -c id < /dev/null");
             bool tapped = false;
             string o = TermuxAppWait("rish-test", 60, () =>
             {
@@ -2241,7 +2241,7 @@ namespace DroidSetup
             if (!ok && tapped)
             {
                 // The call that asked waits on after the permission; a new one goes through.
-                TermuxAppStart("rish-test", "timeout 30 " + TermuxHome + "/rish -c id");
+                TermuxAppStart("rish-test", "timeout 30 " + TermuxHome + "/rish -c id < /dev/null");
                 o = TermuxAppWait("rish-test", 45, null);
                 ok = o != null && (o.Contains("uid=2000") || o.Contains("uid=0("));
             }
@@ -2249,7 +2249,7 @@ namespace DroidSetup
             if (ok) Log("  ✓ Termux darf Shizuku nutzen (rish)");
             else
             {
-                Log("  ✗ Shizuku hat Termux nicht freigegeben. Von Hand: in Termux ~/rish -c id eingeben und in Shizuku „Immer zulassen“ tippen.");
+                Log("  ✗ Shizuku hat Termux nicht freigegeben. Von Hand: in Termux ~/rish eingeben, in Shizuku „Immer zulassen“ tippen, mit exit beenden.");
                 if (!string.IsNullOrEmpty(o)) Log("    rish: " + FirstLine(o));
             }
             return ok;
