@@ -12,7 +12,8 @@ Ein KI-Agent für Android, der wie Claude Code auf dem PC direkt auf dem Handy a
 - Tools: `list_directory`, `read_file`, `write_file`, `edit_file`, `create_directory`, `delete_path`, `move_path`, `copy_path`, `search_files`, `file_info`, `run_shell`, `read_logcat`, `device_info`, `list_apps`, `launch_app`, `open_intent`, `device_control` (Lautstärke, Helligkeit, Taschenlampe, Vibration, Zwischenablage), `http_request`
 - Bestätigung vor verändernden Aktionen (abschaltbar), „Immer erlauben“ pro Tool und Sitzung
 - Root-Modus: `su` für Shell-Befehle; Datei-Tools greifen bei fehlenden Rechten automatisch auf Root zurück
-- Stopp-Knopf und Neuer Chat; bei Ablehnung durch die Sicherheitsfilter springt automatisch ein Fallback-Modell ein
+- **Mehrere Chats** (☰ oben links): Jeder Chat wird gespeichert, auch über einen Neustart der App hinweg. In der Liste wechselst du zu einem älteren Chat und machst dort weiter; umbenennen und löschen geht über ⋮. Mit dem Claude-Abo setzt Claude Code die Sitzung des Chats fort (`--resume`). Kennt die Engine den Chat nicht mehr, etwa nach einem Neustart mit API-Key oder nach dem Wechsel der Anbindung, wird der bisherige Verlauf als Text mitgeschickt
+- Stopp-Knopf und Neuer Chat (+); bei Ablehnung durch die Sicherheitsfilter springt automatisch ein Fallback-Modell ein
 
 **Dateien**
 - Ordner durchsuchen, versteckte Dateien, Home und `/`

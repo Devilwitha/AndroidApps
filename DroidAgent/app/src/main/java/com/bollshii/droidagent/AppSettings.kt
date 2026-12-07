@@ -41,6 +41,11 @@ class AppSettings(context: Context) {
         get() = prefs.getString("remote_token", "") ?: ""
         set(v) = prefs.edit().putString("remote_token", v).apply()
 
+    /** The chat that was open last: shown again when the app starts. */
+    var lastChat: String
+        get() = prefs.getString("last_chat", "") ?: ""
+        set(v) = prefs.edit().putString("last_chat", v).apply()
+
     /** Set up enough to send requests. */
     fun ready(): Boolean = if (backend == BACKEND_API) apiKey.isNotBlank() else claudeCodeReady
 

@@ -21,7 +21,10 @@ import java.io.IOException
 import java.util.UUID
 import kotlin.coroutines.coroutineContext
 
-class ClaudeCodeError(message: String) : Exception(message)
+open class ClaudeCodeError(message: String) : Exception(message)
+
+/** Claude Code no longer has the saved conversation (e.g. reinstalled): the chat continues in a new session. */
+class ClaudeSessionLost : ClaudeCodeError("Claude Code kennt diesen Chat nicht mehr.")
 
 /**
  * Answers requests with Claude Code in Termux, signed in with the user's Claude plan (no API key, no credit).
@@ -45,11 +48,18 @@ class ClaudeCodeEngine(
     private val sessionApproved = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     private val toolNames = tools.defs.map { it.name }.toSet()
 
-    override fun reset() {
+    override fun reset() = restoreState(null)
+
+    /** Claude Code's session id: Claude Code keeps the conversation itself and continues it with --resume. */
+    override fun saveState(): Any? = sessionId
+
+    override fun restoreState(state: Any?) {
         endProcess(kill = false)
-        sessionId = null
+        sessionId = state as? String
         sessionApproved.clear()
     }
+
+    override fun hasContext(): Boolean = sessionId != null
 
     override fun approveForSession(toolName: String) {
         sessionApproved += toolName
@@ -78,6 +88,10 @@ class ClaudeCodeEngine(
                     break
                 }
                 endProcess(kill = true)
+                if (sessionId != null && parser.strayText().contains("No conversation found")) {
+                    sessionId = null
+                    throw ClaudeSessionLost()
+                }
                 // Ended between two requests (e.g. Termux was closed): start again once and resend.
                 if (parser.events == 0 && parser.strayText().isEmpty() && !restarted) {
                     restarted = true

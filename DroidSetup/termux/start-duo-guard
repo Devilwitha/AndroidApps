@@ -1,0 +1,6 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Startet den Duo-Wächter nach jedem Hochfahren (Termux:Boot) – von DroidSetup erstellt.
+# Die Wake-Lock hält Termux im Vordergrund, damit Android den Wächter nicht beendet.
+termux-wake-lock
+tmux kill-session -t duo-guard 2>/dev/null
+tmux new-session -d -s duo-guard "$HOME/duo-guard.sh"

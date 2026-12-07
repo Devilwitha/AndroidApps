@@ -50,10 +50,17 @@ class AgentEngine(private val tools: AgentTools, private val settings: AppSettin
     /** Tool approvals the user granted "for this session". */
     private val sessionApproved = mutableSetOf<String>()
 
-    override fun reset() {
+    override fun reset() = restoreState(null)
+
+    override fun saveState(): Any = history.toList()
+
+    override fun restoreState(state: Any?) {
         history.clear()
+        (state as? List<*>)?.filterIsInstance<BetaMessageParam>()?.let { history += it }
         sessionApproved.clear()
     }
+
+    override fun hasContext(): Boolean = history.isNotEmpty()
 
     override fun approveForSession(toolName: String) {
         sessionApproved += toolName

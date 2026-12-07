@@ -2,3 +2,4 @@
 * text=auto
 *.apk binary
 *.sh text eol=lf
+DroidSetup/termux/* text eol=lf

@@ -14,6 +14,15 @@ interface ChatEngine {
     /** Starts a new conversation. */
     fun reset()
 
+    /** What the engine remembers of the current conversation (opaque), to come back to it after switching chats. */
+    fun saveState(): Any?
+
+    /** Continues a conversation from [saveState] (null = a new one). Approvals "for this session" start empty. */
+    fun restoreState(state: Any?)
+
+    /** The engine knows the conversation so far (otherwise the chat's text is sent along with the next request). */
+    fun hasContext(): Boolean
+
     fun approveForSession(toolName: String)
 
     /** Stops the running request right away. */

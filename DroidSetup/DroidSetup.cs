@@ -1,6 +1,7 @@
 // DroidSetup – Windows tool for the apps in this repository.
-// Gets ADB, connects the phone (USB or Wi-Fi), installs DroidAgent, DroidIsland and Termux, grants the
-// rights that only ADB can give, sets up Termux + local ADB for DroidAgent and offers a small ADB terminal.
+// Gets ADB, connects the phone (USB or Wi-Fi), installs DroidAgent, DroidIsland, DroidLink, DroidPlay and Termux,
+// grants the rights that only ADB can give, sets up Termux + local ADB for DroidAgent, Duo Fold Live with its
+// guard in Termux, fetches DroidLink.exe for the PC and offers a small ADB terminal.
 //
 // Written for the C# 5 compiler of the .NET Framework (csc.exe, part of every Windows 10/11), so it runs
 // without installing anything. Build: build.cmd (locally) or the GitHub workflow build-droidsetup.yml.
@@ -23,7 +24,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("DroidSetup")]
-[assembly: AssemblyDescription("Installiert und richtet DroidAgent, DroidIsland und Termux per ADB ein")]
+[assembly: AssemblyDescription("Installiert und richtet DroidAgent, DroidIsland, DroidLink, DroidPlay, Termux und Duo Fold Live per ADB ein")]
 [assembly: AssemblyCompany("Bollshii")]
 [assembly: AssemblyProduct("DroidSetup")]
 [assembly: AssemblyCopyright("Bollshii 2026")]
@@ -412,13 +413,18 @@ namespace DroidSetup
         const string DuoPkg = "org.duofold.live";
         const string DuoA11y = DuoPkg + "/" + DuoPkg + ".StandaloneService";
         const string ShizukuPkg = "moe.shizuku.privileged.api";
+        const string LinkPkg = "com.bollshii.droidlink";
+        const string LinkA11y = LinkPkg + "/" + LinkPkg + ".ControlService";
+        const string PlayPkg = "com.bollshii.droidplay";
+        const string BootPkg = "com.termux.boot";
 
         readonly Adb adb;
         readonly RichTextBox log = new RichTextBox();
         readonly ComboBox devices = new ComboBox();
         readonly Label status = new Label();
         readonly TextBox pairAddr = new TextBox(), pairCode = new TextBox(), connectAddr = new TextBox();
-        readonly CheckBox chkAgent = new CheckBox(), chkIsland = new CheckBox(), chkTermux = new CheckBox(), chkTermuxApi = new CheckBox();
+        readonly CheckBox chkAgent = new CheckBox(), chkIsland = new CheckBox(), chkLink = new CheckBox(), chkPlay = new CheckBox(),
+            chkTermux = new CheckBox(), chkTermuxApi = new CheckBox();
         readonly RadioButton srcFolder = new RadioButton(), srcGithub = new RadioButton();
         readonly TextBox folder = new TextBox(), token = new TextBox(), command = new TextBox();
         readonly List<Control> actions = new List<Control>();
@@ -533,9 +539,11 @@ namespace DroidSetup
             var apps = Row();
             chkAgent.Text = "DroidAgent"; chkAgent.Checked = true;
             chkIsland.Text = "DroidIsland"; chkIsland.Checked = true;
+            chkLink.Text = "DroidLink"; chkLink.Checked = true;
+            chkPlay.Text = "DroidPlay";
             chkTermux.Text = "Termux"; chkTermux.Checked = true;
             chkTermuxApi.Text = "Termux:API (optional)";
-            foreach (var c in new[] { chkAgent, chkIsland, chkTermux, chkTermuxApi }) { c.AutoSize = true; c.Margin = new Padding(3, 6, 12, 3); apps.Controls.Add(c); }
+            foreach (var c in new[] { chkAgent, chkIsland, chkLink, chkPlay, chkTermux, chkTermuxApi }) { c.AutoSize = true; c.Margin = new Padding(3, 6, 12, 3); apps.Controls.Add(c); }
             col.Controls.Add(Lbl("Apps:"));
             col.Controls.Add(apps);
 
@@ -571,28 +579,31 @@ namespace DroidSetup
             srcFolder.Checked = haveLocal;
             srcGithub.Checked = !haveLocal || Program.EmbeddedToken.Length > 0;
             srcFolder.Checked = !srcGithub.Checked;
-            col.Controls.Add(Hint("Termux kommt immer direkt von GitHub (termux/termux-app). Für DroidAgent/DroidIsland von GitHub braucht es einen Token, " +
+            col.Controls.Add(Hint("Termux kommt immer direkt von GitHub (termux/termux-app). Für die eigenen Apps (DroidAgent, DroidIsland, DroidLink, DroidPlay) von GitHub braucht es einen Token, " +
                 "solange das Repo privat ist – in den GitHub-Builds ist er eingebaut. Ein eigener Token (Fine-grained, nur dieses Repo, Contents: Read-only) hat Vorrang und wird verschlüsselt nur auf diesem PC gespeichert."));
 
             var buttons = Row();
             buttons.Controls.Add(Btn("1. Apps installieren", () => Busy("Installieren", InstallSelected)));
             buttons.Controls.Add(Btn("2. DroidAgent-Rechte erteilen", () => Busy("DroidAgent-Rechte", GrantAgent)));
-            buttons.Controls.Add(Btn("3. DroidIsland aktivieren", () => Busy("DroidIsland", ActivateIsland)));
+            buttons.Controls.Add(Btn("3. DroidIsland + DroidLink aktivieren", () => Busy("Aktivieren", ActivateApps)));
             buttons.Controls.Add(Btn("4. Termux + ADB für DroidAgent", () => Busy("Termux", SetupTermux)));
             col.Controls.Add(buttons);
             var extra = Row();
             extra.Controls.Add(Btn("5. Live-Scharnier für DroidIsland (Galaxy Z Fold)", () => Busy("Live-Scharnier", SetupHinge)));
             extra.Controls.Add(Btn("6. Duo Fold Live + Shizuku (Original-Animation)", () => Busy("Duo Fold Live", SetupDuo)));
+            extra.Controls.Add(Btn("7. Duo-Wächter in Termux", () => Busy("Duo-Wächter", SetupDuoGuard)));
             col.Controls.Add(extra);
             var all = Row();
             var allBtn = Btn("Alles einrichten (1–4)", () => Busy("Alles einrichten", SetupAll));
             allBtn.Font = new Font(Font, FontStyle.Bold);
             all.Controls.Add(allBtn);
             all.Controls.Add(Btn("Nach Updates suchen (DroidSetup + Apps)", () => Busy("Updates", CheckUpdates)));
+            all.Controls.Add(Btn("DroidLink.exe für den PC laden", () => Busy("DroidLink.exe", DownloadLinkExe)));
             col.Controls.Add(all);
             col.Controls.Add(Hint("2: Logs aller Apps, Systemeinstellungen, dumpsys, Nutzungsdaten, Mikrofon, Benachrichtigungen, Termux-Steuerung, " +
-                "„Eingeschränkte Einstellungen“ freischalten, Akku-Optimierung aus.   3: Bedienungshilfe und Benachrichtigungszugriff direkt einschalten " +
-                "(umgeht die Sperre für Apps aus APK-Dateien).   4: Termux erlaubt externe Befehle, installiert adb und verbindet sich lokal mit dem Handy – " +
+                "„Eingeschränkte Einstellungen“ freischalten, Akku-Optimierung aus.   3: DroidIsland: Bedienungshilfe und Benachrichtigungszugriff direkt einschalten " +
+                "(umgeht die Sperre für Apps aus APK-Dateien); DroidLink: Bedienungshilfe für die Steuerung vom PC, Bildschirmübertragung ohne Nachfrage, " +
+                "Drahtloses Debugging aus der App schaltbar.   4: Termux erlaubt externe Befehle, installiert adb und verbindet sich lokal mit dem Handy – " +
                 "danach kann DroidAgent das Handy ohne PC bedienen (bis zum nächsten Neustart; danach Schritt 4 erneut).   " +
                 "5: setzt Samsungs interaktiven Fold-Hintergrund (liefert den Scharnierwinkel) und startet den Helfer, damit die Island " +
                 "beim Auf- und Zuklappen live mitläuft (bis zum nächsten Neustart; danach Schritt 5 erneut). Nicht Teil von „Alles einrichten“, " +
@@ -600,7 +611,11 @@ namespace DroidSetup
                 "6: installiert Duo Fold Live (github.com/joeconsorti/duo-fold-live) und Shizuku, startet Shizuku per ADB, gibt Duo die Shizuku-Freigabe " +
                 "und alle Rechte und tippt Duos Einrichtung am Handy durch (der Zustimmung stimmst du hier am PC zu; Handy entsperrt lassen). Danach koppelt es " +
                 "Shizuku mit „Kabelloses Debugging“ – dann startet Shizuku nach jedem Neustart von selbst, sobald das Handy im WLAN ist. " +
-                "DroidIsland zeigt dann keine eigene Klapp-Animation mehr."));
+                "DroidIsland zeigt dann keine eigene Klapp-Animation mehr. Zum Schluss folgt Schritt 7.   " +
+                "7: legt in Termux den Duo-Wächter an (~/duo-guard.sh, startet nach jedem Hochfahren über Termux:Boot): Er prüft jede Minute Shizuku, " +
+                "Duos Bedienungshilfe (auch nach einem Absturz), „Beim Zuklappen wach bleiben“ und Duos Akku-Ausnahme und repariert sie – über ADB " +
+                "oder, nach einem Neustart, über Shizuku (rish). Pausieren: in Termux touch ~/.duo-guard-off · Log: ~/duo-guard.log.   " +
+                "DroidLink.exe: lädt das PC-Programm von DroidLink neben DroidSetup.exe (Handy-Bildschirm am PC, Steuerung mit Maus, Tastatur und Controller)."));
 
             page.Controls.Add(col);
             return page;
@@ -898,7 +913,7 @@ namespace DroidSetup
             string tok = Tok();
             Store.Token = Ui(() => token.Text.Trim());
             var outdated = new List<string>();
-            foreach (var app in new[] { new[] { "DroidAgent", AgentPkg }, new[] { "DroidIsland", IslandPkg } })
+            foreach (var app in new[] { new[] { "DroidAgent", AgentPkg }, new[] { "DroidIsland", IslandPkg }, new[] { "DroidLink", LinkPkg }, new[] { "DroidPlay", PlayPkg } })
             {
                 int have = InstalledBuild(app[1]);
                 Net.Asset a;
@@ -923,6 +938,7 @@ namespace DroidSetup
             InstallSelected();
             if (Installed(AgentPkg)) GrantAgent();
             if (Installed(IslandPkg)) ActivateIsland();
+            if (Installed(LinkPkg)) ActivateLink();
             if (Ui(() => chkTermux.Checked)) SetupTermux();
             Log("✓ Fertig. DroidAgent öffnen, API-Key eintragen und unter Einstellungen → Termux & ADB „Verbindung testen“.");
         }
@@ -950,9 +966,9 @@ namespace DroidSetup
             string dir = Ui(() => folder.Text.Trim());
             string tok = Tok();
             Store.Token = Ui(() => token.Text.Trim());
-            if (label == "Termux" || label == "Termux:API")
+            if (label == "Termux" || label == "Termux:API" || label == "Termux:Boot")
             {
-                string localName = label == "Termux" ? "termux-app" : "termux-api";
+                string localName = label == "Termux" ? "termux-app" : label == "Termux:API" ? "termux-api" : "termux-boot";
                 if (!fromGithub && Directory.Exists(dir))
                 {
                     var local = Directory.GetFiles(dir, localName + "*.apk").FirstOrDefault();
@@ -965,7 +981,8 @@ namespace DroidSetup
                     try { a = Net.LatestPublic("termux/termux-app", n => n.Contains("github") && n.EndsWith("_" + abi + ".apk")); }
                     catch { a = Net.LatestPublic("termux/termux-app", n => n.Contains("github") && n.EndsWith("_universal.apk")); }
                 }
-                else a = Net.LatestPublic("termux/termux-api", n => n.EndsWith(".apk") && n.Contains("github"));
+                // The GitHub builds of the plugins are signed like Termux from GitHub (otherwise Android refuses them).
+                else a = Net.LatestPublic(label == "Termux:API" ? "termux/termux-api" : "termux/termux-boot", n => n.EndsWith(".apk") && n.Contains("github"));
                 string file = Path.Combine(Cache, a.Name);
                 Log("  Lade " + a.Name + " (" + a.Release + ") …");
                 Net.Download(a.BrowserUrl, file, null, null, p => Log("    " + p + " %"));
@@ -1049,12 +1066,15 @@ namespace DroidSetup
         {
             NeedDevice();
             bool agent = Ui(() => chkAgent.Checked), island = Ui(() => chkIsland.Checked), termux = Ui(() => chkTermux.Checked), api = Ui(() => chkTermuxApi.Checked);
-            if (!agent && !island && !termux && !api) throw new Exception("Keine App ausgewählt.");
+            bool link = Ui(() => chkLink.Checked), play = Ui(() => chkPlay.Checked);
+            if (!agent && !island && !link && !play && !termux && !api) throw new Exception("Keine App ausgewählt.");
             // Termux first, so DroidAgent's install can already grant the Termux permission.
             if (termux) Install("Termux");
             if (api) Install("Termux:API");
             if (agent) Install("DroidAgent");
             if (island) Install("DroidIsland");
+            if (link) Install("DroidLink");
+            if (play) Install("DroidPlay");
         }
 
         void GrantAgent()
@@ -1094,6 +1114,65 @@ namespace DroidSetup
             Step("Benachrichtigungszugriff", "cmd notification allow_listener " + IslandListener);
             Step("Akku-Optimierung aus", "dumpsys deviceidle whitelist +" + IslandPkg);
             Log("  Die Island sollte jetzt oben am Bildschirm erscheinen.");
+        }
+
+        /// <summary>Step 3: DroidIsland and DroidLink, whichever is installed.</summary>
+        void ActivateApps()
+        {
+            NeedDevice();
+            bool island = Installed(IslandPkg), link = Installed(LinkPkg);
+            if (!island && !link) throw new Exception("Weder DroidIsland noch DroidLink ist installiert – erst Schritt 1.");
+            if (island) ActivateIsland(); else Log("  – DroidIsland nicht installiert");
+            if (link) ActivateLink(); else Log("  – DroidLink nicht installiert");
+        }
+
+        /// <summary>What DroidLink.exe's "App einrichten" does: control from the PC without prompts on the phone.</summary>
+        void ActivateLink()
+        {
+            NeedDevice();
+            if (!Installed(LinkPkg)) throw new Exception("DroidLink ist nicht installiert.");
+            Log("» DroidLink einrichten");
+            string p = LinkPkg;
+            Step("Eingeschränkte Einstellungen freigeben", "appops set " + p + " ACCESS_RESTRICTED_SETTINGS allow");
+            Step("Bildschirmübertragung ohne Nachfrage", "appops set " + p + " PROJECT_MEDIA allow");
+            Step("Drahtloses Debugging aus der App schalten", "pm grant " + p + " android.permission.WRITE_SECURE_SETTINGS");
+            Step("Benachrichtigungen", "pm grant " + p + " android.permission.POST_NOTIFICATIONS");
+            EnableA11y(LinkA11y, "DroidLink");
+            Step("Akku-Optimierung aus", "dumpsys deviceidle whitelist +" + p);
+            Log("  Am PC: DroidLink.exe starten (Knopf „DroidLink.exe für den PC laden“) → „Suchen“ → verbinden.");
+        }
+
+        /// <summary>Puts the newest DroidLink.exe next to DroidSetup.exe (or on the desktop) and offers to start it.</summary>
+        void DownloadLinkExe()
+        {
+            Log("» DroidLink.exe für den PC");
+            string tok = Tok();
+            var a = Net.LatestOwn("droidlink", "DroidLink.exe", tok);
+            string tmp = Path.Combine(Cache, "DroidLink.exe");
+            Log("  Lade " + a.Release + " von GitHub …");
+            Net.Download(a.ApiUrl, tmp, tok, "application/octet-stream", p => Log("    " + p + " %"));
+            if (new FileInfo(tmp).Length < 10000) throw new Exception("Download unvollständig.");
+            string target = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DroidLink.exe");
+            try
+            {
+                File.Copy(tmp, target, true);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                target = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "DroidLink.exe");
+                File.Copy(tmp, target, true);
+            }
+            catch (IOException)
+            {
+                Log("  ✗ DroidLink.exe läuft gerade – erst schließen, dann noch einmal laden. (Sie aktualisiert sich auch selbst.)");
+                return;
+            }
+            Log("  ✓ " + target);
+            if (adb.Exe != null && serial != null && !Installed(LinkPkg))
+                Log("  Tipp: Die DroidLink-App fehlt noch auf dem Handy – oben „DroidLink“ anhaken und Schritt 1 + 3.");
+            if (Ui(() => MessageBox.Show(this, "DroidLink.exe liegt jetzt hier:\n" + target + "\n\nJetzt starten?", "DroidLink",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes))
+                Process.Start(target);
         }
 
         /// <summary>
@@ -1199,6 +1278,11 @@ namespace DroidSetup
                        : "  ✗ Shizuku-Autostart noch nicht eingerichtet – bis dahin nach einem Neustart Schritt 6 wiederholen.");
             Log("  DroidIsland erkennt Duo Fold Live und lässt dann nur noch die Island gleiten.");
             Log("  Tipp: Samsung legt selten genutzte Apps schlafen. Einstellungen → Akku → Hintergrundnutzungslimits → „Nie schlafende Apps“ → Shizuku und Duo Fold Live hinzufügen.");
+            if (duo)
+            {
+                try { SetupDuoGuard(); }
+                catch (Exception e) { Log("✗ Duo-Wächter: " + e.Message + " – Schritt 7 später wiederholen."); }
+            }
             if (paired && Ui(() => MessageBox.Show(this, "Shizuku ist gekoppelt und soll nach jedem Neustart von selbst starten.\n\n" +
                     "Jetzt einmal neu starten und prüfen, ob das klappt? Dauert etwa 2 Minuten – das Handy danach entsperren und das Kabel stecken lassen.",
                     "Neustart-Test", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes))
@@ -1609,6 +1693,13 @@ namespace DroidSetup
             if (up)
             {
                 Log("  ✓ Shizuku ist nach dem Neustart von selbst gestartet – die Verbindung steht ab jetzt auch nach Neustarts.");
+                if (GuardInstalled())
+                {
+                    bool guard = false;
+                    for (int i = 0; i < 30 && !guard; i++) { Thread.Sleep(2000); guard = GuardRunning(); }
+                    Log(guard ? "  ✓ Der Duo-Wächter ist nach dem Neustart von selbst gestartet (Termux:Boot)."
+                              : "  ✗ Der Duo-Wächter läuft nach dem Neustart nicht – Termux:Boot einmal öffnen und Schritt 7 wiederholen.");
+                }
                 return;
             }
             Log("  ✗ Shizuku ist nach dem Neustart nicht von selbst gestartet. Mögliche Gründe: Handy beim Hochfahren nicht im (erlaubten) WLAN,");
@@ -1829,24 +1920,40 @@ namespace DroidSetup
         {
             NeedDevice();
             Log("» Termux + ADB für DroidAgent");
-            if (!Installed(TermuxPkg))
-            {
-                Install("Termux");
-                if (!Installed(TermuxPkg)) throw new Exception("Termux konnte nicht installiert werden.");
-            }
+            EnsureTermuxInstalled();
             if (Installed(AgentPkg)) GrantTermuxPermission();
             else Log("  – DroidAgent nicht installiert");
-            Step("Termux: Akku-Optimierung aus", "dumpsys deviceidle whitelist +" + TermuxPkg);
-
-            Log("  Starte Termux …");
-            Shell("input keyevent 224"); // wake up
-            Shell("am start -n com.termux/.app.TermuxActivity");
-            bool runAs = Shell("run-as " + TermuxPkg + " id").Output.Contains("uid=");
-            if (!runAs)
+            if (!TermuxRunAs())
             {
                 SetupTermuxByTyping();
                 return;
             }
+
+            var props = TermuxRun("mkdir -p ~/.termux && (grep -q ^allow-external-apps ~/.termux/termux.properties 2>/dev/null || echo allow-external-apps=true >> ~/.termux/termux.properties) && grep allow-external-apps ~/.termux/termux.properties");
+            Log((props.Output.Contains("allow-external-apps=true") ? "  ✓ " : "  ✗ ") + "Termux erlaubt Befehle von DroidAgent" + (props.Ok ? "" : " – " + FirstLine(props.Output)));
+
+            if (!TermuxPackage("adb", "android-tools", "adb")) return;
+            if (TermuxAdb()) Log("  Fertig. In DroidAgent → Einstellungen → Termux & ADB „Verbindung testen“.");
+            Log("  Hinweis: Nach einem Neustart des Handys ist Port 5555 wieder zu – dann hier Schritt 4 erneut ausführen.");
+            // Switching to port 5555 restarts adbd, which also ends a guard that was started through it.
+            if (GuardInstalled() && !GuardRunning()) StartGuard();
+        }
+
+        void EnsureTermuxInstalled()
+        {
+            if (Installed(TermuxPkg)) return;
+            Install("Termux");
+            if (!Installed(TermuxPkg)) throw new Exception("Termux konnte nicht installiert werden.");
+        }
+
+        /// <summary>Opens Termux and waits for its first-run setup. False for builds without run-as (F-Droid / Play).</summary>
+        bool TermuxRunAs()
+        {
+            Step("Termux: Akku-Optimierung aus", "dumpsys deviceidle whitelist +" + TermuxPkg);
+            Log("  Starte Termux …");
+            Shell("input keyevent 224"); // wake up
+            Shell("am start -n com.termux/.app.TermuxActivity");
+            if (!Shell("run-as " + TermuxPkg + " id").Output.Contains("uid=")) return false;
             Log("  Warte, bis Termux die Ersteinrichtung abgeschlossen hat …");
             bool ready = false;
             for (int i = 0; i < 120 && !ready; i++)
@@ -1854,25 +1961,44 @@ namespace DroidSetup
                 ready = Shell("run-as " + TermuxPkg + " ls " + TermuxPrefix + "/bin/apt").Ok;
                 if (!ready) Thread.Sleep(1000);
             }
-            if (!ready) throw new Exception("Termux hat die Ersteinrichtung nicht abgeschlossen. Termux am Handy öffnen, warten bis die Eingabezeile erscheint, dann Schritt 4 wiederholen.");
+            if (!ready) throw new Exception("Termux hat die Ersteinrichtung nicht abgeschlossen. Termux am Handy öffnen, warten bis die Eingabezeile erscheint, dann den Schritt wiederholen.");
+            return true;
+        }
 
-            var props = TermuxRun("mkdir -p ~/.termux && (grep -q ^allow-external-apps ~/.termux/termux.properties 2>/dev/null || echo allow-external-apps=true >> ~/.termux/termux.properties) && grep allow-external-apps ~/.termux/termux.properties");
-            Log((props.Output.Contains("allow-external-apps=true") ? "  ✓ " : "  ✗ ") + "Termux erlaubt Befehle von DroidAgent" + (props.Ok ? "" : " – " + FirstLine(props.Output)));
-
-            if (!TermuxRun("command -v adb").Ok)
+        /// <summary>Installs a Termux package unless its command is there already.</summary>
+        bool TermuxPackage(string command, string package, string what)
+        {
+            if (!TermuxRun("command -v " + command).Ok)
             {
-                Log("  Installiere adb in Termux (android-tools, dauert 1–3 Minuten) …");
-                var inst = TermuxRun("apt-get update -q && apt-get install -y -q -o Dpkg::Options::=--force-confnew android-tools", 900000);
-                if (!TermuxRun("command -v adb").Ok)
+                Log("  Installiere " + what + " in Termux (" + package + ", dauert 1–3 Minuten) …");
+                var inst = TermuxRun("apt-get update -q && apt-get install -y -q -o Dpkg::Options::=--force-confnew " + package, 900000);
+                if (!TermuxRun("command -v " + command).Ok)
                 {
                     Log("  ✗ Installation fehlgeschlagen:");
                     Log(string.Join("\n", inst.Output.Split('\n').Reverse().Take(12).Reverse()));
-                    Log("    Von Hand in Termux: pkg install -y android-tools");
-                    return;
+                    Log("    Von Hand in Termux: pkg install -y " + package);
+                    return false;
                 }
             }
-            Log("  ✓ adb ist in Termux installiert");
+            Log("  ✓ " + what + " ist in Termux installiert");
+            return true;
+        }
 
+        bool TermuxAdbConnected()
+        {
+            var d = TermuxRun("adb connect 127.0.0.1:5555 >/dev/null 2>&1; adb devices", 20000).Output;
+            return d.Split('\n').Any(l => l.StartsWith("127.0.0.1:5555") && l.TrimEnd().EndsWith("device"));
+        }
+
+        /// <summary>Termux's adb connects to the phone itself (port 5555, open until the next reboot).</summary>
+        bool TermuxAdb()
+        {
+            TermuxRun("adb start-server >/dev/null 2>&1", 30000);
+            if (TermuxAdbConnected())
+            {
+                Log("  ✓ Termux ist schon mit ADB verbunden (Port 5555)");
+                return true;
+            }
             Log("  Schalte ADB über TCP (Port 5555) ein …");
             LogResult(adb.Run(S() + "tcpip 5555", 30000));
             Thread.Sleep(3000);
@@ -1880,25 +2006,202 @@ namespace DroidSetup
 
             Log("  Termux verbindet sich mit dem Handy – jetzt am Handy bei „USB-Debugging zulassen?“");
             Log("  „Immer zulassen“ ankreuzen und „Zulassen“ tippen.");
-            TermuxRun("adb start-server >/dev/null 2>&1; adb connect 127.0.0.1:5555", 30000);
             bool connected = false;
             for (int i = 0; i < 45 && !connected; i++)
             {
-                Thread.Sleep(2000);
-                var d = TermuxRun("adb connect 127.0.0.1:5555 >/dev/null 2>&1; adb devices", 20000).Output;
-                connected = d.Split('\n').Any(l => l.StartsWith("127.0.0.1:5555") && l.TrimEnd().EndsWith("device"));
+                connected = TermuxAdbConnected();
+                if (!connected) Thread.Sleep(2000);
             }
             if (connected)
             {
                 var who = TermuxRun("adb -s 127.0.0.1:5555 shell id -un", 20000).Output.Trim();
                 Log("  ✓ Termux hat ADB-Rechte (Benutzer: " + who + ")");
-                Log("  Fertig. In DroidAgent → Einstellungen → Termux & ADB „Verbindung testen“.");
             }
-            else
+            else Log("  ✗ Termux ist nicht mit ADB verbunden. Wurde die Abfrage am Handy bestätigt? Den Schritt einfach wiederholen.");
+            return connected;
+        }
+
+        // ---------------------------------------------------------------- Duo-Wächter (step 7)
+
+        /// <summary>
+        /// The guard for Duo Fold Live in Termux: ~/duo-guard.sh (embedded from termux/duo-guard.sh), started by Termux:Boot
+        /// after every boot. Every minute it repairs Shizuku, Duo's accessibility service (also after a crash), "stay
+        /// awake on fold" and Duo's battery exemption – with ADB (port 5555) or, after a reboot, with Shizuku (rish).
+        /// </summary>
+        void SetupDuoGuard()
+        {
+            NeedDevice();
+            Log("» Duo-Wächter in Termux");
+            if (!Installed(DuoPkg)) throw new Exception("Duo Fold Live ist nicht installiert – erst Schritt 6.");
+            EnsureTermuxInstalled();
+            if (!TermuxRunAs())
+                throw new Exception("Der Wächter braucht Termux von GitHub (die Version, die DroidSetup installiert). Termux deinstallieren und über Schritt 1 neu installieren.");
+            if (!TermuxPackage("adb", "android-tools", "adb") || !TermuxPackage("tmux", "tmux", "tmux")) return;
+
+            if (!Installed(BootPkg)) Install("Termux:Boot");
+            if (Installed(BootPkg))
             {
-                Log("  ✗ Termux ist nicht mit ADB verbunden. Wurde die Abfrage am Handy bestätigt? Schritt 4 einfach wiederholen.");
+                // Termux:Boot runs ~/.termux/boot/* after every boot, once it was opened a single time.
+                Shell("monkey -p " + BootPkg + " -c android.intent.category.LAUNCHER 1");
+                Thread.Sleep(2500);
+                KeepAlive(BootPkg, "Termux:Boot");
             }
-            Log("  Hinweis: Nach einem Neustart des Handys ist Port 5555 wieder zu – dann hier Schritt 4 erneut ausführen.");
+            else Log("  ✗ Termux:Boot fehlt – der Wächter startet dann nach einem Neustart nicht von selbst.");
+
+            Log("  Einstellungen:");
+            KeepAlive(TermuxPkg, "Termux");
+            KeepAlive(DuoPkg, "Duo");
+            Step("Beim Zuklappen bleiben Apps wach", "settings put system fold_lock_behavior_setting stay_awake_on_fold_key");
+            Step("Duo: „Eingeschränkte Einstellungen“ freigeben", "appops set " + DuoPkg + " ACCESS_RESTRICTED_SETTINGS allow");
+            EnableA11y(DuoA11y, "Duo");
+
+            Log("  Rechte für den Wächter:");
+            TermuxAdb();
+            bool viaShizuku = false;
+            if (ShizukuRunning()) viaShizuku = SetupRish();
+            else Log("  – Shizuku läuft nicht (Schritt 6 richtet es ein) – nach einem Neustart hat der Wächter dann keine Rechte.");
+
+            Log("  Skripte:");
+            PushToTermux(Resource("duo-guard.sh"), "duo-guard.sh", "700");
+            PushToTermux(Resource("start-duo-guard"), ".termux/boot/start-duo-guard", "700");
+            bool running = StartGuard();
+            Thread.Sleep(4000);
+            foreach (var line in TermuxRun("tail -n 5 ~/duo-guard.log 2>/dev/null").Output.Split('\n').Select(x => x.TrimEnd()).Where(x => x.Length > 0))
+                Log("    " + line);
+
+            Log("  Ergebnis:");
+            Log(running ? "  ✓ Der Duo-Wächter läuft und startet nach jedem Hochfahren von selbst (Termux:Boot)."
+                        : "  ✗ Der Duo-Wächter läuft nicht – in Termux ~/.termux/boot/start-duo-guard eingeben oder Schritt 7 wiederholen.");
+            Log(viaShizuku ? "  ✓ Nach einem Neustart arbeitet er über Shizuku weiter – ohne PC."
+                           : "  ✗ Ohne Shizuku-Freigabe für Termux braucht er nach jedem Neustart ADB (Schritt 4 oder 7 am PC).");
+            Log("  In Termux: pausieren touch ~/.duo-guard-off · fortsetzen rm ~/.duo-guard-off · Log ~/duo-guard.log · live tmux attach -t duo-guard");
+        }
+
+        bool GuardInstalled()
+        {
+            return Shell("run-as " + TermuxPkg + " ls " + TermuxHome + "/duo-guard.sh").Ok;
+        }
+
+        bool GuardRunning()
+        {
+            return TermuxRun("kill -0 $(cat ~/.duo-guard.pid 2>/dev/null) 2>/dev/null && echo LAEUFT", 20000).Output.Contains("LAEUFT");
+        }
+
+        /// <summary>
+        /// Starts the guard inside the Termux app (typed into its terminal), so it lives in Termux and keeps running when
+        /// adbd restarts; if typing does not work (locked phone) it starts through run-as instead.
+        /// </summary>
+        bool StartGuard()
+        {
+            TermuxRun("kill $(cat ~/.duo-guard.pid 2>/dev/null) 2>/dev/null; tmux kill-session -t duo-guard 2>/dev/null; true", 20000);
+            Shell("input keyevent 224");
+            Shell("wm dismiss-keyguard");
+            Shell("am start -n com.termux/.app.TermuxActivity");
+            Thread.Sleep(2500);
+            TypeLine("~/.termux/boot/start-duo-guard");
+            bool running = false;
+            for (int i = 0; i < 8 && !running; i++) { Thread.Sleep(1000); running = GuardRunning(); }
+            if (!running)
+            {
+                Log("  (Eintippen in Termux hat nicht geklappt – starte den Wächter direkt)");
+                TermuxRun("~/.termux/boot/start-duo-guard", 30000);
+                for (int i = 0; i < 6 && !running; i++) { Thread.Sleep(1000); running = GuardRunning(); }
+            }
+            Shell("input keyevent 3");
+            return running;
+        }
+
+        /// <summary>
+        /// rish (Shizuku's shell for terminal apps, from the Shizuku APK) in Termux, authorized in Shizuku: the guard then has
+        /// Shizuku's shell rights, which come back by themselves after a reboot (port 5555 does not).
+        /// </summary>
+        bool SetupRish()
+        {
+            string path = Shell("pm path " + ShizukuPkg).Output.Split('\n').Select(x => x.Trim())
+                .Where(x => x.StartsWith("package:")).Select(x => x.Substring(8))
+                .OrderBy(x => x.EndsWith("base.apk") ? 0 : 1).FirstOrDefault();
+            if (path == null) { Log("  ✗ Shizuku-APK nicht gefunden"); return false; }
+            string apk = Path.Combine(Cache, "shizuku-base.apk");
+            if (File.Exists(apk)) File.Delete(apk);
+            var pull = adb.Run(S() + "pull \"" + path + "\" \"" + apk + "\"", 120000);
+            if (!File.Exists(apk)) { Log("  ✗ Shizuku-APK nicht lesbar: " + FirstLine(pull.Output)); return false; }
+            string rish, dex = Path.Combine(Cache, "rish_shizuku.dex");
+            using (var zip = ZipFile.OpenRead(apk))
+            {
+                var r = zip.GetEntry("assets/rish");
+                var d = zip.GetEntry("assets/rish_shizuku.dex");
+                if (r == null || d == null) { Log("  ✗ Diese Shizuku-Version enthält kein rish – Shizuku über Schritt 6 aktualisieren."); return false; }
+                using (var s = new StreamReader(r.Open(), Encoding.UTF8)) rish = s.ReadToEnd();
+                d.ExtractToFile(dex, true);
+            }
+            PushToTermux(rish.Replace("RISH_APPLICATION_ID=\"PKG\"", "RISH_APPLICATION_ID=\"" + TermuxPkg + "\""), "rish", "700");
+            PushFileToTermux(dex, "rish_shizuku.dex", "400"); // Android 14+ loads no writable dex
+            if (RishWorks()) { Log("  ✓ Termux darf Shizuku nutzen (rish)"); return true; }
+
+            Log("  Shizuku fragt am Handy, ob Termux zugreifen darf – DroidSetup tippt „Immer zulassen“ …");
+            Shell("input keyevent 224");
+            Shell("wm dismiss-keyguard");
+            var run = Task.Run(() => TermuxRun("timeout 40 ~/rish -c id", 60000));
+            var until = DateTime.Now.AddSeconds(35);
+            bool tapped = false;
+            while (!run.IsCompleted && !tapped && DateTime.Now < until)
+            {
+                Thread.Sleep(800);
+                var ui = Screen();
+                if (ui == null) continue;
+                var shizuku = ui.Where(n => n.Pkg == ShizukuPkg).ToList();
+                var allow = Node(shizuku, AllowAlwaysRx) ?? Node(shizuku, AllowRx);
+                if (allow != null) { Tap(allow); tapped = true; }
+            }
+            run.Wait(70000);
+            bool ok = RishWorks();
+            Log(ok ? "  ✓ Termux darf Shizuku nutzen (rish)"
+                   : "  ✗ Shizuku hat Termux nicht freigegeben. Von Hand: in Termux ~/rish -c id eingeben und in Shizuku „Immer zulassen“ tippen.");
+            return ok;
+        }
+
+        bool RishWorks()
+        {
+            var o = TermuxRun("timeout 25 ~/rish -c id", 40000).Output;
+            return o.Contains("uid=2000") || o.Contains("uid=0(");
+        }
+
+        static string Resource(string name)
+        {
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+            {
+                if (s == null) throw new Exception("Eingebettete Datei fehlt: " + name);
+                using (var r = new StreamReader(s, Encoding.UTF8)) return r.ReadToEnd();
+            }
+        }
+
+        void PushToTermux(string content, string rel, string mode)
+        {
+            string local = Path.Combine(Cache, Path.GetFileName(rel));
+            File.WriteAllText(local, content.Replace("\r\n", "\n"), new UTF8Encoding(false));
+            PushFileToTermux(local, rel, mode);
+        }
+
+        /// <summary>
+        /// Copies a file into Termux's home: adb push to /data/local/tmp, then Termux (run-as) copies it to its own folder –
+        /// with cp, or from the pipe where an Android version does not let apps read /data/local/tmp.
+        /// </summary>
+        void PushFileToTermux(string local, string rel, string mode)
+        {
+            string tmp = "/data/local/tmp/droidsetup-" + Path.GetFileName(rel);
+            string target = TermuxHome + "/" + rel;
+            string dir = target.Substring(0, target.LastIndexOf('/'));
+            var r = adb.Run(S() + "push \"" + local + "\" " + tmp, 60000);
+            if (r.Ok)
+            {
+                Shell("chmod 644 " + tmp);
+                r = adb.Run(S() + "shell \"cat " + tmp + " | run-as " + TermuxPkg + " sh -c 'mkdir -p " + dir + " && rm -f " + target +
+                            " && (cp " + tmp + " " + target + " 2>/dev/null || cat > " + target + ") && chmod " + mode + " " + target + "'\"", 60000);
+            }
+            Shell("rm -f " + tmp);
+            bool ok = r.Ok && Shell("run-as " + TermuxPkg + " ls " + target).Ok;
+            Log((ok ? "  ✓ " : "  ✗ ") + "~/" + rel + (ok ? "" : " – " + FirstLine(r.Output)));
+            if (!ok) throw new Exception("Datei ließ sich nicht nach Termux kopieren: ~/" + rel);
         }
 
         /// <summary>Fallback for Termux builds without run-as (F-Droid / Play): type the setup into Termux.</summary>
@@ -1922,7 +2225,7 @@ namespace DroidSetup
             NeedDevice();
             Shell("getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release; getprop ro.product.cpu.abi; " +
                   "dumpsys battery | grep level; wm size; wm density", true);
-            foreach (var p in new[] { AgentPkg, IslandPkg, TermuxPkg })
+            foreach (var p in new[] { AgentPkg, IslandPkg, LinkPkg, PlayPkg, TermuxPkg, BootPkg, ShizukuPkg, DuoPkg })
             {
                 var v = Shell("dumpsys package " + p + " | grep versionName").Output.Trim();
                 Log(p + ": " + (v.Length == 0 ? "nicht installiert" : v.Split('\n')[0].Trim()));

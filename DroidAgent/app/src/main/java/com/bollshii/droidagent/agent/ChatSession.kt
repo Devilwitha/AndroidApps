@@ -22,11 +22,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.util.concurrent.Executors
 
 sealed class ChatItem {
     class User(val text: String, val images: List<android.graphics.Bitmap> = emptyList()) : ChatItem()
@@ -52,8 +54,9 @@ class ApprovalRequest(
 )
 
 /**
- * The one conversation of the app. Shared by the chat screen and the voice assistant, so both show
- * the same history. Lives as long as the process (see DroidAgentApp).
+ * The chat on screen, shared by the chat screen and the voice assistant, so both show the same conversation.
+ * Every chat is saved (see [ChatStore]); [openChat] switches to an older one and continues it. Lives as long as
+ * the process (see DroidAgentApp).
  */
 class ChatSession(private val app: Application) {
     val settings = AppSettings(app)
@@ -64,6 +67,23 @@ class ChatSession(private val app: Application) {
     private val engine: ChatEngine get() = if (settings.backend == AppSettings.BACKEND_API) apiEngine else planEngine
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private val store = ChatStore(app)
+    /** All reads and writes of the chat files, one after the other. */
+    private val storeThread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    /** The saved chats, newest first. */
+    val chats = mutableStateListOf<ChatMeta>()
+    /** The chat on screen (saved once it has a message). */
+    var chatId by mutableStateOf(newChatId())
+        private set
+    private var chatTitle: String? = null
+    /** An older chat is being loaded. */
+    var switching by mutableStateOf(false)
+        private set
+    /** The API engine's memory of the chats opened in this run (Claude Code keeps its sessions itself). */
+    private val apiStates = mutableMapOf<String, Any?>()
+    /** The chat the running request belongs to: its output never lands in another chat. */
+    @Volatile private var runChat: String? = null
 
     val items = mutableStateListOf<ChatItem>()
     var busy by mutableStateOf(false)
@@ -101,6 +121,19 @@ class ChatSession(private val app: Application) {
                 voiceSource?.let { voiceTurnDone.tryEmit(it) }
             }
         }
+        // The list of chats and the chat that was open last (unless something was asked meanwhile).
+        val startId = chatId
+        scope.launch {
+            val last = settings.lastChat
+            val (list, saved) = try {
+                withContext(storeThread) { store.list() to last.takeIf { it.isNotEmpty() }?.let { store.load(it) } }
+            } catch (_: Exception) {
+                return@launch
+            }
+            chats.clear()
+            chats.addAll(list)
+            if (saved != null && chatId == startId && items.isEmpty() && !busy) show(saved)
+        }
     }
 
     private var job: Job? = null
@@ -113,40 +146,46 @@ class ChatSession(private val app: Application) {
         main.post(block)
     }
 
+    /** Like [ui], but dropped when another chat is on screen by then (late output of a stopped request). */
+    private fun uiChat(block: () -> Unit) {
+        val forChat = runChat
+        main.post { if (forChat == chatId) block() }
+    }
+
     private val agentUi = object : AgentUi {
-        override fun assistantTurnStarted() = ui {
+        override fun assistantTurnStarted() = uiChat {
             if (speakTurn) splitter.flush()
             currentText = null
             currentThinking = null
         }
 
-        override fun textDelta(text: String) = ui {
+        override fun textDelta(text: String) = uiChat {
             val target = currentText ?: ChatItem.Assistant().also { currentText = it; items += it }
             target.text.value += text
             currentThinking = null
             if (speakTurn) splitter.add(text)
         }
 
-        override fun thinkingDelta(text: String) = ui {
+        override fun thinkingDelta(text: String) = uiChat {
             val target = currentThinking ?: ChatItem.Thinking().also { currentThinking = it; items += it }
             target.text.value += text
         }
 
-        override fun toolStarted(id: String, name: String, summary: String, input: JSONObject?) = ui {
+        override fun toolStarted(id: String, name: String, summary: String, input: JSONObject?) = uiChat {
             items += ChatItem.Tool(id, name, summary, if (input != null) tools.diffPreview(name, input) else emptyList())
             if (speakTurn) splitter.flush()
             currentText = null
             currentThinking = null
         }
 
-        override fun toolFinished(id: String, output: String, isError: Boolean) = ui {
+        override fun toolFinished(id: String, output: String, isError: Boolean) = uiChat {
             items.filterIsInstance<ChatItem.Tool>().lastOrNull { it.id == id }?.let {
                 it.output.value = output
                 it.isError.value = isError
             }
         }
 
-        override fun notice(text: String) = ui { items += ChatItem.Notice(text) }
+        override fun notice(text: String) = uiChat { items += ChatItem.Notice(text) }
 
         override suspend fun approve(name: String, summary: String, details: String): Boolean {
             val req = ApprovalRequest(name, summary, details, CompletableDeferred())
@@ -209,9 +248,15 @@ class ChatSession(private val app: Application) {
         val images = attachments.toList()
         attachments.clear()
         draft = ""
+        val eng = engine
+        // A chat opened from storage (or begun with the other backend) is new to the engine: send its text along.
+        val prior = items.toList()
+        val needsContext = prior.any { it is ChatItem.User } && !eng.hasContext()
         items += ChatItem.User(msg, images.map { it.preview })
         busy = true
         busySince = SystemClock.elapsedRealtime()
+        runChat = chatId
+        saveCurrent()
         stopSpeaking()
         splitter.reset()
         val spoken = voiceFrom != null
@@ -220,19 +265,27 @@ class ChatSession(private val app: Application) {
         speaker.rate = settings.speechRate
         job = scope.launch {
             var error: String? = null
+            val data = images.map { it.data }
             try {
-                engine.run(msg, agentUi, spoken, images.map { it.data })
+                try {
+                    eng.run(if (needsContext) continuation(prior, msg) else msg, agentUi, spoken, data)
+                } catch (e: ClaudeSessionLost) {
+                    uiChat { items += ChatItem.Notice("Claude Code kannte den bisherigen Verlauf nicht mehr – er wird mitgeschickt.") }
+                    eng.run(continuation(prior, msg), agentUi, spoken, data)
+                }
             } catch (e: Exception) {
                 // Closing the stream on stop surfaces as an I/O error; report it as a stop.
-                if (e is CancellationException || !isActive) ui { items += ChatItem.Notice("Unterbrochen.") }
+                if (e is CancellationException || !isActive) uiChat { items += ChatItem.Notice("Unterbrochen.") }
                 else {
                     val d = describe(e)
                     error = d
-                    ui { items += ChatItem.Notice(d, isError = true) }
+                    uiChat { items += ChatItem.Notice(d, isError = true) }
                 }
             } finally {
                 ui {
                     busy = false
+                    runChat = null
+                    saveCurrent()
                     pendingApproval?.result?.complete(false)
                     pendingApproval = null
                     if (speakTurn) {
@@ -264,12 +317,128 @@ class ChatSession(private val app: Application) {
         stopSpeaking()
     }
 
+    /** Saves the current chat and starts an empty one. */
     fun newChat() {
         stop()
+        saveCurrent()
+        startEmpty()
+        attachments.clear()
+    }
+
+    private fun startEmpty() {
         apiEngine.reset()
         planEngine.reset()
         items.clear()
-        attachments.clear()
+        chatId = newChatId()
+        chatTitle = null
+        settings.lastChat = ""
+    }
+
+    /** Switches to a saved chat; the next request continues it. Not while a request runs. */
+    fun openChat(id: String) {
+        if (id == chatId || busy || switching) return
+        switching = true
+        saveCurrent()
+        scope.launch {
+            val saved = try {
+                withContext(storeThread) { store.load(id) }
+            } catch (_: Exception) {
+                null
+            }
+            switching = false
+            if (busy) return@launch
+            if (saved == null) {
+                chats.removeAll { it.id == id }
+                items += ChatItem.Notice("Dieser Chat ließ sich nicht laden.", isError = true)
+                return@launch
+            }
+            stopSpeaking()
+            show(saved)
+        }
+    }
+
+    private fun show(saved: SavedChat) {
+        items.clear()
+        items.addAll(saved.items)
+        chatId = saved.meta.id
+        chatTitle = saved.meta.title
+        apiEngine.restoreState(apiStates[saved.meta.id])
+        planEngine.restoreState(saved.planSession)
+        settings.lastChat = saved.meta.id
+    }
+
+    fun deleteChat(id: String) {
+        chats.removeAll { it.id == id }
+        apiStates.remove(id)
+        scope.launch(storeThread) { store.delete(id) }
+        if (id == chatId) {
+            stop()
+            startEmpty()
+        }
+    }
+
+    fun renameChat(id: String, title: String) {
+        val t = title.trim().replace(Regex("\\s+"), " ").take(80)
+        if (t.isEmpty()) return
+        if (id == chatId) chatTitle = t
+        val i = chats.indexOfFirst { it.id == id }
+        if (i >= 0) chats[i] = ChatMeta(id, t, chats[i].updated, chats[i].messages)
+        scope.launch(storeThread) { store.rename(id, t) }
+    }
+
+    /** Saves the chat on screen (not while it has no message yet) and moves it to the top of the list. */
+    fun saveCurrent() {
+        if (items.none { it is ChatItem.User }) return
+        val id = chatId
+        val title = chatTitle ?: titleFor(items).also { chatTitle = it }
+        val snapshot = items.toList()
+        val plan = planEngine.saveState() as? String
+        apiStates[id] = apiEngine.saveState()
+        settings.lastChat = id
+        scope.launch {
+            val meta = try {
+                withContext(storeThread) { store.save(id, title, snapshot, plan) }
+            } catch (_: Exception) {
+                return@launch
+            }
+            chats.removeAll { it.id == id }
+            chats.add(0, meta)
+        }
+    }
+
+    private fun titleFor(list: List<ChatItem>): String {
+        val text = list.filterIsInstance<ChatItem.User>().firstOrNull { it.text.isNotBlank() }?.text
+            ?.replace(Regex("\\s+"), " ")?.trim()
+        if (text.isNullOrEmpty()) {
+            return "Bild vom " + java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.GERMANY).format(java.util.Date())
+        }
+        return if (text.length <= 60) text else text.take(57).trimEnd() + "…"
+    }
+
+    /** The new message with the chat so far, for an engine that does not know the chat (tool output is left out). */
+    private fun continuation(prior: List<ChatItem>, msg: String): String {
+        val sb = StringBuilder()
+        for (item in prior) when (item) {
+            is ChatItem.User -> {
+                sb.append("Benutzer: ").append(item.text)
+                if (item.images.isNotEmpty()) sb.append(" [").append(item.images.size).append(" Bild(er), nicht mehr verfügbar]")
+                sb.append("\n\n")
+            }
+            is ChatItem.Assistant -> sb.append("DroidAgent: ").append(item.text.value.trim()).append("\n\n")
+            is ChatItem.Tool -> sb.append("[Werkzeug ").append(item.name).append(": ").append(item.summary)
+                .append(if (item.isError.value) " – Fehler" else "").append("]\n")
+            else -> {}
+        }
+        val history = sb.toString().trim().let { if (it.length > MAX_CONTEXT) "…" + it.takeLast(MAX_CONTEXT) else it }
+        return "Dieser Chat wird fortgesetzt. Bisheriger Verlauf zur Orientierung (Werkzeugergebnisse sind nicht mehr " +
+            "verfügbar, bei Bedarf neu ermitteln):\n<bisheriger_verlauf>\n$history\n</bisheriger_verlauf>\n\n" +
+            "Neue Nachricht des Benutzers:\n$msg"
+    }
+
+    companion object {
+        private const val MAX_CONTEXT = 20_000
+
+        private fun newChatId() = java.util.UUID.randomUUID().toString()
     }
 
     private fun describe(e: Exception): String = when (e) {

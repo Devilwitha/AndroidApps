@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,8 +30,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -137,8 +144,19 @@ fun ChatScreen(vm: ChatSession, modifier: Modifier = Modifier, onOpenSettings: (
         listState.animateScrollToItem(vm.items.size + 1)
     }
 
-    Column(modifier.fillMaxSize().background(Term.bg).statusBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Saved chats in a side panel (menu button or swipe from the left while it is open).
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val drawerScope = rememberCoroutineScope()
+    BackHandler(enabled = drawer.isOpen) { drawerScope.launch { drawer.close() } }
+    ModalNavigationDrawer(
+        drawerState = drawer,
+        gesturesEnabled = drawer.isOpen,
+        drawerContent = { ChatList(vm, onClose = { drawerScope.launch { drawer.close() } }) },
+        modifier = modifier,
+    ) {
+    Column(Modifier.fillMaxSize().background(Term.bg).statusBarsPadding().imePadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { drawerScope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, "Chats", tint = Term.dim) }
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(color = Term.accent)) { append("✻ ") }
@@ -232,6 +250,7 @@ fun ChatScreen(vm: ChatSession, modifier: Modifier = Modifier, onOpenSettings: (
                 )
             }
         }
+    }
     }
 }
 

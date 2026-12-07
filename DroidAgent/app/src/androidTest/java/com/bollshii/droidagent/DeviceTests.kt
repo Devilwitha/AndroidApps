@@ -294,6 +294,29 @@ class UiTest {
         rule.onNodeWithText("Foto aufnehmen").assertExists()
         screenshot("4-bild-anhaengen")
         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+
+        // Saved chats in the side panel: two examples, then switch to the first one.
+        val session = ctx.chatSession
+        val ids = mutableListOf<String>()
+        instrumentation.runOnMainSync {
+            session.newChat()
+            session.items += com.bollshii.droidagent.agent.ChatItem.User("Wie voll ist mein Speicher?")
+            ids += session.chatId
+            session.newChat()
+            session.items += com.bollshii.droidagent.agent.ChatItem.User("Analysiere die letzten Fehler im Systemlog")
+            ids += session.chatId
+            session.newChat()
+        }
+        rule.waitUntil(5_000) { session.chats.count { it.id in ids } == 2 }
+        rule.onNodeWithContentDescription("Chats").performClick()
+        rule.onNodeWithText("Neuer Chat").assertExists()
+        rule.onNodeWithText("Wie voll ist mein Speicher?").assertExists()
+        screenshot("5-chats")
+        rule.onNodeWithText("Wie voll ist mein Speicher?").performClick()
+        rule.waitUntil(5_000) { session.chatId == ids[0] }
+        rule.onNodeWithText("> Wie voll ist mein Speicher?", substring = true).assertExists() // in the transcript
+        screenshot("6-chat-gewechselt")
+        instrumentation.runOnMainSync { ids.forEach { session.deleteChat(it) } }
     }
 
     @Test

@@ -81,6 +81,12 @@ class MainActivity : ComponentActivity() {
         if (s.remoteActive && !RemoteControlService.running) RemoteControlService.resume(this)
     }
 
+    override fun onStop() {
+        super.onStop()
+        // Keep what is on screen, even if Android ends the app in the background (a running answer is saved again when done).
+        chat.saveCurrent()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleShare(intent)
