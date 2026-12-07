@@ -1,0 +1,10 @@
+OK: Übertragung läuft (PIN angezeigt)
+Testfeld bei: 540 1759 (Bildschirm 1080x2400)
+Antwort: OK 576 1280 sdk_gphone64_x86_64
+BILDER 63 in 6.1 s, erstes 83295 Bytes
+TIPPEN gesendet 32798 48052
+OK
+OK: Bilder empfangen (BILDER 63)
+OK: Antippen vom PC ist angekommen (Bedienungshilfe)
+Fokus nach Home:   mCurrentFocus=null
+OK: Home vom PC ist angekommen
