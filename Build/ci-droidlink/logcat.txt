@@ -1,6 +1,6 @@
 --------- beginning of main
-12-07 17:41:24.446  2673  2673 I DroidLink: Aufnahme 576x1280
-12-07 17:41:34.662  2673  3953 I DroidLink: Verbunden: USB (adb)
-12-07 17:41:43.069  2673  3953 I DroidLink: Getrennt: USB (adb)
-12-07 17:41:48.766  2673  4638 I DroidLink: Verbunden: USB (adb)
-12-07 17:41:51.311  2673  4638 I DroidLink: Getrennt: USB (adb)
+12-07 18:25:30.373  3493  3493 I DroidLink: Aufnahme 576x1280
+12-07 18:25:39.975  3493  4383 I DroidLink: Verbunden: USB (adb)
+12-07 18:25:48.048  3493  4383 I DroidLink: Getrennt: USB (adb)
+12-07 18:25:52.897  3493  4806 I DroidLink: Verbunden: USB (adb)
+12-07 18:25:55.224  3493  4806 I DroidLink: Getrennt: USB (adb)
