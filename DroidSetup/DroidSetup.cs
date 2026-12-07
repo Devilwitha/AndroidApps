@@ -1932,7 +1932,7 @@ namespace DroidSetup
             var props = TermuxRun("mkdir -p ~/.termux && (grep -q ^allow-external-apps ~/.termux/termux.properties 2>/dev/null || echo allow-external-apps=true >> ~/.termux/termux.properties) && grep allow-external-apps ~/.termux/termux.properties");
             Log((props.Output.Contains("allow-external-apps=true") ? "  ✓ " : "  ✗ ") + "Termux erlaubt Befehle von DroidAgent" + (props.Ok ? "" : " – " + FirstLine(props.Output)));
 
-            if (!TermuxPackage("adb", "android-tools", "adb")) return;
+            if (!TermuxPackage("adb version", "android-tools", "adb")) return;
             if (TermuxAdb()) Log("  Fertig. In DroidAgent → Einstellungen → Termux & ADB „Verbindung testen“.");
             Log("  Hinweis: Nach einem Neustart des Handys ist Port 5555 wieder zu – dann hier Schritt 4 erneut ausführen.");
             // Switching to port 5555 restarts adbd, which also ends a guard that was started through it.
@@ -1965,14 +1965,18 @@ namespace DroidSetup
             return true;
         }
 
-        /// <summary>Installs a Termux package unless its command is there already.</summary>
-        bool TermuxPackage(string command, string package, string what)
+        /// <summary>
+        /// Installs a Termux package unless its program already runs ([check], e.g. "adb version"). Termux is brought up to
+        /// date first: new packages need the current libraries (a fresh Termux with old ones gets "CANNOT LINK EXECUTABLE").
+        /// </summary>
+        bool TermuxPackage(string check, string package, string what)
         {
-            if (!TermuxRun("command -v " + command).Ok)
+            if (!TermuxRun(check + " >/dev/null 2>&1").Ok)
             {
-                Log("  Installiere " + what + " in Termux (" + package + ", dauert 1–3 Minuten) …");
-                var inst = TermuxRun("apt-get update -q && apt-get install -y -q -o Dpkg::Options::=--force-confnew " + package, 900000);
-                if (!TermuxRun("command -v " + command).Ok)
+                Log("  Installiere " + what + " in Termux (" + package + ", vorher Termux aktualisieren – dauert 1–5 Minuten) …");
+                const string opt = " -y -q -o Dpkg::Options::=--force-confnew ";
+                var inst = TermuxRun("apt-get update -q && apt-get" + opt + "upgrade && apt-get" + opt + "install " + package, 1200000);
+                if (!TermuxRun(check + " >/dev/null 2>&1").Ok)
                 {
                     Log("  ✗ Installation fehlgeschlagen:");
                     Log(string.Join("\n", inst.Output.Split('\n').Reverse().Take(12).Reverse()));
@@ -2098,7 +2102,7 @@ namespace DroidSetup
             EnsureTermuxInstalled();
             if (!TermuxRunAs())
                 throw new Exception("Der Wächter braucht Termux von GitHub (die Version, die DroidSetup installiert). Termux deinstallieren und über Schritt 1 neu installieren.");
-            if (!TermuxPackage("adb", "android-tools", "adb") || !TermuxPackage("tmux", "tmux", "tmux")) return;
+            if (!TermuxPackage("adb version", "android-tools", "adb") || !TermuxPackage("tmux -V", "tmux", "tmux")) return;
 
             if (!Installed(BootPkg)) Install("Termux:Boot");
             if (Installed(BootPkg))
@@ -2233,8 +2237,15 @@ namespace DroidSetup
                 var allow = Node(shizuku, AllowAlwaysRx) ?? Node(shizuku, AllowRx);
                 if (allow != null) { Tap(allow); tapped = true; }
             });
-            Shell("input keyevent 3");
             bool ok = o != null && (o.Contains("uid=2000") || o.Contains("uid=0("));
+            if (!ok && tapped)
+            {
+                // The call that asked waits on after the permission; a new one goes through.
+                TermuxAppStart("rish-test", "timeout 30 " + TermuxHome + "/rish -c id");
+                o = TermuxAppWait("rish-test", 45, null);
+                ok = o != null && (o.Contains("uid=2000") || o.Contains("uid=0("));
+            }
+            Shell("input keyevent 3");
             if (ok) Log("  ✓ Termux darf Shizuku nutzen (rish)");
             else
             {

@@ -45,10 +45,13 @@ connect() {
     sleep 1
   fi
   if [ "$("$ADB" -s "$DEV" get-state 2>/dev/null)" = device ]; then CH=adb; return 0; fi
+  WHY="ADB $DEV: $("$ADB" -s "$DEV" get-state 2>&1 | head -n1 | cut -c1-80)"
   if [ -x "$RISH" ]; then
-    case "$(timeout 20 "$RISH" -c 'id -u' 2>/dev/null </dev/null | tr -d '\r')" in
+    out=$(timeout 20 "$RISH" -c 'id -u' 2>&1 </dev/null | tr -d '\r')
+    case "$(printf '%s\n' "$out" | tail -n1)" in
       0|2000) CH=rish; return 0 ;;
     esac
+    WHY="$WHY; Shizuku: $(printf '%s\n' "${out:-keine Antwort}" | head -n1 | cut -c1-100)"
   fi
   CH=
   return 1
@@ -59,7 +62,7 @@ shizuku_running() { [ -n "$(S 'pidof shizuku_server')" ]; }
 check() {
   if [ -f "$OFF" ]; then say off "pausiert (~/.duo-guard-off löschen zum Fortsetzen)"; return; fi
   if ! connect; then
-    say none "keine ADB-Verbindung ($DEV) und Shizuku nicht erreichbar – warte (am PC: DroidSetup Schritt 4 oder 7)"
+    say none "keine ADB-Verbindung ($DEV) und Shizuku nicht erreichbar – warte (am PC: DroidSetup Schritt 4 oder 7) [$WHY]"
     return
   fi
   if [ "$CH" = adb ]; then say adb "verbunden über ADB ($DEV)"; else say rish "verbunden über Shizuku (rish)"; fi

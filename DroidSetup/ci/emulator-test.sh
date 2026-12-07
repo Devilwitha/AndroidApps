@@ -101,9 +101,12 @@ done
 sleep 5
 
 # --- step 7
-TT=900 T "command -v adb || (apt-get update -q && apt-get install -y -q -o Dpkg::Options::=--force-confnew android-tools)" > "$OUT/apt.txt" 2>&1
-TT=900 T "command -v tmux || (apt-get update -q && apt-get install -y -q -o Dpkg::Options::=--force-confnew tmux)" >> "$OUT/apt.txt" 2>&1
-if T "command -v adb && command -v tmux" > /dev/null 2>&1; then ok "adb und tmux in Termux installiert"; else fail "adb/tmux in Termux (siehe apt.txt)"; finish; fi
+# DroidSetup TermuxPackage: Termux up to date first (new packages need its current libraries), then the package.
+O="-y -q -o Dpkg::Options::=--force-confnew"
+TT=1200 T "adb version > /dev/null 2>&1 || (apt-get update -q && apt-get $O upgrade && apt-get $O install android-tools)" > "$OUT/apt.txt" 2>&1
+TT=900 T "tmux -V > /dev/null 2>&1 || (apt-get update -q && apt-get $O upgrade && apt-get $O install tmux)" >> "$OUT/apt.txt" 2>&1
+if T "adb version && tmux -V" > "$OUT/versions.txt" 2>&1; then ok "adb und tmux laufen in Termux ($(head -n1 "$OUT/versions.txt" | tr -d '\r'))"
+else fail "adb/tmux in Termux: $(tr '\n' ' ' < "$OUT/versions.txt" | cut -c1-200)"; finish; fi
 A shell monkey -p com.termux.boot -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 sleep 3
 A shell input keyevent 3
@@ -144,9 +147,22 @@ push rish_shizuku.dex rish_shizuku.dex 400
 tapped=""
 app_start rish-test "timeout 45 $TH/rish -c id"
 app_wait rish-test 60 '[ -z "$tapped" ] && { dump; if grep -q moe.shizuku.privileged.api "$OUT/ui.xml"; then shot 2-shizuku-frage; xy=$(centre "Allow all the time|Immer zulassen|Immer erlauben|Allow|Zulassen") && { A shell input tap $xy; tapped=1; }; fi; }' > "$OUT/rish-test.txt"
+if ! grep -qE 'uid=(2000|0)\(' "$OUT/rish-test.txt" && [ -n "$tapped" ]; then
+  log "erster rish-Aufruf nach der Freigabe: $(tr '\n' ' ' < "$OUT/rish-test.txt" | cut -c1-100) – zweiter Aufruf"
+  app_start rish-test "timeout 30 $TH/rish -c id"
+  app_wait rish-test 45 > "$OUT/rish-test.txt"
+fi
 if grep -qE 'uid=(2000|0)\(' "$OUT/rish-test.txt"; then ok "Termux darf Shizuku nutzen (rish${tapped:+, Freigabe angetippt})"
 else fail "rish geht nicht: $(tr '\n' ' ' < "$OUT/rish-test.txt" | cut -c1-300)"; fi
 A shell input keyevent 3
+
+# The guard needs rish while Termux is in the background (after a reboot nobody opens it): start, then Home.
+app_start rish-hinten "sleep 15
+timeout 30 $TH/rish -c id"
+A shell input keyevent 3
+app_wait rish-hinten 70 > "$OUT/rish-hinten.txt"
+if grep -qE 'uid=(2000|0)\(' "$OUT/rish-hinten.txt"; then ok "rish geht auch mit Termux im Hintergrund"
+else fail "rish im Hintergrund: $(tr '\n' ' ' < "$OUT/rish-hinten.txt" | cut -c1-300)"; fi
 
 # Scripts into Termux, then start the guard by typing into Termux (DroidSetup StartGuard).
 push DroidSetup/termux/duo-guard.sh duo-guard.sh 700
