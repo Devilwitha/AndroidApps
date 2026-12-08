@@ -92,7 +92,7 @@ namespace DroidLink
         public const int Port = 50505;
         public const int DiscoveryPort = 50506;
         public const int MsgFrame = 1;
-        public const byte Touch = 1, Key = 2, Text = 3, Scroll = 4, Gamepad = 5, Action = 6, Config = 7, Ping = 8;
+        public const byte Touch = 1, Key = 2, Text = 3, Scroll = 4, Gamepad = 5, Action = 6, Config = 7, Ping = 8, Stop = 9;
         public const byte ActBack = 1, ActHome = 2, ActRecents = 3, ActNotifications = 4, ActQuickSettings = 5, ActPower = 6, ActLock = 7;
         public const int BtnA = 1 << 0, BtnB = 1 << 1, BtnX = 1 << 3, BtnY = 1 << 4, BtnL1 = 1 << 6, BtnR1 = 1 << 7,
             BtnL2 = 1 << 8, BtnR2 = 1 << 9, BtnSelect = 1 << 10, BtnStart = 1 << 11, BtnMode = 1 << 12, BtnL3 = 1 << 13, BtnR3 = 1 << 14;
@@ -535,6 +535,7 @@ namespace DroidLink
         TcpClient tcp;
         NetworkStream stream;
         readonly object sendLock = new object();
+        readonly ManualResetEvent ended = new ManualResetEvent(false);
         volatile bool closed;
         public int Width, Height;
         public string Name;
@@ -619,6 +620,7 @@ namespace DroidLink
                 if (!closed) reason = e is IOException ? "Verbindung beendet." : e.Message;
             }
             closed = true;
+            ended.Set();
             var c = Closed;
             if (c != null) c(reason);
         }
@@ -691,6 +693,16 @@ namespace DroidLink
         public void Gamepad(int buttons, int lx, int ly, int rx, int ry, int lt, int rt, int hat) { Send(GamepadMsg(buttons, lx, ly, rx, ry, lt, rt, hat)); }
         public void Action(byte action) { Send(new[] { Proto.Action, action }); }
         public void Config(int maxEdge, int quality, int fps) { Send(ConfigMsg(maxEdge, quality, fps)); }
+
+        /// <summary>
+        /// Ends the transmission on the phone (screen capture off) and waits until the phone hangs up, so the
+        /// message is not lost by closing too early. True if the phone ended the connection within the time.
+        /// </summary>
+        public bool StopTransmission(int waitMs)
+        {
+            Send(new[] { Proto.Stop });
+            return ended.WaitOne(waitMs);
+        }
 
         public void Dispose()
         {
@@ -872,6 +884,7 @@ namespace DroidLink
         readonly LinkClient link;
         readonly FramePanel panel = new FramePanel { Dock = DockStyle.Fill };
         readonly ToolStripLabel info = new ToolStripLabel();
+        readonly ToolStripButton stopButton;
         readonly System.Windows.Forms.Timer padTimer = new System.Windows.Forms.Timer { Interval = 8 };
         bool mouseDown, pending, fullscreen;
         int frames, fps;
@@ -909,11 +922,23 @@ namespace DroidLink
             bar.Items.Add(Button("Vollbild (F11)", ToggleFullscreen));
             bar.Items.Add(new ToolStripSeparator());
             bar.Items.Add(info);
+            stopButton = Button("■ Übertragung stoppen", StopTransmission);
+            stopButton.Alignment = ToolStripItemAlignment.Right;
+            stopButton.ForeColor = Color.FromArgb(200, 30, 30);
+            stopButton.Font = new Font(bar.Font, FontStyle.Bold);
+            stopButton.ToolTipText = "Beendet die Übertragung am Handy (Bildschirmaufnahme aus). Fenster schließen trennt nur.";
+            bar.Items.Add(stopButton);
             Controls.Add(panel);
             Controls.Add(bar);
 
             link.Frame += OnFrame;
-            link.Closed += reason => BeginInvokeSafe(() => { info.Text = reason; MessageBox.Show(this, reason, "DroidLink", MessageBoxButtons.OK, MessageBoxIcon.Information); Close(); });
+            link.Closed += reason => BeginInvokeSafe(() =>
+            {
+                if (Stopped) return; // StopTransmission closes the window itself
+                info.Text = reason;
+                MessageBox.Show(this, reason, "DroidLink", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Close();
+            });
             panel.MouseDown += OnMouseDown;
             panel.MouseMove += OnMouseMove;
             panel.MouseUp += OnMouseUp;
@@ -929,6 +954,23 @@ namespace DroidLink
             var b = new ToolStripButton(text);
             b.Click += (s, e) => a();
             return b;
+        }
+
+        /// <summary>True once the transmission was stopped from here (button or main window).</summary>
+        public bool Stopped { get; private set; }
+
+        /// <summary>Ends the transmission on the phone, then closes the window.</summary>
+        public void StopTransmission()
+        {
+            if (Stopped) return;
+            Stopped = true;
+            stopButton.Enabled = false;
+            info.Text = "Stoppe die Übertragung …";
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                link.StopTransmission(2500);
+                BeginInvokeSafe(Close);
+            });
         }
 
         void BeginInvokeSafe(Action a)
@@ -1512,6 +1554,11 @@ namespace DroidLink
         readonly TextBox connectAddr = new TextBox { Width = 150 };
         readonly List<Control> busyControls = new List<Control>();
         bool busy;
+        // Transmissions started from here, for "Übertragung stoppen".
+        readonly Button stopAll;
+        readonly List<ViewerForm> viewers = new List<ViewerForm>();
+        readonly List<Process> scrcpyRunning = new List<Process>();
+        readonly HashSet<Process> scrcpyStopped = new HashSet<Process>();
 
         static ComboBox Combo(params string[] items)
         {
@@ -1552,6 +1599,14 @@ namespace DroidLink
             buttons.Controls.Add(Btn("Mit scrcpy verbinden", ConnectScrcpy));
             buttons.Controls.Add(Btn("Mit DroidLink verbinden", ConnectApp));
             buttons.Controls.Add(Btn("App aufs Handy + einrichten", SetupApp));
+            // Not a busy control: stopping must work while something else runs.
+            stopAll = new Button
+            {
+                Text = "■ Übertragung stoppen", AutoSize = true, Padding = new Padding(6, 2, 6, 2), Margin = new Padding(0, 4, 8, 4),
+                ForeColor = Color.FromArgb(200, 30, 30), Font = new Font(Font, FontStyle.Bold), Enabled = false,
+            };
+            stopAll.Click += (s, e) => StopAll();
+            buttons.Controls.Add(stopAll);
             left.Controls.Add(buttons);
             root.Controls.Add(left, 0, 0);
 
@@ -1888,7 +1943,10 @@ namespace DroidLink
                 string args = ScrcpyArgs(d);
                 Log("Starte scrcpy " + tools.Version + ": " + args);
                 var p = tools.StartScrcpy(args);
-                p.Exited += (s, e) => Log("scrcpy beendet (Code " + p.ExitCode + ")." + (p.ExitCode != 0 ? " Mehr steht in den Zeilen darüber." : ""));
+                lock (scrcpyRunning) scrcpyRunning.Add(p);
+                p.Exited += (s, e) => ScrcpyExited(p);
+                if (p.HasExited) ScrcpyExited(p);
+                UpdateStop();
                 Log("Steuerung: Maus = Touch, Rechtsklick = Zurück, Mittelklick = Home, Tastatur tippt; Alt+F = Vollbild, Alt+O = Handy-Display aus. Controller: " +
                     (Ui(() => controller.Checked) ? "wird als Gamepad ans Handy weitergegeben." : "aus."));
             });
@@ -1943,8 +2001,76 @@ namespace DroidLink
                     return;
                 }
                 Log("✓ Verbunden mit " + link.Name + " (" + link.Width + "×" + link.Height + ").");
-                Ui(() => { new ViewerForm(link, title).Show(this); return 0; });
+                Ui(() =>
+                {
+                    var v = new ViewerForm(link, title);
+                    viewers.Add(v);
+                    v.FormClosed += (s, e) =>
+                    {
+                        viewers.Remove(v);
+                        Log(v.Stopped ? "■ DroidLink-Übertragung gestoppt – das Handy nimmt den Bildschirm nicht mehr auf."
+                                      : "DroidLink-Fenster geschlossen (nur getrennt – die App am Handy ist weiter bereit, bis du sie stoppst).");
+                        UpdateStop();
+                    };
+                    v.Show(this);
+                    UpdateStop();
+                    return 0;
+                });
             });
+        }
+
+        // ---------------------------------------------------------------- stop
+
+        /// <summary>Stops every transmission started from this window: DroidLink windows and scrcpy.</summary>
+        void StopAll()
+        {
+            var vs = viewers.ToList();
+            List<Process> ps;
+            lock (scrcpyRunning) ps = scrcpyRunning.ToList();
+            if (vs.Count == 0 && ps.Count == 0) { Log("Es läuft keine Übertragung von diesem PC aus."); UpdateStop(); return; }
+            stopAll.Enabled = false;
+            foreach (var v in vs) v.StopTransmission();
+            foreach (var p in ps)
+            {
+                var proc = p;
+                lock (scrcpyRunning) scrcpyStopped.Add(proc);
+                Task.Run(() =>
+                {
+                    // Closing its window lets scrcpy end cleanly (the phone's display comes back on); kill it only if it hangs.
+                    try
+                    {
+                        if (!proc.HasExited && !(proc.CloseMainWindow() && proc.WaitForExit(3000))) proc.Kill();
+                    }
+                    catch { }
+                });
+            }
+            Log("Stoppe " + (vs.Count + ps.Count) + " Übertragung(en) …");
+        }
+
+        void ScrcpyExited(Process p)
+        {
+            bool known, byUser;
+            lock (scrcpyRunning)
+            {
+                known = scrcpyRunning.Remove(p);
+                byUser = scrcpyStopped.Remove(p);
+            }
+            if (!known) return;
+            int code = -1;
+            try { code = p.ExitCode; } catch { }
+            if (byUser) Log("■ scrcpy gestoppt.");
+            else Log("scrcpy beendet (Code " + code + ")." + (code != 0 ? " Mehr steht in den Zeilen darüber." : ""));
+            UpdateStop();
+        }
+
+        /// <summary>The stop button is active while something from here transmits.</summary>
+        void UpdateStop()
+        {
+            if (InvokeRequired) { try { BeginInvoke(new Action(UpdateStop)); } catch { } return; }
+            if (IsDisposed) return;
+            int n;
+            lock (scrcpyRunning) n = scrcpyRunning.Count;
+            stopAll.Enabled = n > 0 || viewers.Count > 0;
         }
 
         /// <summary>Installs the DroidLink app over ADB and grants what only ADB can grant.</summary>
@@ -2092,10 +2218,14 @@ namespace DroidLink
                 link.Gamepad(Proto.BtnA | Proto.BtnStart, 65535, 0, 32768, 32767, 32767, 0, 3);
                 link.Action(Proto.ActHome);
                 link.Config(1280, 70, 30);
+                // Stop: the fake phone hangs up as soon as it has every byte up to the stop message (well before its
+                // 5 s read timeout), so the PC sees the end of the connection within 3 s.
+                bool hungUp = link.StopTransmission(3000);
                 phone.Join(6000);
                 link.Dispose();
                 listener.Stop();
                 check(received != null && received.SequenceEqual(Expected), "Steuer-Nachrichten Byte für Byte richtig (" + (received == null ? 0 : received.Length) + "/" + Expected.Length + ")");
+                check(hungUp, "Übertragung stoppen: Stopp gesendet und das Handy hat aufgelegt");
 
                 // Controller: A + right on the D-pad, left stick full right/up, triggers.
                 var pad = new XInput.Gamepad { Buttons = 0x1000 | 0x0008, LeftTrigger = 255, RightTrigger = 0, ThumbLX = 32767, ThumbLY = 32767, ThumbRX = 0, ThumbRY = -32768 };
@@ -2157,6 +2287,7 @@ namespace DroidLink
                 all.AddRange(LinkClient.GamepadMsg(Proto.BtnA | Proto.BtnStart, 65535, 0, 32768, 32767, 32767, 0, 3));
                 all.AddRange(new[] { Proto.Action, Proto.ActHome });
                 all.AddRange(LinkClient.ConfigMsg(1280, 70, 30));
+                all.Add(Proto.Stop);
                 // Fixed values, independent of the encoder: the touch message must be exactly this.
                 var touch = new byte[] { 1, 0, 0x80, 0x00, 0x40, 0x00 };
                 if (!all.Take(6).SequenceEqual(touch)) throw new Exception("TouchMsg kodiert falsch: " + BitConverter.ToString(all.Take(6).ToArray()));

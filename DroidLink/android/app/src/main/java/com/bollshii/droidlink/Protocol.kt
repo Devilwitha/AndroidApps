@@ -32,6 +32,8 @@ object Protocol {
     /** longer edge u16 (0 = full), JPEG quality u8, frames per second u8. */
     const val C_CONFIG = 7
     const val C_PING = 8
+    /** No fields: end the transmission on the phone (screen capture off, every PC disconnected). */
+    const val C_STOP = 9
 
     const val ACTION_BACK = 1
     const val ACTION_HOME = 2

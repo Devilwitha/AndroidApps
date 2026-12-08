@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -154,9 +155,20 @@ private fun App(autoStart: Boolean) {
                     )
                     Text("Adresse: ${ip ?: "-"} (Port ${Protocol.PORT})", style = MaterialTheme.typography.bodySmall)
                     if (StreamService.framesSent > 0) Text("${StreamService.framesSent} Bilder gesendet", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { StreamService.stop(ctx) }) { Text("Übertragung beenden") }
+                    Button(
+                        onClick = { StreamService.stop(ctx) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError,
+                        ),
+                    ) { Text("■  Übertragung stoppen", fontWeight = FontWeight.Bold) }
+                    Text(
+                        "Stoppen geht auch über die Benachrichtigung oder am PC im DroidLink-Fenster.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 } else {
                     if (StreamService.status.isNotBlank()) Text(StreamService.status, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    else if (StreamService.ended.isNotBlank()) Text(StreamService.ended, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     Button(onClick = { startStream() }) { Text("Übertragung starten") }
                 }
 
