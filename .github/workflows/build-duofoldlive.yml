@@ -64,8 +64,9 @@ jobs:
         run: |
           apk=DuoFoldLive/app/build/outputs/apk/github/release/app-github-release.apk
           tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          "$tools/apksigner" verify --print-certs "$apk" | grep -E 'Signer #1 certificate (DN|SHA-256)'
-          "$tools/aapt2" dump badging "$apk" | head -1
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt"
+          grep -iE 'certificate (DN|SHA-256)' "$RUNNER_TEMP/apk-signature.txt" | sort -u
+          "$tools/aapt2" dump badging "$apk" | head -1 || true
           mkdir -p Build
           cp "$apk" Build/DuoFoldLive.apk
 
