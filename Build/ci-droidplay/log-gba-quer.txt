@@ -1,4 +1,4 @@
 --------- beginning of main
-12-07 18:26:28.730  7502  7502 I DroidPlay: Starte hello.gba mit mgba (x86_64)
-12-07 18:26:29.121  7502  7502 I DroidPlay: Erstes Bild: hello.gba läuft mit mgba
-12-07 18:26:35.504  7502  7502 I DroidPlay: Bilder: 120 (mgba)
+12-08 17:16:41.939  7639  7639 I DroidPlay: Starte hello.gba mit mgba (x86_64)
+12-08 17:16:42.485  7639  7639 I DroidPlay: Erstes Bild: hello.gba läuft mit mgba
+12-08 17:16:48.424  7639  7639 I DroidPlay: Bilder: 120 (mgba)

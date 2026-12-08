@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - "DroidSetup/**"
+      - "Shared/windows/**"
       - ".github/workflows/build-droidsetup.yml"
   workflow_dispatch:
 

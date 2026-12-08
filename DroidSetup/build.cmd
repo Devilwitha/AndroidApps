@@ -11,5 +11,5 @@ if "%OUT%"=="" set "OUT=%~dp0..\Build\DroidSetup.exe"
   /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Security.dll ^
   /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Web.Extensions.dll ^
   /resource:"%~dp0termux\duo-guard.sh",duo-guard.sh /resource:"%~dp0termux\start-duo-guard",start-duo-guard ^
-  "%~dp0DroidSetup.cs"
+  "%~dp0DroidSetup.cs" "%~dp0..\Shared\windows\DarkUi.cs"
 exit /b %ERRORLEVEL%

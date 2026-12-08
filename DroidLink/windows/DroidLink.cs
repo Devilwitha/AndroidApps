@@ -27,6 +27,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Bollshii.Ui;
 
 [assembly: AssemblyTitle("DroidLink")]
 [assembly: AssemblyDescription("Handy-Bildschirm am PC zeigen und mit Maus, Tastatur und Controller steuern")]
@@ -855,7 +856,7 @@ namespace DroidLink
             var f = frame;
             if (f == null)
             {
-                TextRenderer.DrawText(e.Graphics, "Warte auf das erste Bild …", Font, ClientRectangle, Color.Gray,
+                TextRenderer.DrawText(e.Graphics, "Warte auf das erste Bild …", Font, ClientRectangle, Theme.Dim,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 return;
             }
@@ -883,7 +884,8 @@ namespace DroidLink
     {
         readonly LinkClient link;
         readonly FramePanel panel = new FramePanel { Dock = DockStyle.Fill };
-        readonly ToolStripLabel info = new ToolStripLabel();
+        readonly string baseTitle;
+        static readonly Font IconFont = LoadIconFont();
         readonly ToolStripButton stopButton;
         readonly System.Windows.Forms.Timer padTimer = new System.Windows.Forms.Timer { Interval = 8 };
         bool mouseDown, pending, fullscreen;
@@ -898,35 +900,40 @@ namespace DroidLink
         public ViewerForm(LinkClient link, string title)
         {
             this.link = link;
-            Text = "DroidLink – " + title;
+            baseTitle = "DroidLink – " + title;
+            Text = baseTitle;
             Icon = MainForm.AppIcon;
             BackColor = Color.Black;
             KeyPreview = true;
             double ratio = link.Height > 0 ? (double)link.Width / link.Height : 9.0 / 19.5;
             int h = Math.Min(Screen.PrimaryScreen.WorkingArea.Height - 120, 900);
-            ClientSize = new Size(Math.Max(320, (int)(h * ratio)), h + 30);
+            ClientSize = new Size(Math.Max(Theme.Px(380), (int)(h * ratio)), h + Theme.Px(38));
             StartPosition = FormStartPosition.CenterScreen;
 
-            var bar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, RenderMode = ToolStripRenderMode.System };
-            bar.Items.Add(Button("Zurück", () => link.Action(Proto.ActBack)));
-            bar.Items.Add(Button("Home", () => link.Action(Proto.ActHome)));
-            bar.Items.Add(Button("Übersicht", () => link.Action(Proto.ActRecents)));
-            bar.Items.Add(Button("Benachrichtigungen", () => link.Action(Proto.ActNotifications)));
-            var quality = new ToolStripDropDownButton("Qualität");
+            // Icon bar (Segoe MDL2 Assets, Windows 10/11) so that everything fits next to a narrow phone picture.
+            var bar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(Theme.Px(6), Theme.Px(3), Theme.Px(6), Theme.Px(3)) };
+            bar.Items.Add(Icon_("", "Zurück", "Zurück (Rechtsklick)", () => link.Action(Proto.ActBack)));
+            bar.Items.Add(Icon_("", "Home", "Home (Mittelklick)", () => link.Action(Proto.ActHome)));
+            bar.Items.Add(Icon_("", "Übersicht", "Zuletzt verwendete Apps", () => link.Action(Proto.ActRecents)));
+            bar.Items.Add(Icon_("", "Benachr.", "Benachrichtigungen", () => link.Action(Proto.ActNotifications)));
+            bar.Items.Add(new ToolStripSeparator());
+            var quality = new ToolStripDropDownButton(IconFont != null ? "" : "Qualität") { ToolTipText = "Qualität", ShowDropDownArrow = IconFont == null };
+            if (IconFont != null) quality.Font = IconFont;
             foreach (var q in new[] { new[] { "720p, 30 fps", "1280", "65", "30" }, new[] { "1080p, 30 fps", "1920", "70", "30" }, new[] { "1080p, 60 fps", "1920", "65", "60" }, new[] { "Spar-Modus (540p)", "960", "50", "24" }, new[] { "Volle Auflösung", "0", "80", "30" } })
             {
                 var item = q;
-                quality.DropDownItems.Add(item[0], null, (s, e) => link.Config(int.Parse(item[1]), int.Parse(item[2]), int.Parse(item[3])));
+                var mi = new ToolStripMenuItem(item[0], null, (s, e) => link.Config(int.Parse(item[1]), int.Parse(item[2]), int.Parse(item[3]))) { Font = Theme.Font(9.5f) };
+                quality.DropDownItems.Add(mi);
             }
             bar.Items.Add(quality);
-            bar.Items.Add(Button("Vollbild (F11)", ToggleFullscreen));
-            bar.Items.Add(new ToolStripSeparator());
-            bar.Items.Add(info);
-            stopButton = Button("■ Übertragung stoppen", StopTransmission);
+            bar.Items.Add(Icon_("", "Vollbild", "Vollbild (F11)", ToggleFullscreen));
+            stopButton = Button("■ Stoppen", StopTransmission);
             stopButton.Alignment = ToolStripItemAlignment.Right;
-            stopButton.ForeColor = Color.FromArgb(200, 30, 30);
-            stopButton.Font = new Font(bar.Font, FontStyle.Bold);
-            stopButton.ToolTipText = "Beendet die Übertragung am Handy (Bildschirmaufnahme aus). Fenster schließen trennt nur.";
+            stopButton.Tag = "danger";
+            stopButton.ForeColor = Theme.DangerText;
+            stopButton.Font = Theme.Semibold(9.5f);
+            stopButton.Padding = new Padding(Theme.Px(8), Theme.Px(2), Theme.Px(8), Theme.Px(2));
+            stopButton.ToolTipText = "Übertragung stoppen: beendet die Bildschirmaufnahme am Handy. Fenster schließen trennt nur.";
             bar.Items.Add(stopButton);
             Controls.Add(panel);
             Controls.Add(bar);
@@ -935,8 +942,8 @@ namespace DroidLink
             link.Closed += reason => BeginInvokeSafe(() =>
             {
                 if (Stopped) return; // StopTransmission closes the window itself
-                info.Text = reason;
-                MessageBox.Show(this, reason, "DroidLink", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Info(reason);
+                DarkMessage.Show(this, reason, "DroidLink", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 Close();
             });
             panel.MouseDown += OnMouseDown;
@@ -947,6 +954,30 @@ namespace DroidLink
             padTimer.Start();
             Shown += (s, e) => panel.Focus();
             FormClosed += (s, e) => { padTimer.Stop(); link.Dispose(); };
+            Theme.Apply(this);
+        }
+
+        /// <summary>Status in the title bar (picture size, frame rate, …).</summary>
+        void Info(string text) { Text = baseTitle + " · " + text; }
+
+        static Font LoadIconFont()
+        {
+            try
+            {
+                var f = new Font("Segoe MDL2 Assets", 11f);
+                return f.Name == "Segoe MDL2 Assets" ? f : null;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>Icon button with a tooltip; plain text where the icon font is missing.</summary>
+        static ToolStripButton Icon_(string glyph, string fallback, string tip, Action a)
+        {
+            var b = Button(IconFont != null ? glyph : fallback, a);
+            if (IconFont != null) b.Font = IconFont;
+            b.ToolTipText = tip;
+            b.Padding = new Padding(Theme.Px(6), Theme.Px(2), Theme.Px(6), Theme.Px(2));
+            return b;
         }
 
         static ToolStripButton Button(string text, Action a)
@@ -965,7 +996,7 @@ namespace DroidLink
             if (Stopped) return;
             Stopped = true;
             stopButton.Enabled = false;
-            info.Text = "Stoppe die Übertragung …";
+            Info("stoppe die Übertragung …");
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 link.StopTransmission(2500);
@@ -995,7 +1026,7 @@ namespace DroidLink
                     fps = frames;
                     frames = 0;
                     fpsStart = now;
-                    info.Text = bmp.Width + "×" + bmp.Height + " · " + fps + " fps" + (padSeen ? " · Controller aktiv" : "");
+                    Info(bmp.Width + "×" + bmp.Height + " · " + fps + " fps" + (padSeen ? " · Controller aktiv" : ""));
                 }
             });
         }
@@ -1478,7 +1509,7 @@ namespace DroidLink
     /// <summary>Shows the pairing QR code while DroidLink waits for the phone (modeless; closing it cancels).</summary>
     class QrPairForm : Form
     {
-        readonly Label status = new Label { Dock = DockStyle.Bottom, Height = 54, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 10f) };
+        readonly Label status = new Label { Dock = DockStyle.Bottom, Height = Theme.Px(44), TextAlign = ContentAlignment.MiddleCenter, Font = Theme.Semibold(10f), ForeColor = Theme.Teal };
         public volatile bool Cancelled;
 
         public QrPairForm(Bitmap qr)
@@ -1486,26 +1517,35 @@ namespace DroidLink
             Text = "Mit QR-Code koppeln – DroidLink";
             Icon = MainForm.AppIcon;
             Font = new Font("Segoe UI", 9.5f);
-            ClientSize = new Size(440, 600);
+            ClientSize = new Size(Theme.Px(460), Theme.Px(640));
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
-            BackColor = Color.White;
             var info = new Label
             {
-                Dock = DockStyle.Top, Height = 96, Padding = new Padding(12, 10, 12, 0),
+                Dock = DockStyle.Top, Height = Theme.Px(104), Padding = new Padding(Theme.Px(18), Theme.Px(14), Theme.Px(18), 0),
                 Text = "Am Handy: Einstellungen → Entwickleroptionen → Drahtloses Debugging → „Gerät über QR-Code koppeln“ " +
                        "und diesen Code scannen.\nPC und Handy müssen im selben WLAN sein. Fragt Windows nach dem Netzwerkzugriff für adb: „Zulassen“.",
             };
-            var pic = new PictureBox { Dock = DockStyle.Fill, Image = qr, SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(20) };
-            var cancel = new Button { Text = "Abbrechen", Dock = DockStyle.Bottom, Height = 34 };
+            // The code itself stays black on white (with its quiet zone), as scanners expect.
+            var card = new CardPanel { Dock = DockStyle.Fill, Padding = new Padding(Theme.Px(16)) };
+            var pic = new PictureBox { Dock = DockStyle.Fill, Image = qr, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Theme.Card };
+            card.Controls.Add(pic);
+            var middle = new Panel { Dock = DockStyle.Fill, Padding = new Padding(Theme.Px(24), 0, Theme.Px(24), 0) };
+            middle.Controls.Add(card);
+            var footer = new Panel { Dock = DockStyle.Bottom, Height = Theme.Px(62), BackColor = Theme.Card };
+            var cancel = new DarkButton("Abbrechen");
+            cancel.Location = new Point(ClientSize.Width - cancel.PreferredSize.Width - Theme.Px(18), (footer.Height - cancel.PreferredSize.Height) / 2);
             cancel.Click += (s, e) => Close();
-            Controls.Add(pic);
+            footer.Controls.Add(cancel);
+            Controls.Add(middle);
             Controls.Add(info);
             Controls.Add(status);
-            Controls.Add(cancel);
+            Controls.Add(footer);
+            CancelButton = cancel;
             SetStatus("Warte auf das Handy …");
             FormClosing += (s, e) => Cancelled = true;
+            Theme.Apply(this);
         }
 
         public void SetStatus(string text)
@@ -1520,15 +1560,23 @@ namespace DroidLink
     {
         public static string Text(IWin32Window owner, string title, string label, string value)
         {
-            using (var f = new Form { Text = title, FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false, StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(360, 120), Font = SystemFonts.MessageBoxFont })
+            int pad = Theme.Px(20), w = Theme.Px(400);
+            using (var f = new Form { Text = title, FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, StartPosition = FormStartPosition.CenterParent, Font = Theme.Font(9.75f) })
             {
-                var l = new Label { Text = label, Left = 12, Top = 12, Width = 336, Height = 34 };
-                var t = new TextBox { Text = value ?? "", Left = 12, Top = 48, Width = 336 };
-                var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Left = 192, Top = 82, Width = 75 };
-                var cancel = new Button { Text = "Abbrechen", DialogResult = DialogResult.Cancel, Left = 273, Top = 82, Width = 75 };
-                f.Controls.AddRange(new Control[] { l, t, ok, cancel });
+                var l = new Label { Text = label, Left = pad, Top = pad, Width = w - 2 * pad, Height = Theme.Px(24) };
+                var t = new TextBox { Text = value ?? "", Left = pad, Top = pad + Theme.Px(30), Width = w - 2 * pad, Font = Theme.Font(11f) };
+                var footer = new Panel { Dock = DockStyle.Bottom, Height = Theme.Px(62), BackColor = Theme.Card };
+                var ok = new DarkButton("OK", ButtonKind.Primary) { DialogResult = DialogResult.OK, AutoSize = false, Size = new Size(Theme.Px(96), Theme.Px(34)) };
+                var cancel = new DarkButton("Abbrechen") { DialogResult = DialogResult.Cancel, AutoSize = false, Size = new Size(Theme.Px(110), Theme.Px(34)) };
+                cancel.Location = new Point(w - pad - cancel.Width, Theme.Px(14));
+                ok.Location = new Point(cancel.Left - Theme.Px(8) - ok.Width, Theme.Px(14));
+                footer.Controls.Add(ok);
+                footer.Controls.Add(cancel);
+                f.ClientSize = new Size(w, t.Top + Theme.Px(34) + pad + footer.Height);
+                f.Controls.AddRange(new Control[] { l, t, footer });
                 f.AcceptButton = ok;
                 f.CancelButton = cancel;
+                Theme.Apply(f);
                 return f.ShowDialog(owner) == DialogResult.OK ? t.Text.Trim() : null;
             }
         }
@@ -1539,30 +1587,34 @@ namespace DroidLink
         public static readonly Icon AppIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
         readonly Tools tools;
-        readonly ListBox devices = new ListBox { IntegralHeight = false, Font = new Font("Segoe UI", 10f) };
-        readonly TextBox log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Font = new Font("Consolas", 9f), BackColor = Color.White };
+        readonly DarkList devices = new DarkList
+        {
+            Font = new Font("Segoe UI", 10f),
+            Cue = "Noch kein Handy gefunden.\nUSB-Kabel anstecken (USB-Debugging an) oder in der DroidLink-App „Übertragung starten“, dann „Suchen“.",
+        };
+        readonly RichTextBox log = Theme.LogBox();
         readonly ComboBox size = Combo("1280", "1024", "1600", "1920", "Original");
         readonly ComboBox bitrate = Combo("8 Mbit/s", "4 Mbit/s", "16 Mbit/s", "24 Mbit/s");
         readonly ComboBox fps = Combo("60", "30", "90", "120");
-        readonly CheckBox audio = new CheckBox { Text = "Ton übertragen (Android 11+)", AutoSize = true };
-        readonly CheckBox controller = new CheckBox { Text = "Controller (als echtes Gamepad am Handy)", AutoSize = true };
-        readonly CheckBox uhidKeyboard = new CheckBox { Text = "Tastatur als Hardware-Tastatur (für Spiele)", AutoSize = true };
-        readonly CheckBox screenOff = new CheckBox { Text = "Handy-Display ausschalten", AutoSize = true };
-        readonly CheckBox stayAwake = new CheckBox { Text = "Handy wach halten", AutoSize = true };
-        readonly TextBox pairAddr = new TextBox { Width = 150 };
-        readonly TextBox pairCode = new TextBox { Width = 80 };
-        readonly TextBox connectAddr = new TextBox { Width = 150 };
+        readonly CheckBox audio = new DarkCheck { Text = "Ton übertragen (Android 11+)" };
+        readonly CheckBox controller = new DarkCheck { Text = "Controller (als echtes Gamepad am Handy)" };
+        readonly CheckBox uhidKeyboard = new DarkCheck { Text = "Tastatur als Hardware-Tastatur (für Spiele)" };
+        readonly CheckBox screenOff = new DarkCheck { Text = "Handy-Display ausschalten" };
+        readonly CheckBox stayAwake = new DarkCheck { Text = "Handy wach halten" };
+        readonly TextBox pairAddr = new TextBox { Width = Theme.Px(140) };
+        readonly TextBox pairCode = new TextBox { Width = Theme.Px(70) };
+        readonly TextBox connectAddr = new TextBox { Width = Theme.Px(140) };
         readonly List<Control> busyControls = new List<Control>();
         bool busy;
         // Transmissions started from here, for "Übertragung stoppen".
-        readonly Button stopAll;
+        readonly DarkButton stopAll;
         readonly List<ViewerForm> viewers = new List<ViewerForm>();
         readonly List<Process> scrcpyRunning = new List<Process>();
         readonly HashSet<Process> scrcpyStopped = new HashSet<Process>();
 
         static ComboBox Combo(params string[] items)
         {
-            var c = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110 };
+            var c = new DarkCombo { Width = 120 };
             c.Items.AddRange(items);
             c.SelectedIndex = 0;
             return c;
@@ -1574,62 +1626,72 @@ namespace DroidLink
             Text = "DroidLink " + (Program.Build == "0" ? "(lokal)" : "1.0." + Program.Build) + " – Handy am PC steuern";
             Icon = AppIcon;
             Font = new Font("Segoe UI", 9.5f);
-            ClientSize = new Size(980, 680);
-            MinimumSize = new Size(900, 600);
+            ClientSize = new Size(Theme.Px(1040), Theme.Px(740));
+            MinimumSize = new Size(Theme.Px(920), Theme.Px(640));
             StartPosition = FormStartPosition.CenterScreen;
 
-            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = new Padding(10) };
+            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = new Padding(Theme.Px(10)) };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 62));
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 38));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 64));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 36));
             Controls.Add(root);
+            Controls.Add(new AppHeader("DroidLink", "Handy-Bildschirm am PC – steuern mit Maus, Tastatur und Controller",
+                Program.Build == "0" ? "lokal" : "Version 1.0." + Program.Build, AppIcon));
 
             // ---- left: devices
             var left = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1 };
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            left.Controls.Add(new Label { Text = "Handys (USB, WLAN-ADB und DroidLink-App im WLAN)", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 0, 0, 6) });
+            left.Controls.Add(Heading("Handys", "USB, WLAN-ADB und DroidLink-App im WLAN"));
             devices.Dock = DockStyle.Fill;
+            devices.Margin = new Padding(0, Theme.Px(4), 0, Theme.Px(8));
             devices.DoubleClick += (s, e) => ConnectScrcpyOrApp();
             left.Controls.Add(devices);
-            var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
+            var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0) };
             buttons.Controls.Add(Btn("Suchen", Refresh_));
-            buttons.Controls.Add(Btn("Mit scrcpy verbinden", ConnectScrcpy));
-            buttons.Controls.Add(Btn("Mit DroidLink verbinden", ConnectApp));
+            buttons.Controls.Add(Btn("Mit scrcpy verbinden", ConnectScrcpy, ButtonKind.Primary));
+            buttons.Controls.Add(Btn("Mit DroidLink verbinden", ConnectApp, ButtonKind.Primary));
             buttons.Controls.Add(Btn("App aufs Handy + einrichten", SetupApp));
             // Not a busy control: stopping must work while something else runs.
-            stopAll = new Button
-            {
-                Text = "■ Übertragung stoppen", AutoSize = true, Padding = new Padding(6, 2, 6, 2), Margin = new Padding(0, 4, 8, 4),
-                ForeColor = Color.FromArgb(200, 30, 30), Font = new Font(Font, FontStyle.Bold), Enabled = false,
-            };
+            stopAll = new DarkButton("■ Übertragung stoppen", ButtonKind.Danger) { Enabled = false };
             stopAll.Click += (s, e) => StopAll();
             buttons.Controls.Add(stopAll);
             left.Controls.Add(buttons);
-            root.Controls.Add(left, 0, 0);
+            root.Controls.Add(Card(left), 0, 0);
 
-            // ---- right: Wi-Fi ADB and options
-            var right = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
-            right.Controls.Add(Heading("WLAN-ADB (für scrcpy)"));
-            right.Controls.Add(Hint("Am einfachsten mit QR-Code: am Handy Entwickleroptionen → Drahtloses Debugging → „Gerät über QR-Code koppeln“ und den Code scannen."));
-            right.Controls.Add(Btn("Mit QR-Code koppeln", PairQr));
-            right.Controls.Add(Hint("Oder mit Kopplungscode: „Gerät mit Kopplungscode koppeln“, Adresse (IP:Port) und Code hier eintragen."));
-            right.Controls.Add(Row(new Label { Text = "Kopplung", Width = 70, TextAlign = ContentAlignment.MiddleLeft }, pairAddr, pairCode, Btn("Koppeln", Pair)));
-            right.Controls.Add(Hint("Danach verbinden mit der Adresse oben auf der Seite „Drahtloses Debugging“ (andere Port-Nummer als beim Koppeln):"));
-            right.Controls.Add(Row(new Label { Text = "Adresse", Width = 70, TextAlign = ContentAlignment.MiddleLeft }, connectAddr, Btn("Verbinden", ConnectAdbWifi)));
-            right.Controls.Add(Heading("Optionen"));
-            right.Controls.Add(Row(new Label { Text = "Größe", Width = 70, TextAlign = ContentAlignment.MiddleLeft }, size, new Label { Text = "Bitrate", AutoSize = true, Margin = new Padding(10, 6, 0, 0) }, bitrate));
-            right.Controls.Add(Row(new Label { Text = "Bilder/s", Width = 70, TextAlign = ContentAlignment.MiddleLeft }, fps));
-            foreach (var c in new Control[] { audio, controller, uhidKeyboard, screenOff, stayAwake }) right.Controls.Add(c);
-            right.Controls.Add(Hint("Größe, Bitrate, Ton und Hardware-Tastatur gelten für scrcpy. In der DroidLink-Übertragung stellst du die Qualität im Fenster ein; " +
+            // ---- right: Wi-Fi ADB and options as two tabs (no scrolling)
+            var wifi = Page();
+            wifi.Controls.Add(Hint("Am einfachsten mit QR-Code: am Handy Entwickleroptionen → Drahtloses Debugging → „Gerät über QR-Code koppeln“ und den Code scannen."));
+            wifi.Controls.Add(Btn("Mit QR-Code koppeln", PairQr, ButtonKind.Primary));
+            wifi.Controls.Add(Hint("Oder mit Kopplungscode: „Gerät mit Kopplungscode koppeln“, Adresse (IP:Port) und Code hier eintragen."));
+            wifi.Controls.Add(Row(FieldLabel("Kopplung"), pairAddr, pairCode, Btn("Koppeln", Pair)));
+            wifi.Controls.Add(Hint("Danach verbinden mit der Adresse oben auf der Seite „Drahtloses Debugging“ (andere Port-Nummer als beim Koppeln):"));
+            wifi.Controls.Add(Row(FieldLabel("Adresse"), connectAddr, Btn("Verbinden", ConnectAdbWifi)));
+            var options = Page();
+            options.Controls.Add(Row(FieldLabel("Größe"), size, new Label { Text = "Bitrate", AutoSize = true, Margin = new Padding(Theme.Px(10), 0, 0, 0) }, bitrate));
+            options.Controls.Add(Row(FieldLabel("Bilder/s"), fps));
+            foreach (var c in new Control[] { audio, controller, uhidKeyboard, screenOff, stayAwake }) options.Controls.Add(c);
+            options.Controls.Add(Hint("Größe, Bitrate, Ton und Hardware-Tastatur gelten für scrcpy. In der DroidLink-Übertragung stellst du die Qualität im Fenster ein; " +
                 "Controller und Tastatur-Kürzel brauchen dort Shizuku am Handy."));
-            root.Controls.Add(right, 1, 0);
+            var tabs = new DarkTabs(Theme.Card, Theme.Card);
+            tabs.AddPage("WLAN-ADB", wifi);
+            tabs.AddPage("scrcpy-Optionen", options);
+            root.Controls.Add(Card(tabs), 1, 0);
 
+            // ---- bottom: log
+            var logPanel = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1 };
+            logPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            logPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            logPanel.Controls.Add(new Label { Text = "PROTOKOLL", AutoSize = true, ForeColor = Theme.Dim, Font = Theme.Semibold(8.5f), Margin = new Padding(0, 0, 0, Theme.Px(6)) });
             log.Dock = DockStyle.Fill;
-            root.Controls.Add(log, 0, 1);
-            root.SetColumnSpan(log, 2);
+            log.BackColor = Theme.Card;
+            log.Margin = new Padding(0);
+            logPanel.Controls.Add(log);
+            var logCard = Card(logPanel);
+            root.Controls.Add(logCard, 0, 1);
+            root.SetColumnSpan(logCard, 2);
 
             LoadOptions();
             FormClosing += (s, e) => SaveOptions();
@@ -1644,25 +1706,57 @@ namespace DroidLink
                 CheckSelfUpdate();
                 FindDevices();
             });
+            Theme.Apply(this);
         }
 
         // ---------------------------------------------------------------- small UI helpers
 
-        Button Btn(string text, Action a)
+        DarkButton Btn(string text, Action a, ButtonKind kind = ButtonKind.Normal)
         {
-            var b = new Button { Text = text, AutoSize = true, Padding = new Padding(6, 2, 6, 2), Margin = new Padding(0, 4, 8, 4) };
+            var b = new DarkButton(text, kind);
             b.Click += (s, e) => a();
             busyControls.Add(b);
             return b;
         }
 
-        static Label Heading(string t) { return new Label { Text = t, AutoSize = true, Font = new Font("Segoe UI", 10f, FontStyle.Bold), Margin = new Padding(0, 8, 0, 4) }; }
+        static CardPanel Card(Control content)
+        {
+            content.Dock = DockStyle.Fill;
+            var c = new CardPanel { Dock = DockStyle.Fill };
+            c.Controls.Add(content);
+            return c;
+        }
 
-        static Label Hint(string t) { return new Label { Text = t, MaximumSize = new Size(400, 0), AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(0, 2, 0, 4) }; }
+        /// <summary>Section title with a dim note next to it.</summary>
+        static Control Heading(string title, string note)
+        {
+            var p = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(4), 0, Theme.Px(4)) };
+            p.Controls.Add(new Label { Text = title, AutoSize = true, Font = Theme.Semibold(11.5f), ForeColor = Theme.Text, Margin = new Padding(0) });
+            p.Controls.Add(new Label { Text = note, AutoSize = true, ForeColor = Theme.Dim, Margin = new Padding(Theme.Px(6), Theme.Px(5), 0, 0) });
+            return p;
+        }
 
+        static FlowLayoutPanel Page()
+        {
+            return new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(0, Theme.Px(10), 0, 0) };
+        }
+
+        static Label Hint(string t) { return new Label { Text = t, MaximumSize = new Size(Theme.Px(400), 0), AutoSize = true, ForeColor = Theme.Dim, Margin = new Padding(0, Theme.Px(4), 0, Theme.Px(4)) }; }
+
+        static Label FieldLabel(string t) { return new Label { Text = t, Width = Theme.Px(68), AutoSize = false, TextAlign = ContentAlignment.MiddleLeft }; }
+
+        /// <summary>A row of fields and buttons, all centred on the button height.</summary>
         static FlowLayoutPanel Row(params Control[] cs)
         {
             var p = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+            int line = Theme.Px(34);
+            foreach (var c in cs)
+            {
+                if (c is DarkButton) continue;
+                int h = c is Label && !c.AutoSize ? line : c.PreferredSize.Height;
+                if (c is Label && !c.AutoSize) c.Height = line;
+                c.Margin = new Padding(c.Margin.Left, Theme.Px(4) + Math.Max(0, (line - h) / 2), Theme.Px(6), Theme.Px(4));
+            }
             p.Controls.AddRange(cs);
             return p;
         }
@@ -1670,7 +1764,7 @@ namespace DroidLink
         void Log(string text)
         {
             if (InvokeRequired) { try { BeginInvoke(new Action<string>(Log), text); } catch { } return; }
-            log.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + text + Environment.NewLine);
+            Theme.AppendLog(log, DateTime.Now.ToString("HH:mm:ss") + "  ", text);
         }
 
         T Ui<T>(Func<T> f) { return InvokeRequired ? (T)Invoke(f) : f(); }
@@ -2124,7 +2218,7 @@ namespace DroidLink
             try { a = Net.LatestOwn("droidlink", "DroidLink.exe", Program.Token); }
             catch (Exception e) { Log("(Update-Prüfung übersprungen: " + e.Message + ")"); return; }
             if (a.Build <= current) { Log("DroidLink ist aktuell (1.0." + current + ")."); return; }
-            bool yes = Ui(() => MessageBox.Show(this, "DroidLink 1.0." + a.Build + " ist verfügbar (du hast 1.0." + current + ").\n\nJetzt aktualisieren? Das Programm startet danach neu.",
+            bool yes = Ui(() => DarkMessage.Show(this, "DroidLink 1.0." + a.Build + " ist verfügbar (du hast 1.0." + current + ").\n\nJetzt aktualisieren? Das Programm startet danach neu.",
                 "DroidLink-Update", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes);
             if (!yes) return;
             string exe = Application.ExecutablePath, fresh = exe + ".new", old = exe + ".old";
