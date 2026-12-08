@@ -443,6 +443,8 @@ class StreamService : Service() {
     }
 
     private fun updateStatus() {
+        // A client thread may end after onDestroy: neither bring back the status nor the notification then.
+        if (!running) return
         val text = if (connected.isEmpty()) "Bereit – PIN $pin" else "Verbunden mit ${connected.joinToString { it.name }}"
         status = text
         try {
