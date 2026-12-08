@@ -1,0 +1,105 @@
+name: Build DuoFoldLive
+
+# Builds the patched Duo Fold Live (DuoFoldLive/, upstream joeconsorti/duo-fold-live) with the
+# unit tests, signs it with the same key as the other apps, commits Build/DuoFoldLive.apk and
+# publishes it as a GitHub release.
+on:
+  push:
+    paths:
+      - "DuoFoldLive/**"
+      - ".github/workflows/build-duofoldlive.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-duofoldlive-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: SDK-Pakete installieren
+        working-directory: DuoFoldLive
+        run: |
+          sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;35.0.0' > /dev/null
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          chmod +x gradlew
+
+      - name: Signaturschlüssel aus GitHub-Secrets laden
+        env:
+          KEYSTORE_BASE64: ${{ secrets.DROIDAGENT_KEYSTORE_BASE64 }}
+          STORE_PW: ${{ secrets.DROIDAGENT_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.DROIDAGENT_KEY_ALIAS }}
+        run: |
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$STORE_PW" -alias "$KEY_ALIAS" > /dev/null
+
+      - name: Testen und APK bauen
+        working-directory: DuoFoldLive
+        env:
+          DUO_KEYSTORE: ${{ runner.temp }}/release.jks
+          DUO_STORE_PASSWORD: ${{ secrets.DROIDAGENT_KEYSTORE_PASSWORD }}
+          DUO_KEY_ALIAS: ${{ secrets.DROIDAGENT_KEY_ALIAS }}
+          DUO_KEY_PASSWORD: ${{ secrets.DROIDAGENT_KEY_PASSWORD }}
+        run: |
+          ./gradlew --no-daemon testGithubReleaseUnitTest assembleGithubRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
+          exit ${PIPESTATUS[0]}
+
+      - name: APK prüfen
+        run: |
+          apk=DuoFoldLive/app/build/outputs/apk/github/release/app-github-release.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --print-certs "$apk" | grep -E 'Signer #1 certificate (DN|SHA-256)'
+          "$tools/aapt2" dump badging "$apk" | head -1
+          mkdir -p Build
+          cp "$apk" Build/DuoFoldLive.apk
+
+      - name: Signaturdateien entfernen
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DuoFoldLive-apk
+          path: Build/DuoFoldLive.apk
+
+      - name: APK nach Build/ committen
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Build/DuoFoldLive.apk
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Build DuoFoldLive.apk (${GITHUB_SHA::7}) [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            sleep 5
+          done
+
+      - name: Release veröffentlichen
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' DuoFoldLive/app/build.gradle.kts)
+          gh release create "duofoldlive-v${version}-b${GITHUB_RUN_NUMBER}" Build/DuoFoldLive.apk \
+            --target "$GITHUB_SHA" --title "Duo Fold Live ${version} (Build ${GITHUB_RUN_NUMBER})" \
+            --prerelease=${{ github.ref_name != 'main' }} --latest=false \
+            --notes "Gepatchtes Duo Fold Live (Quelle: joeconsorti/duo-fold-live v3.6.0). Änderungen: siehe DuoFoldLive/UPSTREAM.md. Branch ${GITHUB_REF_NAME}, Commit ${GITHUB_SHA}."

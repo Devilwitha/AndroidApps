@@ -10,10 +10,8 @@ Fertige Apps liegen in [Build/](Build/) und als Download unter **Releases**. Jed
 | [DroidIsland](DroidIsland/) | Animierte Island im iPhone-Stil um die Frontkamera: Benachrichtigungen, Musik, Laden, Lautlos | `Build/DroidIsland.apk` |
 | [DroidSetup](DroidSetup/) | Windows-Programm: ADB, Apps und Termux installieren, Rechte setzen, Termux-ADB für DroidAgent einrichten, ADB-Terminal, Selbst-Update | `Build/DroidSetup.exe` |
 
-## Gesicherter Fremd-Quellcode
+## Fremd-Quellcode mit eigenen Anpassungen
 
-Wird nicht automatisch gebaut.
-
-| Ordner | Inhalt |
-|---|---|
-| [DuoFoldLive](DuoFoldLive/) | Duo Fold Live 3.6.0 (`org.duofold.live`, MIT) von [joeconsorti/duo-fold-live](https://github.com/joeconsorti/duo-fold-live), Herkunft in [UPSTREAM.md](DuoFoldLive/UPSTREAM.md) |
+| Ordner | Inhalt | APK |
+|---|---|---|
+| [DuoFoldLive](DuoFoldLive/) | Duo Fold Live 3.6.0 (`org.duofold.live`, MIT) von [joeconsorti/duo-fold-live](https://github.com/joeconsorti/duo-fold-live), mit Korrektur für den Startbildschirm mit Google Discover. Herkunft und Änderungen in [UPSTREAM.md](DuoFoldLive/UPSTREAM.md) | `Build/DuoFoldLive.apk` |

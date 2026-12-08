@@ -27,6 +27,14 @@ public class HomeOnlyEvidenceTest {
   assertTrue(HomeWindowEvidence.guard(window(42,0)+window(43,0),42,0).startsWith("COMPETING_TASK"));
   assertEquals("NO_MATCHING_D0_WINDOW",HomeWindowEvidence.guard(window(43,0),42,0));
  }
+ @Test public void transparentDiscoverOverlayDoesNotFadeHome(){
+  String discover="Window #17 Window{e38493b u0 GoogleDiscoverWindow}:\n mDisplayId=0 taskId=42 mSession=Session{fd04c3 24924:u0a10293}\n mAttrs={(0,0)(fillxfill) gr=LEFT CENTER_HORIZONTAL ty=DRAWN_APPLICATION fmt=TRANSPARENT wanim=0x1030309 alpha=0.0}\n mHasSurface=true isReadyForDisplay()=true\n isOnScreen=true mDrawState=HAS_DRAWN\n mShownAlpha=0.0 mAlpha=0.0 mLastAlpha=0.0\n";
+  String home=window(42,0)+"mShownAlpha=1.0 mAlpha=1.0 mLastAlpha=1.0\n";
+  assertEquals("READY; HAS_DRAWN",HomeWindowEvidence.guard(home+discover,42,0));
+  assertEquals("READY; HAS_DRAWN",HomeWindowEvidence.guard(home+discover.replace("GoogleDiscoverWindow","OtherOverlay"),42,0));
+  assertTrue(HomeWindowEvidence.guard(home+discover.replace("GoogleDiscoverWindow","OtherOverlay").replace("alpha=0.0}","alpha=1.0}"),42,0).startsWith("HOME_WINDOW_FADED"));
+  assertTrue(HomeWindowEvidence.guard(window(42,0)+"mShownAlpha=0.0\n"+discover,42,0).startsWith("HOME_WINDOW_FADED"));
+ }
  @Test public void crossPanelCropIsHomeOnlyAndPreservesNativeLayouts(){
   for(int[] size:new int[][]{{1248,1972,2448,1848},{2448,1848,1248,1972},{1972,1248,1848,2448},{1848,2448,1972,1248}}){
    assertFalse(HomeProjectionPolicy.project(false,size[0],size[1],size[2],size[3]));
