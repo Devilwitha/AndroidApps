@@ -1,0 +1,2 @@
+Antwort: OK 576 1280 sdk_gphone64_x86_64
+STOPP: Handy hat nach 0.0 s aufgelegt
