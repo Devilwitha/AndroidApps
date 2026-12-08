@@ -31,13 +31,11 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Android SDK
-        uses: android-actions/setup-android@v3
-
+      # The Android SDK is preinstalled on GitHub's Ubuntu runners (ANDROID_HOME).
       - name: SDK-Pakete installieren
         working-directory: DuoFoldLive
         run: |
-          sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;35.0.0' > /dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;35.0.0' > /dev/null || true
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
           chmod +x gradlew
 
@@ -65,7 +63,7 @@ jobs:
       - name: APK prüfen
         run: |
           apk=DuoFoldLive/app/build/outputs/apk/github/release/app-github-release.apk
-          tools="$ANDROID_HOME/build-tools/35.0.0"
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           "$tools/apksigner" verify --print-certs "$apk" | grep -E 'Signer #1 certificate (DN|SHA-256)'
           "$tools/aapt2" dump badging "$apk" | head -1
           mkdir -p Build
