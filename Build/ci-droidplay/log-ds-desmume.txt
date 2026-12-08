@@ -1,4 +1,4 @@
 --------- beginning of main
-12-07 18:26:16.879  7254  7254 I DroidPlay: Starte GodMode9i.nds mit desmume (x86_64)
-12-07 18:26:17.228  7254  7254 I DroidPlay: Erstes Bild: GodMode9i.nds läuft mit desmume
-12-07 18:26:22.846  7254  7254 I DroidPlay: Bilder: 120 (desmume)
+12-08 17:16:27.305  7442  7442 I DroidPlay: Starte GodMode9i.nds mit desmume (x86_64)
+12-08 17:16:27.596  7442  7442 I DroidPlay: Erstes Bild: GodMode9i.nds läuft mit desmume
+12-08 17:16:33.837  7442  7442 I DroidPlay: Bilder: 120 (desmume)
