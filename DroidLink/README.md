@@ -52,6 +52,7 @@ Für Tastatur-Kürzel und Controller in der DroidLink-Übertragung braucht die A
   - `ControlService` (Bedienungshilfe): Gesten (`dispatchGesture`), Systemaktionen und Text in das gewählte Feld.
   - `InputUserService`: läuft über Shizuku als Shell-Benutzer und spielt echte Eingaben ein (`InputManager.injectInputEvent`). Für den Controller legt er über `/dev/uhid` ein HID-Gamepad mit der Xbox-360-Kennung an, so wie scrcpy.
 - **DroidLink.exe** (C# 5, WinForms, eine Datei; gebaut mit dem csc der .NET Framework):
+  - dunkles Design in den Farben der App (`Shared/windows/DarkUi.cs`, gemeinsam mit DroidSetup): Karten, Reiter, eigene Knöpfe, Listen und Meldungen, dunkle Titelleiste;
   - lädt scrcpy und startet es mit `--gamepad=uhid`, `--keyboard=sdk|uhid`, Bitrate, Größe, Bildrate, Ton und Display-aus;
   - koppelt und verbindet WLAN-ADB (`adb pair/connect`, `adb mdns services`);
   - Empfänger für die DroidLink-Übertragung mit XInput-Controller; Selbst-Update aus den GitHub-Releases.

@@ -9,5 +9,5 @@ if "%OUT%"=="" set "OUT=%~dp0..\..\Build\DroidLink.exe"
 "%CSC%" /nologo /target:winexe /optimize+ /platform:anycpu /codepage:65001 /win32manifest:"%~dp0app.manifest" /win32icon:"%~dp0DroidLink.ico" /out:"%OUT%" ^
   /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Security.dll ^
   /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Web.Extensions.dll ^
-  "%~dp0DroidLink.cs"
+  "%~dp0DroidLink.cs" "%~dp0..\..\Shared\windows\DarkUi.cs"
 exit /b %ERRORLEVEL%

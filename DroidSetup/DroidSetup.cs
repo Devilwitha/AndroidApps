@@ -22,6 +22,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Bollshii.Ui;
 
 [assembly: AssemblyTitle("DroidSetup")]
 [assembly: AssemblyDescription("Installiert und richtet DroidAgent, DroidIsland, DroidLink, DroidPlay, Termux und Duo Fold Live per ADB ein")]
@@ -419,13 +420,13 @@ namespace DroidSetup
         const string BootPkg = "com.termux.boot";
 
         readonly Adb adb;
-        readonly RichTextBox log = new RichTextBox();
-        readonly ComboBox devices = new ComboBox();
+        readonly RichTextBox log = Theme.LogBox();
+        readonly ComboBox devices = new DarkCombo();
         readonly Label status = new Label();
         readonly TextBox pairAddr = new TextBox(), pairCode = new TextBox(), connectAddr = new TextBox();
-        readonly CheckBox chkAgent = new CheckBox(), chkIsland = new CheckBox(), chkLink = new CheckBox(), chkPlay = new CheckBox(),
-            chkTermux = new CheckBox(), chkTermuxApi = new CheckBox();
-        readonly RadioButton srcFolder = new RadioButton(), srcGithub = new RadioButton();
+        readonly CheckBox chkAgent = new DarkCheck(), chkIsland = new DarkCheck(), chkLink = new DarkCheck(), chkPlay = new DarkCheck(),
+            chkTermux = new DarkCheck(), chkTermuxApi = new DarkCheck();
+        readonly RadioButton srcFolder = new DarkRadio(), srcGithub = new DarkRadio();
         readonly TextBox folder = new TextBox(), token = new TextBox(), command = new TextBox();
         readonly List<Control> actions = new List<Control>();
         readonly List<string> history = new List<string>();
@@ -438,19 +439,20 @@ namespace DroidSetup
             Text = "DroidSetup – ADB & App-Installation" + (Program.Build != "0" ? " (1.0." + Program.Build + ")" : "");
             Font = new Font("Segoe UI", 9.5f);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(960, 800);
-            MinimumSize = new Size(760, 560);
+            ClientSize = new Size(Theme.Px(1000), Theme.Px(840));
+            MinimumSize = new Size(Theme.Px(800), Theme.Px(620));
             StartPosition = FormStartPosition.CenterScreen;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             BuildUi();
             Shown += (s, e) => Busy("Start", Startup);
+            Theme.Apply(this);
         }
 
         // ---------------------------------------------------------------- UI
 
-        Button Btn(string text, Action onClick, bool isAction = true)
+        DarkButton Btn(string text, Action onClick, bool isAction = true, ButtonKind kind = ButtonKind.Normal)
         {
-            var b = new Button { Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(6, 2, 6, 2), Margin = new Padding(3) };
+            var b = new DarkButton(text, kind) { Margin = new Padding(Theme.Px(3), Theme.Px(4), Theme.Px(5), Theme.Px(4)) };
             b.Click += (s, e) => onClick();
             if (isAction) actions.Add(b);
             return b;
@@ -458,7 +460,13 @@ namespace DroidSetup
 
         static Label Lbl(string text)
         {
-            return new Label { Text = text, AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
+            return new Label { Text = text, AutoSize = true, Margin = new Padding(Theme.Px(3), Theme.Px(12), Theme.Px(3), Theme.Px(3)) };
+        }
+
+        /// <summary>Section title on a page.</summary>
+        static Label Section(string text)
+        {
+            return new Label { Text = text, AutoSize = true, Font = Theme.Semibold(11.5f), ForeColor = Theme.Text, Margin = new Padding(Theme.Px(3), Theme.Px(14), Theme.Px(3), Theme.Px(2)) };
         }
 
         static FlowLayoutPanel Row()
@@ -468,40 +476,42 @@ namespace DroidSetup
 
         static Label Hint(string text)
         {
-            return new Label { Text = text, AutoSize = true, MaximumSize = new Size(880, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 2, 3, 6) };
+            return new Label { Text = text, AutoSize = true, MaximumSize = new Size(Theme.Px(900), 0), ForeColor = Theme.Dim, Margin = new Padding(Theme.Px(3), Theme.Px(4), Theme.Px(3), Theme.Px(8)) };
         }
 
         void BuildUi()
         {
-            // --- device bar
-            var top = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, Padding = new Padding(8, 6, 8, 0) };
+            // --- device bar (on the card colour, right under the header)
+            var top = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, BackColor = Theme.Card, Padding = new Padding(Theme.Px(14), Theme.Px(6), Theme.Px(14), Theme.Px(6)) };
             var r1 = Row();
             devices.DropDownStyle = ComboBoxStyle.DropDownList;
-            devices.Width = 380;
-            devices.Margin = new Padding(3, 5, 3, 3);
+            devices.Width = Theme.Px(380);
+            devices.Margin = new Padding(Theme.Px(3), Theme.Px(5), Theme.Px(3), Theme.Px(3));
             devices.SelectedIndexChanged += (s, e) =>
             {
                 var item = devices.SelectedItem as string;
                 serial = item == null ? null : item.Split(' ')[0];
             };
-            r1.Controls.Add(Lbl("Gerät:"));
+            r1.Controls.Add(Lbl("Gerät"));
             r1.Controls.Add(devices);
             r1.Controls.Add(Btn("Aktualisieren", () => Busy("Geräte", RefreshDevices)));
             status.AutoSize = true;
-            status.Margin = new Padding(8, 8, 3, 3);
+            status.Font = Theme.Semibold(9.5f);
+            status.Margin = new Padding(Theme.Px(8), Theme.Px(12), Theme.Px(3), Theme.Px(3));
             r1.Controls.Add(status);
             top.Controls.Add(r1);
 
             var r2 = Row();
-            pairAddr.Width = 150; pairCode.Width = 80; connectAddr.Width = 150;
+            pairAddr.Width = Theme.Px(150); pairCode.Width = Theme.Px(80); connectAddr.Width = Theme.Px(150);
+            foreach (var t in new[] { pairAddr, pairCode, connectAddr }) t.Margin = new Padding(Theme.Px(3), Theme.Px(9), Theme.Px(3), Theme.Px(3));
             SetCue(pairAddr, "IP:Port");
             SetCue(pairCode, "Code");
             SetCue(connectAddr, "IP:Port");
-            r2.Controls.Add(Lbl("WLAN koppeln:"));
+            r2.Controls.Add(Lbl("WLAN koppeln"));
             r2.Controls.Add(pairAddr);
             r2.Controls.Add(pairCode);
             r2.Controls.Add(Btn("Koppeln", () => Busy("Koppeln", Pair)));
-            r2.Controls.Add(Lbl("   Verbinden:"));
+            r2.Controls.Add(Lbl("   Verbinden"));
             r2.Controls.Add(connectAddr);
             r2.Controls.Add(Btn("Verbinden", () => Busy("Verbinden", Connect)));
             top.Controls.Add(r2);
@@ -510,30 +520,37 @@ namespace DroidSetup
                 "„Gerät mit Kopplungscode koppeln“, dann IP:Port und Code oben eintragen."));
 
             // --- tabs
-            var tabs = new TabControl { Dock = DockStyle.Fill };
-            tabs.TabPages.Add(SetupTab());
-            tabs.TabPages.Add(TerminalTab());
+            var tabs = new DarkTabs { Dock = DockStyle.Fill };
+            tabs.AddPage("Apps & Einrichtung", SetupTab());
+            tabs.AddPage("ADB-Terminal", TerminalTab());
 
             // --- log
             log.Dock = DockStyle.Fill;
-            log.ReadOnly = true;
-            log.BackColor = Color.FromArgb(24, 24, 28);
-            log.ForeColor = Color.FromArgb(225, 225, 225);
-            log.Font = new Font("Consolas", 9.5f);
-            log.BorderStyle = BorderStyle.None;
-            log.WordWrap = true;
+            log.BackColor = Theme.Card;
+            log.Margin = new Padding(0);
+            var logPanel = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1 };
+            logPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            logPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            logPanel.Controls.Add(new Label { Text = "PROTOKOLL", AutoSize = true, ForeColor = Theme.Dim, Font = Theme.Semibold(8.5f), Margin = new Padding(0, 0, 0, Theme.Px(6)) });
+            logPanel.Controls.Add(log);
+            var logCard = new CardPanel { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            logCard.Controls.Add(logPanel);
 
-            var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterWidth = 6 };
+            var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterWidth = Theme.Px(8), BackColor = Theme.Bg };
+            split.Panel1.Padding = new Padding(Theme.Px(10), Theme.Px(4), Theme.Px(10), 0);
+            split.Panel2.Padding = new Padding(Theme.Px(10), 0, Theme.Px(10), Theme.Px(10));
             split.Panel1.Controls.Add(tabs);
-            split.Panel2.Controls.Add(log);
+            split.Panel2.Controls.Add(logCard);
             Controls.Add(split);
             Controls.Add(top);
+            Controls.Add(new AppHeader("DroidSetup", "Handy einrichten per ADB: Apps, Rechte, Termux, Duo Fold",
+                Program.Build != "0" ? "Version 1.0." + Program.Build : "lokal", Icon));
             Load += (s, e) => { try { split.SplitterDistance = (int)(split.Height * 0.66); } catch { } };
         }
 
-        TabPage SetupTab()
+        Control SetupTab()
         {
-            var page = new TabPage("Apps & Einrichtung") { AutoScroll = true, Padding = new Padding(8) };
+            var page = new Panel { AutoScroll = true, Padding = new Padding(Theme.Px(16), Theme.Px(4), Theme.Px(16), Theme.Px(12)) };
             var col = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1 };
 
             var apps = Row();
@@ -543,14 +560,15 @@ namespace DroidSetup
             chkPlay.Text = "DroidPlay";
             chkTermux.Text = "Termux"; chkTermux.Checked = true;
             chkTermuxApi.Text = "Termux:API (optional)";
-            foreach (var c in new[] { chkAgent, chkIsland, chkLink, chkPlay, chkTermux, chkTermuxApi }) { c.AutoSize = true; c.Margin = new Padding(3, 6, 12, 3); apps.Controls.Add(c); }
-            col.Controls.Add(Lbl("Apps:"));
+            foreach (var c in new[] { chkAgent, chkIsland, chkLink, chkPlay, chkTermux, chkTermuxApi }) { c.AutoSize = true; c.Margin = new Padding(Theme.Px(3), Theme.Px(6), Theme.Px(14), Theme.Px(3)); apps.Controls.Add(c); }
+            col.Controls.Add(Section("Apps"));
             col.Controls.Add(apps);
+            col.Controls.Add(Section("Quelle"));
 
             var src1 = Row();
-            srcFolder.Text = "Aus Ordner:"; srcFolder.AutoSize = true; srcFolder.Margin = new Padding(3, 6, 3, 3);
-            folder.Width = 460;
-            folder.Margin = new Padding(3, 4, 3, 3);
+            srcFolder.Text = "Aus Ordner:"; srcFolder.AutoSize = true; srcFolder.Margin = new Padding(Theme.Px(3), Theme.Px(7), Theme.Px(3), Theme.Px(3));
+            folder.Width = Theme.Px(460);
+            folder.Margin = new Padding(Theme.Px(3), Theme.Px(9), Theme.Px(3), Theme.Px(3));
             folder.Text = DefaultFolder();
             src1.Controls.Add(srcFolder);
             src1.Controls.Add(folder);
@@ -562,14 +580,17 @@ namespace DroidSetup
             col.Controls.Add(src1);
 
             var src2 = Row();
-            srcGithub.Text = "Neueste Version von GitHub   Token:"; srcGithub.AutoSize = true; srcGithub.Margin = new Padding(3, 6, 3, 3);
-            token.Width = 300;
+            srcGithub.Text = "Neueste Version von GitHub   Token:"; srcGithub.AutoSize = true; srcGithub.Margin = new Padding(Theme.Px(3), Theme.Px(7), Theme.Px(3), Theme.Px(3));
+            // Both choices sit in different rows, so they do not switch each other off by themselves.
+            srcFolder.CheckedChanged += (s, e) => { if (srcFolder.Checked) srcGithub.Checked = false; };
+            srcGithub.CheckedChanged += (s, e) => { if (srcGithub.Checked) srcFolder.Checked = false; };
+            token.Width = Theme.Px(300);
             token.UseSystemPasswordChar = true;
-            token.Margin = new Padding(3, 4, 3, 3);
+            token.Margin = new Padding(Theme.Px(3), Theme.Px(9), Theme.Px(3), Theme.Px(3));
             token.Text = Store.Token;
             token.Leave += (s, e) => Store.Token = token.Text.Trim();
             if (Program.EmbeddedToken.Length > 0) SetCue(token, "eingebaut – nur für eigenen Token ausfüllen");
-            var link = new LinkLabel { Text = "Token erstellen", AutoSize = true, Margin = new Padding(3, 7, 3, 3) };
+            var link = new LinkLabel { Text = "Token erstellen", AutoSize = true, Margin = new Padding(Theme.Px(3), Theme.Px(12), Theme.Px(3), Theme.Px(3)) };
             link.LinkClicked += (s, e) => Process.Start("https://github.com/settings/personal-access-tokens/new");
             src2.Controls.Add(srcGithub);
             src2.Controls.Add(token);
@@ -582,6 +603,7 @@ namespace DroidSetup
             col.Controls.Add(Hint("Termux kommt immer direkt von GitHub (termux/termux-app). Für die eigenen Apps (DroidAgent, DroidIsland, DroidLink, DroidPlay) von GitHub braucht es einen Token, " +
                 "solange das Repo privat ist – in den GitHub-Builds ist er eingebaut. Ein eigener Token (Fine-grained, nur dieses Repo, Contents: Read-only) hat Vorrang und wird verschlüsselt nur auf diesem PC gespeichert."));
 
+            col.Controls.Add(Section("Einrichtung"));
             var buttons = Row();
             buttons.Controls.Add(Btn("1. Apps installieren", () => Busy("Installieren", InstallSelected)));
             buttons.Controls.Add(Btn("2. DroidAgent-Rechte erteilen", () => Busy("DroidAgent-Rechte", GrantAgent)));
@@ -594,42 +616,41 @@ namespace DroidSetup
             extra.Controls.Add(Btn("7. Duo-Wächter in Termux", () => Busy("Duo-Wächter", SetupDuoGuard)));
             col.Controls.Add(extra);
             var all = Row();
-            var allBtn = Btn("Alles einrichten (1–4)", () => Busy("Alles einrichten", SetupAll));
-            allBtn.Font = new Font(Font, FontStyle.Bold);
-            all.Controls.Add(allBtn);
+            all.Controls.Add(Btn("Alles einrichten (1–4)", () => Busy("Alles einrichten", SetupAll), true, ButtonKind.Primary));
             all.Controls.Add(Btn("Nach Updates suchen (DroidSetup + Apps)", () => Busy("Updates", CheckUpdates)));
             all.Controls.Add(Btn("DroidLink.exe für den PC laden", () => Busy("DroidLink.exe", DownloadLinkExe)));
             col.Controls.Add(all);
+            col.Controls.Add(Section("Was die Schritte tun"));
             col.Controls.Add(Hint("2: Logs aller Apps, Systemeinstellungen, dumpsys, Nutzungsdaten, Mikrofon, Benachrichtigungen, Termux-Steuerung, " +
-                "„Eingeschränkte Einstellungen“ freischalten, Akku-Optimierung aus.   3: DroidIsland: Bedienungshilfe und Benachrichtigungszugriff direkt einschalten " +
+                "„Eingeschränkte Einstellungen“ freischalten, Akku-Optimierung aus.\n3: DroidIsland: Bedienungshilfe und Benachrichtigungszugriff direkt einschalten " +
                 "(umgeht die Sperre für Apps aus APK-Dateien); DroidLink: Bedienungshilfe für die Steuerung vom PC, Bildschirmübertragung ohne Nachfrage, " +
-                "Drahtloses Debugging aus der App schaltbar.   4: Termux erlaubt externe Befehle, installiert adb und verbindet sich lokal mit dem Handy – " +
-                "danach kann DroidAgent das Handy ohne PC bedienen (bis zum nächsten Neustart; danach Schritt 4 erneut).   " +
+                "Drahtloses Debugging aus der App schaltbar.\n4: Termux erlaubt externe Befehle, installiert adb und verbindet sich lokal mit dem Handy – " +
+                "danach kann DroidAgent das Handy ohne PC bedienen (bis zum nächsten Neustart; danach Schritt 4 erneut).\n" +
                 "5: setzt Samsungs interaktiven Fold-Hintergrund (liefert den Scharnierwinkel) und startet den Helfer, damit die Island " +
                 "beim Auf- und Zuklappen live mitläuft (bis zum nächsten Neustart; danach Schritt 5 erneut). Nicht Teil von „Alles einrichten“, " +
-                "weil er den Hintergrund des Startbildschirms ersetzt.   " +
+                "weil er den Hintergrund des Startbildschirms ersetzt.\n" +
                 "6: installiert Duo Fold Live (github.com/joeconsorti/duo-fold-live) und Shizuku, startet Shizuku per ADB, gibt Duo die Shizuku-Freigabe " +
                 "und alle Rechte und tippt Duos Einrichtung am Handy durch (der Zustimmung stimmst du hier am PC zu; Handy entsperrt lassen). Danach koppelt es " +
                 "Shizuku mit „Kabelloses Debugging“ – dann startet Shizuku nach jedem Neustart von selbst, sobald das Handy im WLAN ist. " +
-                "DroidIsland zeigt dann keine eigene Klapp-Animation mehr. Zum Schluss folgt Schritt 7.   " +
+                "DroidIsland zeigt dann keine eigene Klapp-Animation mehr. Zum Schluss folgt Schritt 7.\n" +
                 "7: legt in Termux den Duo-Wächter an (~/duo-guard.sh, startet nach jedem Hochfahren über Termux:Boot): Er prüft jede Minute Shizuku, " +
                 "Duos Bedienungshilfe (auch nach einem Absturz), „Beim Zuklappen wach bleiben“ und Duos Akku-Ausnahme und repariert sie – über ADB " +
-                "oder, nach einem Neustart, über Shizuku (rish). Pausieren: in Termux touch ~/.duo-guard-off · Log: ~/duo-guard.log.   " +
+                "oder, nach einem Neustart, über Shizuku (rish). Pausieren: in Termux touch ~/.duo-guard-off · Log: ~/duo-guard.log.\n" +
                 "DroidLink.exe: lädt das PC-Programm von DroidLink neben DroidSetup.exe (Handy-Bildschirm am PC, Steuerung mit Maus, Tastatur und Controller)."));
 
             page.Controls.Add(col);
             return page;
         }
 
-        TabPage TerminalTab()
+        Control TerminalTab()
         {
-            var page = new TabPage("ADB-Terminal") { Padding = new Padding(8) };
+            var page = new Panel { AutoScroll = true, Padding = new Padding(Theme.Px(16), Theme.Px(10), Theme.Px(16), Theme.Px(12)) };
             var col = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1 };
             var r = Row();
             r.Controls.Add(Lbl("adb"));
-            command.Width = 640;
-            command.Font = new Font("Consolas", 10f);
-            command.Margin = new Padding(3, 5, 3, 3);
+            command.Width = Theme.Px(640);
+            command.Font = new Font("Consolas", 10.5f);
+            command.Margin = new Padding(Theme.Px(3), Theme.Px(8), Theme.Px(3), Theme.Px(3));
             SetCue(command, "z.B. shell pm list packages -3   (Enter = ausführen, ↑/↓ = Verlauf)");
             command.KeyDown += (s, e) =>
             {
@@ -638,7 +659,7 @@ namespace DroidSetup
                 else if (e.KeyCode == Keys.Down && history.Count > 0) { historyPos = Math.Min(history.Count, historyPos + 1); command.Text = historyPos < history.Count ? history[historyPos] : ""; command.SelectionStart = command.Text.Length; e.Handled = true; }
             };
             r.Controls.Add(command);
-            r.Controls.Add(Btn("Ausführen", RunCommand));
+            r.Controls.Add(Btn("Ausführen", RunCommand, true, ButtonKind.Primary));
             col.Controls.Add(r);
 
             var q = Row();
@@ -650,7 +671,7 @@ namespace DroidSetup
             q.Controls.Add(Btn("ADB-WLAN (tcpip 5555)", () => Busy("tcpip", () => { NeedDevice(); LogResult(adb.Run(S() + "tcpip 5555")); })));
             q.Controls.Add(Btn("Neustart", () =>
             {
-                if (MessageBox.Show(this, "Handy jetzt neu starten?", "DroidSetup", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                if (DarkMessage.Show(this, "Handy jetzt neu starten?", "DroidSetup", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     Busy("Neustart", () => { NeedDevice(); LogResult(adb.Run(S() + "reboot")); });
             }));
             q.Controls.Add(Btn("Log leeren", () => log.Clear(), false));
@@ -689,9 +710,7 @@ namespace DroidSetup
         void Log(string text)
         {
             if (InvokeRequired) { BeginInvoke((Action)(() => Log(text))); return; }
-            log.AppendText(text + Environment.NewLine);
-            log.SelectionStart = log.TextLength;
-            log.ScrollToCaret();
+            Theme.AppendLog(log, null, text);
         }
 
         void LogResult(AdbResult r)
@@ -808,7 +827,7 @@ namespace DroidSetup
                 if (devices.Items.Count > 0) devices.SelectedIndex = idx >= 0 ? idx : 0;
                 else serial = null;
                 status.Text = list.Count == 0 ? "kein Gerät" : list.Count + " Gerät(e) verbunden";
-                status.ForeColor = list.Count == 0 ? Color.Firebrick : Color.ForestGreen;
+                status.ForeColor = list.Count == 0 ? Theme.DangerText : Theme.Success;
                 return 0;
             });
             foreach (var p in problems) Log("! " + p);
@@ -862,7 +881,7 @@ namespace DroidSetup
                 return;
             }
             Log("DroidSetup 1.0." + a.Build + " ist verfügbar (installiert: 1.0." + current + ").");
-            bool yes = Ui(() => MessageBox.Show(this, "DroidSetup 1.0." + a.Build + " ist verfügbar (du hast 1.0." + current + ").\n\nJetzt aktualisieren? Das Programm startet danach neu.",
+            bool yes = Ui(() => DarkMessage.Show(this, "DroidSetup 1.0." + a.Build + " ist verfügbar (du hast 1.0." + current + ").\n\nJetzt aktualisieren? Das Programm startet danach neu.",
                 "DroidSetup-Update", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes);
             if (yes) SelfUpdate(a);
         }
@@ -924,7 +943,7 @@ namespace DroidSetup
                 else Log("  ✓ " + app[0] + ": 1.0." + have + " ist aktuell");
             }
             if (outdated.Count == 0) return;
-            bool yes = Ui(() => MessageBox.Show(this, "Neue Versionen: " + string.Join(", ", outdated) + "\n\nJetzt auf dem Handy aktualisieren?",
+            bool yes = Ui(() => DarkMessage.Show(this, "Neue Versionen: " + string.Join(", ", outdated) + "\n\nJetzt auf dem Handy aktualisieren?",
                 "App-Updates", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes);
             if (!yes) return;
             bool was = Ui(() => srcGithub.Checked);
@@ -1170,7 +1189,7 @@ namespace DroidSetup
             Log("  ✓ " + target);
             if (adb.Exe != null && serial != null && !Installed(LinkPkg))
                 Log("  Tipp: Die DroidLink-App fehlt noch auf dem Handy – oben „DroidLink“ anhaken und Schritt 1 + 3.");
-            if (Ui(() => MessageBox.Show(this, "DroidLink.exe liegt jetzt hier:\n" + target + "\n\nJetzt starten?", "DroidLink",
+            if (Ui(() => DarkMessage.Show(this, "DroidLink.exe liegt jetzt hier:\n" + target + "\n\nJetzt starten?", "DroidLink",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes))
                 Process.Start(target);
         }
@@ -1283,7 +1302,7 @@ namespace DroidSetup
                 try { SetupDuoGuard(); }
                 catch (Exception e) { Log("✗ Duo-Wächter: " + e.Message + " – Schritt 7 später wiederholen."); }
             }
-            if (paired && Ui(() => MessageBox.Show(this, "Shizuku ist gekoppelt und soll nach jedem Neustart von selbst starten.\n\n" +
+            if (paired && Ui(() => DarkMessage.Show(this, "Shizuku ist gekoppelt und soll nach jedem Neustart von selbst starten.\n\n" +
                     "Jetzt einmal neu starten und prüfen, ob das klappt? Dauert etwa 2 Minuten – das Handy danach entsperren und das Kabel stecken lassen.",
                     "Neustart-Test", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes))
                 TestAutostart();
@@ -1361,7 +1380,7 @@ namespace DroidSetup
                     if (!unlockAsked && (DateTime.Now - start).TotalSeconds > 12)
                     {
                         unlockAsked = true;
-                        Ui(() => MessageBox.Show(this, "Bitte das Handy entsperren und den Bildschirm anlassen.\nDroidSetup tippt sich danach selbst durch Duo Fold Live.",
+                        Ui(() => DarkMessage.Show(this, "Bitte das Handy entsperren und den Bildschirm anlassen.\nDroidSetup tippt sich danach selbst durch Duo Fold Live.",
                             "DroidSetup", MessageBoxButtons.OK, MessageBoxIcon.Information));
                     }
                     Shell("input keyevent 224");
@@ -1391,7 +1410,7 @@ namespace DroidSetup
                 {
                     var msg = ui.FirstOrDefault(n => n.Id.EndsWith("id/message"));
                     string head = title != null ? title.Text : "Zustimmung";
-                    bool yes = Ui(() => MessageBox.Show(this, "Duo Fold Live bittet um deine Zustimmung („" + head + "“). Originaltext:\n\n" +
+                    bool yes = Ui(() => DarkMessage.Show(this, "Duo Fold Live bittet um deine Zustimmung („" + head + "“). Originaltext:\n\n" +
                         (msg != null ? msg.Text : "(siehe Handy)") + "\n\nZustimmen? Ohne Zustimmung bleibt die Animation aus.",
                         "Duo Fold Live – Zustimmung", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes);
                     Tap(yes ? accept : decline);

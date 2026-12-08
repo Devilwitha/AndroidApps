@@ -6,7 +6,7 @@ on:
   push:
     paths:
       - "DroidIsland/**"
-      - "Shared/**"
+      - "Shared/updater/**"
       - ".github/workflows/build-droidisland.yml"
   workflow_dispatch:
 
