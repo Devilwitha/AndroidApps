@@ -137,7 +137,8 @@ private fun App(autoStart: Boolean) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("DroidLink-Übertragung (WLAN)", fontWeight = FontWeight.Bold)
-                Text(
+                // While it runs, status, PIN and the stop button come first (also on the narrow cover screen).
+                if (!StreamService.running) Text(
                     "Ohne Entwickleroptionen. Android fragt bei jedem Start, ob der Bildschirm aufgenommen werden darf. " +
                         "Über USB geht es auch, wenn am PC ADB eingerichtet ist (DroidLink.exe leitet dann weiter, ohne PIN).",
                     style = MaterialTheme.typography.bodySmall,
