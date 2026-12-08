@@ -7,15 +7,15 @@ Passing custom test runner argument android.testInstrumentationRunnerArguments.a
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
-> Task :app:checkDebugAarMetadata
 > Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
-> Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
+> Task :app:mergeDebugResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:preDebugAndroidTestBuild SKIPPED
@@ -33,32 +33,14 @@ Passing custom test runner argument android.testInstrumentationRunnerArguments.a
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
-> Task :app:processDebugAndroidTestResources
 > Task :app:compressDebugAssets
+> Task :app:processDebugAndroidTestResources
 > Task :app:desugarDebugFileDependencies
 > Task :app:mergeDebugJniLibFolders
 > Task :app:checkDebugDuplicateClasses
 > Task :app:mergeDebugNativeLibs
-> Task :app:l8DexDesugarLibDebug
-> Task :app:compileDebugKotlin
-> Task :app:mergeExtDexDebug
-
-> Task :app:compileDebugKotlin
-w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/main/java/com/bollshii/droidagent/voice/Hotword.kt:316:9 'fun overridePendingTransition(p0: Int, p1: Int): Unit' is deprecated. Deprecated in Java.
-
-> Task :app:compileDebugJavaWithJavac NO-SOURCE
-> Task :app:bundleDebugClassesToCompileJar
-> Task :app:dexBuilderDebug
-> Task :app:mergeDebugGlobalSynthetics
-> Task :app:processDebugJavaRes
-
-> Task :app:compileDebugAndroidTestKotlin
-w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/androidTest/java/com/bollshii/droidagent/ClaudeCodeTermuxTest.kt:40:25 'val externalMediaDirs: (Array<File!>..Array<out File!>?)' is deprecated. Deprecated in Java.
-w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/androidTest/java/com/bollshii/droidagent/DeviceTests.kt:45:21 'val externalMediaDirs: (Array<File!>..Array<out File!>?)' is deprecated. Deprecated in Java.
-
-> Task :app:compileDebugAndroidTestJavaWithJavac NO-SOURCE
 > Task :app:mergeLibDexDebug
-> Task :app:mergeProjectDexDebug
+> Task :app:l8DexDesugarLibDebug
 
 > Task :app:stripDebugDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so.
@@ -72,20 +54,38 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:mergeDebugAndroidTestAssets
 > Task :app:compressDebugAndroidTestAssets
 > Task :app:desugarDebugAndroidTestFileDependencies
-> Task :app:mergeDebugJavaResource
-> Task :app:dexBuilderDebugAndroidTest
-> Task :app:mergeDebugAndroidTestGlobalSynthetics
-> Task :app:processDebugAndroidTestJavaRes
 > Task :app:checkDebugAndroidTestDuplicateClasses
 > Task :app:mergeDebugAndroidTestJniLibFolders
-> Task :app:mergeDebugAndroidTestJavaResource
 > Task :app:mergeExtDexDebugAndroidTest
 > Task :app:mergeLibDexDebugAndroidTest
-> Task :app:mergeProjectDexDebugAndroidTest
 > Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
 > Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
 > Task :app:validateSigningDebugAndroidTest
 > Task :app:writeDebugAndroidTestSigningConfigVersions
+> Task :app:compileDebugKotlin
+> Task :app:mergeExtDexDebug
+
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/main/java/com/bollshii/droidagent/voice/Hotword.kt:316:9 'fun overridePendingTransition(p0: Int, p1: Int): Unit' is deprecated. Deprecated in Java.
+
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:processDebugJavaRes
+> Task :app:mergeProjectDexDebug
+
+> Task :app:compileDebugAndroidTestKotlin
+w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/androidTest/java/com/bollshii/droidagent/ClaudeCodeTermuxTest.kt:40:25 'val externalMediaDirs: (Array<File!>..Array<out File!>?)' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/AndroidApps/AndroidApps/DroidAgent/app/src/androidTest/java/com/bollshii/droidagent/DeviceTests.kt:45:21 'val externalMediaDirs: (Array<File!>..Array<out File!>?)' is deprecated. Deprecated in Java.
+
+> Task :app:compileDebugAndroidTestJavaWithJavac NO-SOURCE
+> Task :app:dexBuilderDebugAndroidTest
+> Task :app:mergeDebugJavaResource
+> Task :app:mergeDebugAndroidTestGlobalSynthetics
+> Task :app:processDebugAndroidTestJavaRes
+> Task :app:mergeProjectDexDebugAndroidTest
+> Task :app:mergeDebugAndroidTestJavaResource
 > Task :app:packageDebugAndroidTest
 > Task :app:createDebugAndroidTestApkListingFileRedirect
 > Task :app:packageDebug
@@ -101,11 +101,11 @@ com.bollshii.droidagent.ChatsTest > realChatContinuesAfterRestart[emulator-5554 
 
 com.bollshii.droidagent.ClaudeCodeTermuxTest > claudeCodeRunsInTermux[emulator-5554 - 14] [33mSKIPPED [0m
 
-emulator-5554 - 14 Tests 14/25 completed. (3 skipped) (0 failed)
+emulator-5554 - 14 Tests 12/25 completed. (3 skipped) (0 failed)
 emulator-5554 - 14 Tests 17/25 completed. (3 skipped) (0 failed)
 emulator-5554 - 14 Tests 28/25 completed. (3 skipped) (0 failed)
 Finished 28 tests on emulator-5554 - 14
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796667830620.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796750085158.json
 
-BUILD SUCCESSFUL in 6m 26s
+BUILD SUCCESSFUL in 2m 56s
 64 actionable tasks: 64 executed
