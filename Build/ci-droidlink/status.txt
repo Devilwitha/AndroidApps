@@ -1,12 +1,12 @@
 OK: Übertragung läuft (PIN angezeigt)
 Testfeld bei: 540 1675 (Bildschirm 1080x2400)
 Antwort: OK 576 1280 sdk_gphone64_x86_64
-BILDER 66 in 6.0 s, erstes 85045 Bytes
+BILDER 64 in 6.0 s, erstes 85075 Bytes
 TIPPEN gesendet 32798 45757
 OK
-OK: Bilder empfangen (BILDER 66)
+OK: Bilder empfangen (BILDER 64)
 OK: Antippen vom PC ist angekommen (Bedienungshilfe)
-Fokus nach Home:   mCurrentFocus=Window{59a613c u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+Fokus nach Home:   mCurrentFocus=Window{1c6a5e5 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
 OK: Home vom PC ist angekommen
 Antwort: OK 576 1280 sdk_gphone64_x86_64
 STOPP: Handy hat nach 0.1 s aufgelegt
