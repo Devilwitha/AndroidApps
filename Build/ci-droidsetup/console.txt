@@ -2,24 +2,26 @@ OK: Termux (GitHub) eingerichtet, run-as geht
 OK: adb und tmux laufen in Termux (Android Debug Bridge version 1.0.41)
 Port 5555 war schon offen
 nach tcpip: service.adb.tcp.port= Port 5555 offen: ja
-helper-adb-verbinden: 1 file pushed, 0 skipped. 4.1 MB/s (403 bytes in 0.000s)
+helper-adb-verbinden: 1 file pushed, 0 skipped. 4.0 MB/s (403 bytes in 0.000s)
 OK: Termux ist mit ADB verbunden (in der Termux-App, shell)
 OK: Shizuku läuft (per ADB gestartet)
-rish: 1 file pushed, 0 skipped. 9.5 MB/s (889 bytes in 0.000s)
-rish_shizuku.dex: 1 file pushed, 0 skipped. 306.0 MB/s (59672 bytes in 0.000s)
-helper-rish-test: 1 file pushed, 0 skipped. 2.5 MB/s (244 bytes in 0.000s)
+rish: 1 file pushed, 0 skipped. 20.0 MB/s (889 bytes in 0.000s)
+rish_shizuku.dex: 1 file pushed, 0 skipped. 420.8 MB/s (59672 bytes in 0.000s)
+helper-rish-test: 1 file pushed, 0 skipped. 3.8 MB/s (244 bytes in 0.000s)
+erster rish-Aufruf nach der Freigabe: Request timeout. The connection between the current app (com.termux) and Shizuku app may be blocked  – zweiter Aufruf
+helper-rish-test: 1 file pushed, 0 skipped. 4.4 MB/s (244 bytes in 0.000s)
 OK: Termux darf Shizuku nutzen (rish, Freigabe angetippt)
-helper-rish-hinten: 1 file pushed, 0 skipped. 1.2 MB/s (257 bytes in 0.000s)
+helper-rish-hinten: 1 file pushed, 0 skipped. 2.6 MB/s (257 bytes in 0.000s)
 OK: rish geht auch mit Termux im Hintergrund
-DroidSetup/termux/duo-guard.sh: 1 file pushed, 0 skipped. 58.3 MB/s (6202 bytes in 0.000s)
-DroidSetup/termux/start-duo-guard: 1 file pushed, 0 skipped. 8.4 MB/s (503 bytes in 0.000s)
+DroidSetup/termux/duo-guard.sh: 1 file pushed, 0 skipped. 62.4 MB/s (6202 bytes in 0.000s)
+DroidSetup/termux/start-duo-guard: 1 file pushed, 0 skipped. 6.9 MB/s (503 bytes in 0.000s)
 OK: Skripte in Termux angelegt
 OK: Wächter läuft (in Termux eingetippt)
 OK: Wächter hat Bedienungshilfe und Zuklappen-Einstellung repariert
 OK: andere Bedienungshilfen bleiben an
 OK: Log: verbunden über ADB
 OK: nach 57 s wieder eingeschaltet (prüft jede Minute)
-helper-rish-runde: 1 file pushed, 0 skipped. 9.5 MB/s (465 bytes in 0.000s)
+helper-rish-runde: 1 file pushed, 0 skipped. 7.0 MB/s (465 bytes in 0.000s)
 OK: ohne ADB, Termux im Hintergrund: repariert über Shizuku (rish)
-OK: zweiter Start löst den laufenden Wächter ab (PID 8232)
-OK: nach dem Neustart von Termux:Boot gestartet (2026-12-08 17:17:26 Duo-Wächter gestartet (PID 3962, prüft alle 60s))
+OK: zweiter Start löst den laufenden Wächter ab (PID 8288)
+OK: nach dem Neustart von Termux:Boot gestartet (2026-12-08 17:27:09 Duo-Wächter gestartet (PID 3846, prüft alle 60s))

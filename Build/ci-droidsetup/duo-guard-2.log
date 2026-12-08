@@ -1,25 +1,24 @@
-2026-12-08 17:14:00 Duo-Wächter gestartet (PID 8232, prüft alle 60s)
-2026-12-08 17:14:00 verbunden über ADB (127.0.0.1:5555)
-2026-12-08 17:14:00 Duo-Bedienungshilfe ist aus – schalte sie ein
-2026-12-08 17:14:00 Zuklappen: Apps bleiben wach (fold_lock_behavior_setting) wieder gesetzt
-2026-12-08 17:14:00 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:15:01 Duo-Bedienungshilfe ist aus – schalte sie ein
-2026-12-08 17:15:01 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:15:23 Duo-Wächter gestartet (PID 9413, prüft alle 5s)
-2026-12-08 17:15:23 verbunden über ADB (127.0.0.1:5555)
-2026-12-08 17:15:23 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:15:29 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:15:34 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:15:39 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:15:44 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:15:50 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:15:55 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:16:00 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:16:01 abgelöst von einem neu gestarteten Wächter (PID 9413) – beende PID 8232
-2026-12-08 17:16:05 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:16:11 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:16:16 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:16:21 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:16:27 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:16:32 Duo: Akku-Ausnahme wieder gesetzt
-2026-12-08 17:16:37 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:23:38 Duo-Wächter gestartet (PID 8288, prüft alle 60s)
+2026-12-08 17:23:38 verbunden über ADB (127.0.0.1:5555)
+2026-12-08 17:23:39 Duo-Bedienungshilfe ist aus – schalte sie ein
+2026-12-08 17:23:39 Zuklappen: Apps bleiben wach (fold_lock_behavior_setting) wieder gesetzt
+2026-12-08 17:23:39 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:24:39 Duo-Bedienungshilfe ist aus – schalte sie ein
+2026-12-08 17:24:39 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:25:03 Duo-Wächter gestartet (PID 9369, prüft alle 5s)
+2026-12-08 17:25:03 verbunden über ADB (127.0.0.1:5555)
+2026-12-08 17:25:03 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:25:08 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:25:14 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:25:19 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:25:24 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:25:30 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:25:35 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:25:40 abgelöst von einem neu gestarteten Wächter (PID 9369) – beende PID 8288
+2026-12-08 17:25:41 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:25:46 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:25:51 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:25:57 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:26:02 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:26:08 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-08 17:26:13 Duo: Akku-Ausnahme wieder gesetzt
