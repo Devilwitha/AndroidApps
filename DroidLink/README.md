@@ -30,6 +30,10 @@ Für Spiele mit Controller ist scrcpy der beste Weg. Die DroidLink-Übertragung 
    - **DroidLink-App:** In der App **„Übertragung starten“** antippen. DroidLink.exe findet sie im selben WLAN, die App zeigt eine PIN.
 3. Optional **„App aufs Handy + einrichten“** (braucht USB oder WLAN-ADB): installiert die App und schaltet die Bedienungshilfe ein. Die Bildschirmaufnahme läuft danach ohne Nachfrage, und die App darf Drahtloses Debugging selbst ein- und ausschalten.
 4. **„Mit scrcpy verbinden“** oder **„Mit DroidLink verbinden“**. Ein Doppelklick in der Liste wählt den passenden Weg.
+5. Beenden mit **„■ Übertragung stoppen“**:
+   - **Im Hauptfenster von DroidLink.exe** stoppt der Knopf alles, was von diesem PC läuft: scrcpy und die DroidLink-Fenster. Er ist nur aktiv, solange etwas überträgt.
+   - **Im DroidLink-Fenster** steht der Knopf rechts in der Leiste. Er beendet die Aufnahme am Handy ganz. Schließt du nur das Fenster, wird getrennt, und die App bleibt bereit.
+   - **Am Handy** gibt es den roten Knopf in der App und „Übertragung stoppen“ in der Benachrichtigung.
 
 Für Tastatur-Kürzel und Controller in der DroidLink-Übertragung braucht die App [Shizuku](https://github.com/RikkaApps/Shizuku) (DroidSetup Schritt 6 richtet es ein). In der App einmal „Shizuku-Zugriff erlauben“ antippen.
 
@@ -38,7 +42,7 @@ Für Tastatur-Kürzel und Controller in der DroidLink-Übertragung braucht die A
 - Linke Maustaste: tippen und wischen. Rechtsklick: Zurück. Mittelklick: Home. Mausrad: scrollen.
 - Tastatur: Buchstaben kommen mit dem PC-Tastaturlayout als Text an. Enter, Löschen, Pfeile, Esc (= Zurück) und F-Tasten gehen ebenfalls. Strg+V fügt den Text der PC-Zwischenablage ein.
 - Xbox-Controller (XInput) am PC: Sticks, Tasten, Trigger und Steuerkreuz.
-- Leiste: Zurück, Home, Übersicht, Benachrichtigungen, Qualität (540p bis volle Auflösung, 24–60 fps), Vollbild (F11).
+- Leiste: Zurück, Home, Übersicht, Benachrichtigungen, Qualität (540p bis volle Auflösung, 24–60 fps), Vollbild (F11). Rechts: „■ Übertragung stoppen“.
 - Über USB ohne WLAN: Ist das Handy per ADB verbunden, leitet DroidLink.exe die Übertragung über das Kabel weiter (`adb forward`). Dann ist keine PIN nötig.
 
 ## Technik
@@ -53,8 +57,8 @@ Für Tastatur-Kürzel und Controller in der DroidLink-Übertragung braucht die A
   - Empfänger für die DroidLink-Übertragung mit XInput-Controller; Selbst-Update aus den GitHub-Releases.
 - **Protokoll:** siehe `android/app/src/main/java/com/bollshii/droidlink/Protocol.kt`, in `DroidLink.cs` gespiegelt.
 - **Tests:**
-  - App: Ein Android-Emulator startet die Übertragung. Ein Python-Programm spielt den PC: Es empfängt Bilder, tippt auf das Testfeld der App (Bedienungshilfe) und drückt Home.
-  - EXE: `DroidLink.exe --selftest` prüft Verbindung, Bilder und alle Steuer-Nachrichten Byte für Byte gegen ein simuliertes Handy.
+  - App: Ein Android-Emulator startet die Übertragung. Ein Python-Programm spielt den PC: Es empfängt Bilder, tippt auf das Testfeld der App (Bedienungshilfe) und drückt Home. Danach stoppt es die Übertragung vom PC aus. Der Test startet sie in der App neu und stoppt sie mit dem roten Knopf.
+  - EXE: `DroidLink.exe --selftest` prüft gegen ein simuliertes Handy die Verbindung, die Bilder und alle Steuer-Nachrichten Byte für Byte, auch den Stopp.
 
 ## Bauen
 

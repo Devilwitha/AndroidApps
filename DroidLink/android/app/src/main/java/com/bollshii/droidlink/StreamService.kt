@@ -72,6 +72,9 @@ class StreamService : Service() {
         /** Frames sent since the start (for the UI and the CI test). */
         var framesSent by mutableStateOf(0L)
             private set
+        /** How the last transmission ended, if worth saying (e.g. stopped from the PC). */
+        var ended by mutableStateOf("")
+            private set
 
         fun start(ctx: Context, resultCode: Int, data: Intent) {
             ContextCompat.startForegroundService(
@@ -101,6 +104,7 @@ class StreamService : Service() {
     private var discovery: DatagramSocket? = null
     private var multicastLock: WifiManager.MulticastLock? = null
     private val connected = CopyOnWriteArrayList<Client>()
+    @Volatile private var endNote = ""
 
     // Settings the PC can change (C_CONFIG).
     @Volatile private var maxEdge = 1280
@@ -124,6 +128,7 @@ class StreamService : Service() {
             return START_NOT_STICKY
         }
         if (projection != null) return START_NOT_STICKY
+        ended = ""
         val code = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED
         @Suppress("DEPRECATION")
         val data = intent?.getParcelableExtra<Intent>(EXTRA_DATA)
@@ -377,6 +382,12 @@ class StreamService : Service() {
                     handler.post { resizeDisplay() }
                 }
                 Protocol.C_PING -> {}
+                Protocol.C_STOP -> {
+                    Log.i(TAG, "Übertragung vom PC aus gestoppt")
+                    endNote = "Übertragung vom PC aus gestoppt."
+                    Handler(mainLooper).post { stopSelf() }
+                    return
+                }
                 else -> return // unknown message: protocol out of step
             }
         }
@@ -432,6 +443,8 @@ class StreamService : Service() {
     }
 
     private fun updateStatus() {
+        // A client thread may end after onDestroy: neither bring back the status nor the notification then.
+        if (!running) return
         val text = if (connected.isEmpty()) "Bereit – PIN $pin" else "Verbunden mit ${connected.joinToString { it.name }}"
         status = text
         try {
@@ -452,7 +465,7 @@ class StreamService : Service() {
             .setContentTitle("DroidLink überträgt den Bildschirm")
             .setContentText(text)
             .setContentIntent(open)
-            .addAction(0, "Beenden", stop)
+            .addAction(0, "Übertragung stoppen", stop)
             .setOngoing(true)
             .setSilent(true)
             .build()
@@ -462,6 +475,7 @@ class StreamService : Service() {
         running = false
         clients = emptyList()
         status = ""
+        ended = endNote
         try { getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener) } catch (_: Exception) {}
         try { server?.close() } catch (_: Exception) {}
         try { discovery?.close() } catch (_: Exception) {}

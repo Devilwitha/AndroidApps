@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -34,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -63,7 +65,8 @@ import java.net.Inet4Address
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Light status bar icons on the dark background.
+        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         val autoStart = intent.getBooleanExtra("start_stream", false) && savedInstanceState == null
         setContent { LinkTheme { App(autoStart) } }
     }
@@ -136,7 +139,8 @@ private fun App(autoStart: Boolean) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("DroidLink-Übertragung (WLAN)", fontWeight = FontWeight.Bold)
-                Text(
+                // While it runs, status, PIN and the stop button come first (also on the narrow cover screen).
+                if (!StreamService.running) Text(
                     "Ohne Entwickleroptionen. Android fragt bei jedem Start, ob der Bildschirm aufgenommen werden darf. " +
                         "Über USB geht es auch, wenn am PC ADB eingerichtet ist (DroidLink.exe leitet dann weiter, ohne PIN).",
                     style = MaterialTheme.typography.bodySmall,
@@ -154,9 +158,20 @@ private fun App(autoStart: Boolean) {
                     )
                     Text("Adresse: ${ip ?: "-"} (Port ${Protocol.PORT})", style = MaterialTheme.typography.bodySmall)
                     if (StreamService.framesSent > 0) Text("${StreamService.framesSent} Bilder gesendet", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { StreamService.stop(ctx) }) { Text("Übertragung beenden") }
+                    Button(
+                        onClick = { StreamService.stop(ctx) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError,
+                        ),
+                    ) { Text("■  Übertragung stoppen", fontWeight = FontWeight.Bold) }
+                    Text(
+                        "Stoppen geht auch über die Benachrichtigung oder am PC im DroidLink-Fenster.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 } else {
                     if (StreamService.status.isNotBlank()) Text(StreamService.status, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    else if (StreamService.ended.isNotBlank()) Text(StreamService.ended, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     Button(onClick = { startStream() }) { Text("Übertragung starten") }
                 }
 
