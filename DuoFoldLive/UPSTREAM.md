@@ -14,5 +14,7 @@ Der Ordner `.github/` stammt aus dem Original. In einem Unterordner führt GitHu
 
 1. **Startbildschirm mit Google Discover** (Version `3.6.0-reconstructed-discoverfix.1`, versionCode 1367):
    One UI Home lässt sein Discover-Fenster (`GoogleDiscoverWindow`, Typ `DRAWN_APPLICATION`, Alpha 0) auch geschlossen „auf dem Bildschirm“. `HomeWindowEvidence.guard` meldete deshalb immer `HOME_WINDOW_FADED`, und auf dem Startbildschirm lief keine Animation. Solche absichtlich durchsichtigen Launcher-Fenster werden jetzt übersprungen (`transparentLauncherOverlay`, Test in `HomeOnlyEvidenceTest`).
+2. **Gleiches Fenster beim Abgreifen des Startbildschirms** (Version `3.6.0-reconstructed-discoverfix.2`, versionCode 1368):
+   Danach scheiterte die Aufnahme an `AppCaptureIdentity` mit `APP_WINDOW_INVISIBLE`, weil dasselbe Discover-Fenster `mShownAlpha=0` hat. Es wird dort ebenfalls übersprungen (Test in `AppCaptureIdentityTest`).
 
 Wegen des anderen Signaturschlüssels lässt sich diese Version nicht über das Original installieren (und umgekehrt). Updates des Originals müssen hier übernommen und neu gebaut werden.

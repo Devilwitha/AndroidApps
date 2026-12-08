@@ -29,4 +29,10 @@ public class AppCaptureIdentityTest {
  @Test public void drawPendingIsNotAnImage(){rejects(window("a",1,42,10345).replace("mDrawState=HAS_DRAWN","mDrawState=DRAW_PENDING mLastDrawState=HAS_DRAWN"),"APP_WINDOW_DRAW_PENDING");}
  @Test public void invisibleAlphaIsNotAnImage(){for(String alpha:new String[]{"0.0","0.0E0","-1.0","NaN"})rejects(window("a",1,42,10345)+"mShownAlpha="+alpha+"\n","APP_WINDOW_INVISIBLE");}
  @Test public void visibleAlphaAndBlackContentAreNotRejected(){assertEquals(10345,AppCaptureIdentity.read(window("a",1,42,10345)+"mShownAlpha=0.5\n",42,1).uid);}
+ @Test public void transparentDiscoverOverlayIsNotPartOfTheImage(){
+  String discover="  Window #17 Window{e38493b u0 GoogleDiscoverWindow}:\n mDisplayId=1 taskId=42\n mOwnerUid=10345 showForAllUsers=false\n mAttrs={(0,0)(fillxfill) ty=DRAWN_APPLICATION fmt=TRANSPARENT alpha=0.0}\n mHasSurface=true isReadyForDisplay()=true isOnScreen=true\n mDrawState=HAS_DRAWN\n mShownAlpha=0.0 mAlpha=0.0 mLastAlpha=0.0\n";
+  AppCaptureIdentity id=AppCaptureIdentity.read(window("home",1,42,10345)+"mShownAlpha=1.0\n"+discover,42,1);
+  assertEquals(10345,id.uid);assertEquals("home",id.windows);
+  rejects(window("home",1,42,10345)+"mShownAlpha=1.0\n"+discover.replace("GoogleDiscoverWindow","Other").replace("alpha=0.0}","alpha=1.0}"),"APP_WINDOW_INVISIBLE");
+ }
 }

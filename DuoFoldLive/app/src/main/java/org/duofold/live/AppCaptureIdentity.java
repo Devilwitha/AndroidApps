@@ -23,6 +23,8 @@ final class AppCaptureIdentity {
    if(!block.trim().startsWith("Window #")||number(block,"mDisplayId")!=display||number(block,"taskId")!=task||
       !block.contains("mHasSurface=true")||!block.contains("isOnScreen=true"))continue;
    if(Pattern.compile("\\bshown=false\\b|\\bmLastHidden=true\\b|\\bmPolicyVisibility=false\\b").matcher(block).find())continue;
+   // Deliberately transparent overlays (One UI Home's closed GoogleDiscoverWindow) contribute no pixels.
+   if(HomeWindowEvidence.transparentLauncherOverlay(block))continue;
    if(!block.contains("isReadyForDisplay()=true")||!Pattern.compile("\\bmDrawState=HAS_DRAWN\\b").matcher(block).find())
     throw new IllegalStateException("APP_WINDOW_DRAW_PENDING");
    Matcher alpha=Pattern.compile("\\bmShownAlpha=([^\\s]+)").matcher(block);
