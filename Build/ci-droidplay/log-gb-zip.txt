@@ -1,4 +1,4 @@
 --------- beginning of main
-12-08 17:15:42.391  6426  6426 I DroidPlay: Starte zip-test.zip mit gambatte (x86_64)
-12-08 17:15:42.859  6426  6426 I DroidPlay: Erstes Bild: zip-test.zip läuft mit gambatte
-12-08 17:15:48.878  6426  6426 I DroidPlay: Bilder: 120 (gambatte)
+12-08 17:24:17.182  5522  5522 I DroidPlay: Starte zip-test.zip mit gambatte (x86_64)
+12-08 17:24:17.686  5522  5522 I DroidPlay: Erstes Bild: zip-test.zip läuft mit gambatte
+12-08 17:24:26.195  5522  5522 I DroidPlay: Bilder: 120 (gambatte)
