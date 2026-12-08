@@ -1,12 +1,12 @@
 --------- beginning of main
-12-08 17:14:12.978  3258  3258 I DroidLink: Aufnahme 576x1280
-12-08 17:14:23.759  3258  4556 I DroidLink: Verbunden: USB (adb)
-12-08 17:14:31.826  3258  4556 I DroidLink: Getrennt: USB (adb)
-12-08 17:14:35.411  3258  4902 I DroidLink: Verbunden: USB (adb)
-12-08 17:14:37.422  3258  4902 I DroidLink: Getrennt: USB (adb)
-12-08 17:14:40.661  3258  5083 I DroidLink: Verbunden: USB (adb)
-12-08 17:14:40.662  3258  5083 I DroidLink: Übertragung vom PC aus gestoppt
-12-08 17:14:40.675  3258  5083 I DroidLink: Getrennt: USB (adb)
-12-08 17:14:40.679  3258  3483 I DroidLink: Aufnahme vom System beendet
-12-08 17:14:49.648  3258  3258 I DroidLink: Aufnahme 576x1280
-12-08 17:14:56.690  3258  5539 I DroidLink: Aufnahme vom System beendet
+12-08 17:23:43.409  3339  3339 I DroidLink: Aufnahme 576x1280
+12-08 17:23:52.735  3339  4575 I DroidLink: Verbunden: USB (adb)
+12-08 17:24:00.885  3339  4575 I DroidLink: Getrennt: USB (adb)
+12-08 17:24:04.239  3339  4870 I DroidLink: Verbunden: USB (adb)
+12-08 17:24:06.261  3339  4870 I DroidLink: Getrennt: USB (adb)
+12-08 17:24:10.189  3339  5070 I DroidLink: Verbunden: USB (adb)
+12-08 17:24:10.200  3339  5070 I DroidLink: Übertragung vom PC aus gestoppt
+12-08 17:24:10.246  3339  5070 I DroidLink: Getrennt: USB (adb)
+12-08 17:24:10.273  3339  3563 I DroidLink: Aufnahme vom System beendet
+12-08 17:24:19.315  3339  3339 I DroidLink: Aufnahme 576x1280
+12-08 17:24:26.652  3339  5523 I DroidLink: Aufnahme vom System beendet
