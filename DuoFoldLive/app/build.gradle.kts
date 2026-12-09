@@ -1,3 +1,4 @@
+import java.util.Base64
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
 android {
  namespace = "org.duofold.live"
@@ -10,7 +11,7 @@ android {
   versionCode = ciCode ?: 1369
   versionName = "3.6.0-reconstructed" + (ciCode?.let { ".$it" } ?: "-pipfix")
   // Read-only GitHub token for the in-app updater (secret UPDATE_TOKEN, CI only; the repo is public, so it is optional).
-  resValue("string", "update_token_enc", java.util.Base64.getEncoder().encodeToString(System.getenv("UPDATE_TOKEN").orEmpty().trim().reversed().toByteArray()))
+  resValue("string", "update_token_enc", Base64.getEncoder().encodeToString(System.getenv("UPDATE_TOKEN").orEmpty().trim().reversed().toByteArray()))
  }
  flavorDimensions += "distribution"
  productFlavors {
