@@ -7,6 +7,7 @@ on:
   push:
     paths:
       - "DuoFoldLive/**"
+      - "Shared/updater/**"
       - ".github/workflows/build-duofoldlive.yml"
   workflow_dispatch:
 
@@ -49,9 +50,15 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/release.jks"
           keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$STORE_PW" -alias "$KEY_ALIAS" > /dev/null
 
+      # versionCode = 1400 + run number: every build installs as an update and the in-app updater
+      # (Shared/updater) finds it via the tag duofoldlive-v3.6.0.<versionCode>.
+      - name: Versionsnummer setzen
+        run: echo "DUO_VERSION_CODE=$((1400 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
       - name: Testen und APK bauen
         working-directory: DuoFoldLive
         env:
+          UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
           DUO_KEYSTORE: ${{ runner.temp }}/release.jks
           DUO_STORE_PASSWORD: ${{ secrets.DROIDAGENT_KEYSTORE_PASSWORD }}
           DUO_KEY_ALIAS: ${{ secrets.DROIDAGENT_KEY_ALIAS }}
@@ -66,7 +73,11 @@ jobs:
           tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt"
           grep -iE 'certificate (DN|SHA-256)' "$RUNNER_TEMP/apk-signature.txt" | sort -u
-          "$tools/aapt2" dump badging "$apk" | head -1 || true
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          badging=$(sed -n 1p "$RUNNER_TEMP/badging.txt")
+          echo "$badging"
+          echo "$badging" | grep -q "versionCode='${DUO_VERSION_CODE}'" || { echo "versionCode passt nicht zu ${DUO_VERSION_CODE}"; exit 1; }
+          echo "DUO_VERSION_NAME=$(echo "$badging" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")" >> "$GITHUB_ENV"
           mkdir -p Build
           cp "$apk" Build/DuoFoldLive.apk
 
@@ -97,8 +108,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' DuoFoldLive/app/build.gradle.kts)
-          gh release create "duofoldlive-v${version}-b${GITHUB_RUN_NUMBER}" Build/DuoFoldLive.apk \
-            --target "$GITHUB_SHA" --title "Duo Fold Live ${version} (Build ${GITHUB_RUN_NUMBER})" \
+          # Tag format of the shared in-app updater: <prefix>-v<x>.<versionCode>
+          gh release create "duofoldlive-v3.6.0.${DUO_VERSION_CODE}" Build/DuoFoldLive.apk \
+            --target "$GITHUB_SHA" --title "Duo Fold Live ${DUO_VERSION_NAME} (Build ${DUO_VERSION_CODE})" \
             --prerelease=${{ github.ref_name != 'main' }} --latest=false \
             --notes "Gepatchtes Duo Fold Live (Quelle: joeconsorti/duo-fold-live v3.6.0). Änderungen: siehe DuoFoldLive/UPSTREAM.md. Branch ${GITHUB_REF_NAME}, Commit ${GITHUB_SHA}."

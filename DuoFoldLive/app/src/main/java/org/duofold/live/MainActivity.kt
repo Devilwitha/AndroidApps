@@ -277,6 +277,10 @@ class MainActivity:ComponentActivity(){
        Button(onClick={startActivity(Intent(this@MainActivity,PrivacyActivity::class.java))}){Text("Privacy & controls")}
        OutlinedButton(onClick={RuntimeControls.stopAll(this@MainActivity);enabled=false}){Text("Stop all")}
       }
+      SettingsCard("Updates","Eigene Builds aus github.com/${com.bollshii.update.Updater.REPO}"){
+       val updater=remember{com.bollshii.update.Updater(this@MainActivity,"duofoldlive","DuoFoldLive.apk")}
+       com.bollshii.update.UpdatePanel(updater)
+      }
       SettingsCard("Advanced","Display thresholds, fold behavior, and diagnostics."){
        TextButton(onClick={advanced=!advanced}){Text(if(advanced)"Hide advanced settings" else "Show advanced settings")}
        if(advanced){

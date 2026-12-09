@@ -150,9 +150,9 @@ final class LiveB8Task {
   validateRoot(r);
   if(num(r,"displayId")!=destination)throw new IllegalStateException("Selected root not on destination");
   List<?> all=(List<?>)call("getAllRootTaskInfosOnDisplay",new Class<?>[]{int.class},destination);
-  int n=all.size();int[] roots=new int[n],displays=new int[n],types=new int[n];boolean[] visible=new boolean[n];
-  for(int i=0;i<n;i++){Object a=all.get(i);roots[i]=num(a,"taskId");displays[i]=num(a,"displayId");types[i]=wc(a,"getActivityType");visible[i]=(boolean)field(a,"visible");}
-  if(!TaskGuard.destinationVisible(root,destination,(boolean)field(r,"visible"),roots,displays,visible,types))throw new IllegalStateException("Destination task not visibly exclusive");
+  int n=all.size();int[] roots=new int[n],displays=new int[n],types=new int[n],modes=new int[n];boolean[] visible=new boolean[n];
+  for(int i=0;i<n;i++){Object a=all.get(i);roots[i]=num(a,"taskId");displays[i]=num(a,"displayId");types[i]=wc(a,"getActivityType");modes[i]=wc(a,"getWindowingMode");visible[i]=(boolean)field(a,"visible");}
+  if(!TaskGuard.destinationVisible(root,destination,(boolean)field(r,"visible"),roots,displays,visible,types,modes))throw new IllegalStateException("Destination task not visibly exclusive");
   Object focused=call("getFocusedRootTaskInfo",new Class<?>[]{});
   String f="focusedRoot="+(focused==null?-1:num(focused,"taskId"))+" focusedDisplay="+(focused==null?-1:num(focused,"displayId"))+" selectedRoot="+root+" destination="+destination;
   if(!f.equals(lastFocus)){log("FOCUS_OBSERVATION "+f+"; cross-display mismatch allowed; destination visibility/identity guards enforced");lastFocus=f;}

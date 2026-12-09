@@ -51,6 +51,21 @@ public class EndpointWindowStateTest {
   assertEquals("INVALID_WORKSPACE",EndpointWindowState.workspaceGuard(ready,new int[]{42,42},0));
   assertEquals("INVALID_WORKSPACE",EndpointWindowState.workspaceGuard(ready,new int[0],0));
  }
+ private String pip(int task){return window(0,task,true).replace("App}","com.google.android.youtube/WatchWhileActivity}")+" mFullConfiguration={1.0 winConfig={ mBounds=Rect(700, 1500 - 1200, 1780) mWindowingMode=pinned mActivityType=standard mAlwaysOnTop=on}}\n";}
+ @Test public void pictureInPictureOfAnotherTaskDoesNotCompete(){
+  assertEquals("READY; HAS_DRAWN",EndpointWindowState.captureGuard(window(0,42,true)+pip(99),42,0));
+  assertEquals("READY; HAS_DRAWN",EndpointWindowState.captureGuard(pip(99)+window(0,42,true),42,0));
+  assertEquals("READY; HAS_DRAWN",EndpointWindowState.workspaceGuard(window(0,42,true)+window(0,43,true)+pip(99),new int[]{42,43},0));
+  assertEquals("READY; HAS_DRAWN",HomeWindowEvidence.guard(window(0,42,true)+pip(99),42,0));
+ }
+ @Test public void pictureInPictureNeverStandsInForTheSelectedApp(){
+  assertEquals("NO_MATCHING_D0_WINDOW",EndpointWindowState.captureGuard(pip(99),42,0));
+ }
+ @Test public void floatingNonPipTaskStillCompetes(){
+  String popup=window(0,99,true)+" mFullConfiguration={1.0 winConfig={ mWindowingMode=freeform mActivityType=standard}}\n";
+  assertTrue(EndpointWindowState.captureGuard(window(0,42,true)+popup,42,0).startsWith("COMPETING_TASK"));
+  assertTrue(EndpointWindowState.workspaceGuard(window(0,42,true)+popup,new int[]{42},0).startsWith("COMPETING_TASK"));
+ }
  @Test public void workspaceIgnoresOtherDisplayAndAcceptsNativeSinglePane(){
   assertEquals("READY; HAS_DRAWN",EndpointWindowState.workspaceGuard(window(0,42,true)+window(1,99,true),new int[]{42},0));
  }

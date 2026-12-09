@@ -19,7 +19,7 @@ final class EndpointWindowState {
    Matcher id=Pattern.compile("\\btaskId=(-?\\d+)\\b").matcher(block);
    if(!display.find()||Integer.parseInt(display.group(1))!=displayId||!id.find())continue;
    int other=Integer.parseInt(id.group(1));
-   if(other>=0&&other!=task&&block.contains("mHasSurface=true")&&block.contains("isOnScreen=true"))
+   if(other>=0&&other!=task&&block.contains("mHasSurface=true")&&block.contains("isOnScreen=true")&&!floatingPip(block))
     return "COMPETING_TASK selected="+task+" other="+other+" display="+displayId;
   }
   return "READY; HAS_DRAWN";
@@ -41,9 +41,16 @@ final class EndpointWindowState {
    Matcher display=Pattern.compile("\\bmDisplayId=(\\d+)\\b").matcher(block),id=Pattern.compile("\\btaskId=(-?\\d+)\\b").matcher(block);
    if(!display.find()||Integer.parseInt(display.group(1))!=displayId||!id.find())continue;
    int other=Integer.parseInt(id.group(1));
-   if(other>=0&&!selected.contains(other)&&block.contains("mHasSurface=true")&&block.contains("isOnScreen=true"))return "COMPETING_TASK other="+other;
+   if(other>=0&&!selected.contains(other)&&block.contains("mHasSurface=true")&&block.contains("isOnScreen=true")&&!floatingPip(block))return "COMPETING_TASK other="+other;
   }
   return "READY; HAS_DRAWN";
+ }
+ private static final Pattern PINNED=Pattern.compile("\\bmWindowingMode=pinned\\b");
+ /** Picture-in-picture windows (e.g. a YouTube PiP video) float above the selected app in their own
+  * pinned task. They are not part of the selected app or workspace (app/Home captures are owner-filtered),
+  * so they must not block the fold animation as a competing task. */
+ static boolean floatingPip(String block){
+  return PINNED.matcher(block).find();
  }
  static String summarize(String dump,int task){
   return summarize(dump,task,0);

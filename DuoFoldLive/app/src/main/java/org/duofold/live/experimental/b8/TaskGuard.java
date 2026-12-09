@@ -11,11 +11,16 @@ final class TaskGuard {
   return children.length==1&&children[0]==task;
  }
  static boolean destinationVisible(int selectedRoot,int destination,boolean selectedVisible,int[] roots,int[] displays,boolean[] visible,int[] types){
-  if(!selectedVisible||roots.length!=displays.length||roots.length!=visible.length||roots.length!=types.length)return false;
+  return destinationVisible(selectedRoot,destination,selectedVisible,roots,displays,visible,types,null);
+ }
+ /** modes = windowing modes of the roots. A pinned (2) picture-in-picture root such as a YouTube
+  * PiP video floats above the selected app and never makes the destination non-exclusive. */
+ static boolean destinationVisible(int selectedRoot,int destination,boolean selectedVisible,int[] roots,int[] displays,boolean[] visible,int[] types,int[] modes){
+  if(!selectedVisible||roots.length!=displays.length||roots.length!=visible.length||roots.length!=types.length||modes!=null&&modes.length!=roots.length)return false;
   boolean found=false;
   for(int i=0;i<roots.length;i++)if(displays[i]==destination&&visible[i]){
    if(roots[i]==selectedRoot)found=true;
-   else if(types[i]==1)return false;
+   else if(types[i]==1&&(modes==null||modes[i]!=2))return false;
   }
   return found;
  }

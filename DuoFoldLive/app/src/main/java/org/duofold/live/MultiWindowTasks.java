@@ -48,6 +48,8 @@ public final class MultiWindowTasks {
    int type=window(t,"getActivityType"),mode=window(t,"getWindowingMode");
    // Home behind floating apps is not a member of a split-screen app group.
    if(type==2)continue;
+   // Picture-in-picture (pinned, e.g. YouTube) floats above the workspace and is never a member of it.
+   if(mode==2)continue;
    if(type!=1||!(mode==1||mode==3||mode==4||mode==5||mode==6))throw new IllegalStateException("Unsupported visible workspace task");
    Object activity=field(t,"topActivity");if(activity==null||id<0)throw new IllegalStateException("Workspace member identity missing");
    String identity=number(t,"userId")+":"+activity;

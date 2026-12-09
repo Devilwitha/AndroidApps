@@ -2,7 +2,16 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
  namespace = "org.duofold.live"
  compileSdk = 36
- defaultConfig { manifestPlaceholders["appLabel"]="Duo Fold Live"; applicationId = "org.duofold.live"; minSdk = 34; targetSdk = 36; versionCode = 1368; versionName = "3.6.0-reconstructed-discoverfix.2" }
+ defaultConfig {
+  manifestPlaceholders["appLabel"]="Duo Fold Live"; applicationId = "org.duofold.live"; minSdk = 34; targetSdk = 36
+  // CI (Devilwitha/AndroidApps): DUO_VERSION_CODE = 1400 + workflow run number, so every build installs as an
+  // update and the in-app updater finds it (release tag duofoldlive-v3.6.0.<versionCode>). Local builds: 1369.
+  val ciCode = System.getenv("DUO_VERSION_CODE")?.toIntOrNull()
+  versionCode = ciCode ?: 1369
+  versionName = "3.6.0-reconstructed" + (ciCode?.let { ".$it" } ?: "-pipfix")
+  // Read-only GitHub token for the in-app updater (secret UPDATE_TOKEN, CI only; the repo is public, so it is optional).
+  resValue("string", "update_token_enc", java.util.Base64.getEncoder().encodeToString(System.getenv("UPDATE_TOKEN").orEmpty().trim().reversed().toByteArray()))
+ }
  flavorDimensions += "distribution"
  productFlavors {
   create("github") { dimension="distribution"; buildConfigField("boolean","IS_PLAY","false") }
@@ -17,6 +26,8 @@ android {
  buildFeatures { compose=true; buildConfig=true }
  compileOptions { sourceCompatibility=JavaVersion.VERSION_17; targetCompatibility=JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget="17" }
+ // In-app updater from the GitHub releases of Devilwitha/AndroidApps, shared by all apps of the repo.
+ sourceSets["main"].java.srcDir("../../Shared/updater")
 }
 val wallpaperStubs by tasks.registering(JavaCompile::class) {
  source(rootProject.fileTree("wallpaper-stubs") { include("**/*.java") })
@@ -45,5 +56,6 @@ dependencies {
  implementation("androidx.compose.ui:ui")
  implementation("androidx.compose.foundation:foundation")
  implementation("androidx.compose.material3:material3")
+ implementation("androidx.core:core-ktx:1.15.0")
  testImplementation("junit:junit:4.13.2")
 }

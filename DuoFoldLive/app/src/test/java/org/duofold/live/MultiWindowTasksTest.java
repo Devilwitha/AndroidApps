@@ -45,9 +45,16 @@ public class MultiWindowTasksTest {
   Api api=new Api();MultiWindowTasks.Snapshot first=read(api);api.tasks.get(1).configuration.windowConfiguration.bounds.right=800;
   assertNotEquals(first.signature,read(api).signature);assertFalse(read(api).fits(700,1000));assertTrue(read(api).fits(900,1000));
  }
- @Test public void rejectsPipRecentsMissingVisibilityAndUnfocusedLayout()throws Exception{
-  Api api=new Api();api.tasks.get(0).configuration.windowConfiguration.mode=2;rejects(api);
-  api=new Api();api.focused.configuration.windowConfiguration.type=3;rejects(api);
+ @Test public void pipFloatsAboveWorkspaceAndIsNeverAMember()throws Exception{
+  Api api=new Api();Info pip=new Info(7);pip.parentTaskId=-1;pip.configuration.windowConfiguration.mode=2;api.tasks.add(0,pip);
+  assertArrayEquals(new int[]{1,2},read(api).tasks);
+  api=new Api();Info only=api.tasks.get(0);only.parentTaskId=-1;only.configuration.windowConfiguration.mode=1;api.focused=only;
+  api.tasks=new ArrayList<>(Arrays.asList(pip,only));MultiWindowTasks.Snapshot single=read(api);
+  assertArrayEquals(new int[]{1},single.tasks);assertFalse(single.multitask);
+ }
+ @Test public void rejectsRecentsMissingVisibilityAndUnfocusedLayout()throws Exception{
+  Api api=new Api();api.focused.configuration.windowConfiguration.type=3;rejects(api);
+  api=new Api();Info assistant=new Info(8);assistant.configuration.windowConfiguration.type=4;assistant.configuration.windowConfiguration.mode=1;api.tasks.add(assistant);rejects(api);
   api=new Api();for(Info t:api.tasks)t.isVisible=false;rejects(api);
   api=new Api();api.focused.displayId=1;rejects(api);
  }
