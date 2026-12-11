@@ -9,7 +9,7 @@ Download: `Build/DroidSetup.exe` oder unter **Releases** (`droidsetup-v1.0.N`). 
 | Bereich | Was passiert |
 |---|---|
 | Gerät | Erkennt Handys per USB, koppelt und verbindet per WLAN (Drahtloses Debugging mit Kopplungscode). |
-| 1. Apps installieren | DroidAgent, DroidIsland, DroidLink und DroidPlay aus einem Ordner (Standard: der Ordner der EXE, also `Build/`) oder in der neuesten Version von GitHub. Termux und optional Termux:API kommen direkt aus den offiziellen Termux-Releases auf GitHub. |
+| 1. Apps installieren | DroidAgent, DroidIsland, DroidLink und DroidPlay aus einem Ordner (Standard: der Ordner der EXE, also `Build/`) oder in der neuesten Version von GitHub. Termux und optional Termux:API kommen direkt aus den offiziellen Termux-Releases auf GitHub. Optional [GameNative](https://github.com/utkarshdalal/GameNative) (Steam-, Epic-, GOG- und Amazon-Spiele für Windows auf dem Handy, Open Source): kommt aus den GitHub-Releases, etwa 550 MB. DroidSetup installiert es nur, wenn es fehlt oder veraltet ist, und lädt die APK nur bei einer neuen Version neu. Läuft nur auf ARM-Handys, nicht im x86-Emulator. |
 | 2. DroidAgent-Rechte | READ_LOGS, WRITE_SECURE_SETTINGS, DUMP, Mikrofon, Benachrichtigungen, Nutzungsdaten, Alle Dateien, Über anderen Apps, Einstellungen ändern, Termux-Steuerung, „Eingeschränkte Einstellungen“ freigeben, Akku-Optimierung aus. |
 | 3. DroidIsland + DroidLink aktivieren | DroidIsland: schaltet Bedienungshilfe und Benachrichtigungszugriff direkt ein. Das umgeht die Android-Sperre für Apps aus APK-Dateien. DroidLink: Bedienungshilfe für die Steuerung vom PC, Bildschirmübertragung ohne Nachfrage (`PROJECT_MEDIA`), WRITE_SECURE_SETTINGS zum Schalten von Drahtlosem Debugging, Akku-Optimierung aus – wie „App aufs Handy + einrichten“ in DroidLink.exe. |
 | 4. Termux + ADB | Termux installieren und starten, `adb tcpip 5555`, dann in Termux `allow-external-apps` setzen, `android-tools` installieren und `adb connect 127.0.0.1:5555`. Danach kann DroidAgent mit `adb_shell` das Handy selbst bedienen (tippen, wischen, Bildschirmfotos, Rechte setzen), ohne PC und ohne Root. |
@@ -24,7 +24,7 @@ Bei „Alles einrichten“ laufen die Schritte 1 bis 4 nacheinander.
 
 ## GitHub-Token
 
-Solange das Repo privat ist, braucht der Download der eigenen Apps, von DroidLink.exe und von DroidSetup selbst einen Token. So erstellst du ihn: github.com → Settings → Developer settings → Fine-grained tokens, nur dieses Repo, Contents: Read-only. Er wird mit Windows-Verschlüsselung (DPAPI) nur für den aktuellen Windows-Benutzer gespeichert. Ohne Token funktionieren die Installation aus dem Ordner und Termux trotzdem.
+Solange das Repo privat ist, braucht der Download der eigenen Apps, von DroidLink.exe und von DroidSetup selbst einen Token. So erstellst du ihn: github.com → Settings → Developer settings → Fine-grained tokens, nur dieses Repo, Contents: Read-only. Er wird mit Windows-Verschlüsselung (DPAPI) nur für den aktuellen Windows-Benutzer gespeichert. Ohne Token funktionieren die Installation aus dem Ordner, Termux und GameNative trotzdem.
 
 ## Nach einem Neustart des Handys
 

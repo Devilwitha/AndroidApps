@@ -1,6 +1,6 @@
 Get:1 https://packages-cf.termux.dev/apt/termux-main stable InRelease [14.0 kB]
-Get:2 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 Packages [596 kB]
-Fetched 610 kB in 2s (330 kB/s)
+Get:2 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 Packages [597 kB]
+Fetched 611 kB in 2s (261 kB/s)
 Reading package lists...
 Reading package lists...
 Building dependency tree...
@@ -19,7 +19,7 @@ The following packages will be upgraded:
   xz-utils zlib zstd
 67 upgraded, 0 newly installed, 0 to remove and 8 not upgraded.
 Need to get 17.6 MB of archives.
-After this operation, 2425 kB of additional disk space will be used.
+After this operation, 2441 kB of additional disk space will be used.
 Get:1 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 libc++ x86_64 30 [368 kB]
 Get:2 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 ca-certificates all 1:2026.12.03 [104 kB]
 Get:3 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 zlib x86_64 1.4 [74.2 kB]
@@ -44,9 +44,9 @@ Get:21 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 dpkg x8
 Get:22 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 findutils x86_64 4.11.0 [271 kB]
 Get:23 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 libgpg-error x86_64 1.61 [124 kB]
 Get:24 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 libassuan x86_64 3.0.2-1 [75.1 kB]
-Get:25 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 libgcrypt x86_64 1.12.4 [490 kB]
+Get:25 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 libgcrypt x86_64 1.12.5 [491 kB]
 Get:26 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 libnpth x86_64 1.8 [11.3 kB]
-Get:27 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 gpgv x86_64 2.5.24 [215 kB]
+Get:27 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 gpgv x86_64 2.5.25 [215 kB]
 Get:28 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 grep x86_64 3.12-3 [136 kB]
 Get:29 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 libandroid-glob x86_64 0.6-3 [7256 B]
 Get:30 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 liblz4 x86_64 1.11.1 [108 kB]
@@ -79,7 +79,7 @@ Get:56 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 libssh2
 Get:57 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 resolv-conf all 1.3-1 [1012 B]
 Get:58 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 command-not-found x86_64 3.5.0-23 [118 kB]
 Get:59 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 debianutils x86_64 5.24 [17.6 kB]
-Get:60 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 dos2unix x86_64 7.5.7 [67.4 kB]
+Get:60 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 dos2unix x86_64 7.5.8 [68.3 kB]
 Get:61 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 ed x86_64 1.22.6 [44.5 kB]
 Get:62 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 inetutils x86_64 2.8-1 [251 kB]
 Get:63 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 libtirpc x86_64 1.3.8 [127 kB]
@@ -87,7 +87,7 @@ Get:64 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 lsof x8
 Get:65 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 net-tools x86_64 2.10.0-2 [120 kB]
 Get:66 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 patch x86_64 2.8.1 [78.9 kB]
 Get:67 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 unzip x86_64 6.0-11 [117 kB]
-Fetched 17.6 MB in 2s (10.4 MB/s)
+Fetched 17.6 MB in 3s (5541 kB/s)
 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 4473 files and directories currently installed.)
 Preparing to unpack .../libc++_30_x86%5f64.deb ...
 Unpacking libc++ (30) over (27c) ...
@@ -193,17 +193,17 @@ Preparing to unpack .../libassuan_3.0.2-1_x86%5f64.deb ...
 Unpacking libassuan (3.0.2-1) over (3.0.1-2) ...
 Setting up libassuan (3.0.2-1) ...
 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 4525 files and directories currently installed.)
-Preparing to unpack .../libgcrypt_1.12.4_x86%5f64.deb ...
-Unpacking libgcrypt (1.12.4) over (1.11.0) ...
-Setting up libgcrypt (1.12.4) ...
+Preparing to unpack .../libgcrypt_1.12.5_x86%5f64.deb ...
+Unpacking libgcrypt (1.12.5) over (1.11.0) ...
+Setting up libgcrypt (1.12.5) ...
 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 4525 files and directories currently installed.)
 Preparing to unpack .../libnpth_1.8_x86%5f64.deb ...
 Unpacking libnpth (1.8) over (1.6-2) ...
 Setting up libnpth (1.8) ...
 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 4525 files and directories currently installed.)
-Preparing to unpack .../gpgv_2.5.24_x86%5f64.deb ...
-Unpacking gpgv (2.5.24) over (2.4.5-3) ...
-Setting up gpgv (2.5.24) ...
+Preparing to unpack .../gpgv_2.5.25_x86%5f64.deb ...
+Unpacking gpgv (2.5.25) over (2.4.5-3) ...
+Setting up gpgv (2.5.25) ...
 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 4525 files and directories currently installed.)
 Preparing to unpack .../grep_3.12-3_x86%5f64.deb ...
 Unpacking grep (3.12-3) over (3.11) ...
@@ -346,8 +346,8 @@ Preparing to unpack .../0-command-not-found_3.5.0-23_x86%5f64.deb ...
 Unpacking command-not-found (3.5.0-23) over (2.4.0-68) ...
 Preparing to unpack .../1-debianutils_5.24_x86%5f64.deb ...
 Unpacking debianutils (5.24) over (5.21) ...
-Preparing to unpack .../2-dos2unix_7.5.7_x86%5f64.deb ...
-Unpacking dos2unix (7.5.7) over (7.5.2) ...
+Preparing to unpack .../2-dos2unix_7.5.8_x86%5f64.deb ...
+Unpacking dos2unix (7.5.8) over (7.5.2) ...
 Preparing to unpack .../3-ed_1.22.6_x86%5f64.deb ...
 Unpacking ed (1.22.6) over (1.21.1) ...
 Preparing to unpack .../4-inetutils_2.8-1_x86%5f64.deb ...
@@ -371,7 +371,7 @@ Setting up command-not-found (3.5.0-23) ...
 Setting up patch (2.8.1) ...
 Setting up lsof (4.99.7) ...
 Setting up debianutils (5.24) ...
-Setting up dos2unix (7.5.7) ...
+Setting up dos2unix (7.5.8) ...
 Reading package lists...
 Building dependency tree...
 Reading state information...
@@ -387,7 +387,7 @@ Get:2 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 brotli x
 Get:3 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 fmt x86_64 1:12.2.1 [189 kB]
 Get:4 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 libprotobuf x86_64 2:36.2-1 [1543 kB]
 Get:5 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 android-tools x86_64 37.0.1 [2665 kB]
-Fetched 6049 kB in 4s (1543 kB/s)
+Fetched 6049 kB in 3s (2139 kB/s)
 Selecting previously unselected package abseil-cpp.
 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 4559 files and directories currently installed.)
 Preparing to unpack .../abseil-cpp_20260817.0_x86%5f64.deb ...
@@ -427,17 +427,17 @@ The following additional packages will be installed:
 The following NEW packages will be installed:
   tmux utf8proc
 0 upgraded, 2 newly installed, 0 to remove and 8 not upgraded.
-Need to get 547 kB of archives.
-After this operation, 1864 kB of additional disk space will be used.
+Need to get 548 kB of archives.
+After this operation, 1868 kB of additional disk space will be used.
 Get:1 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 utf8proc x86_64 2.12.0 [60.9 kB]
-Get:2 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 tmux x86_64 3.8 [486 kB]
-Fetched 547 kB in 1s (382 kB/s)
+Get:2 https://packages-cf.termux.dev/apt/termux-main stable/main x86_64 tmux x86_64 3.8a [487 kB]
+Fetched 548 kB in 0s (2039 kB/s)
 Selecting previously unselected package utf8proc.
 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 5782 files and directories currently installed.)
 Preparing to unpack .../utf8proc_2.12.0_x86%5f64.deb ...
 Unpacking utf8proc (2.12.0) ...
 Selecting previously unselected package tmux.
-Preparing to unpack .../archives/tmux_3.8_x86%5f64.deb ...
-Unpacking tmux (3.8) ...
+Preparing to unpack .../tmux_3.8a_x86%5f64.deb ...
+Unpacking tmux (3.8a) ...
 Setting up utf8proc (2.12.0) ...
-Setting up tmux (3.8) ...
+Setting up tmux (3.8a) ...

@@ -1,5 +1,5 @@
 // DroidSetup – Windows tool for the apps in this repository.
-// Gets ADB, connects the phone (USB or Wi-Fi), installs DroidAgent, DroidIsland, DroidLink, DroidPlay and Termux,
+// Gets ADB, connects the phone (USB or Wi-Fi), installs DroidAgent, DroidIsland, DroidLink, DroidPlay, Termux and GameNative,
 // grants the rights that only ADB can give, sets up Termux + local ADB for DroidAgent, Duo Fold Live with its
 // guard in Termux, fetches DroidLink.exe for the PC and offers a small ADB terminal.
 //
@@ -25,7 +25,7 @@ using System.Windows.Forms;
 using Bollshii.Ui;
 
 [assembly: AssemblyTitle("DroidSetup")]
-[assembly: AssemblyDescription("Installiert und richtet DroidAgent, DroidIsland, DroidLink, DroidPlay, Termux und Duo Fold Live per ADB ein")]
+[assembly: AssemblyDescription("Installiert und richtet DroidAgent, DroidIsland, DroidLink, DroidPlay, Termux, GameNative und Duo Fold Live per ADB ein")]
 [assembly: AssemblyCompany("Bollshii")]
 [assembly: AssemblyProduct("DroidSetup")]
 [assembly: AssemblyCopyright("Bollshii 2026")]
@@ -298,6 +298,7 @@ namespace DroidSetup
             public string Name;
             public string ApiUrl;
             public string BrowserUrl;
+            public long Size;
             /// <summary>Build number from the tag (droidagent-v1.0.17 -> 17).</summary>
             public int Build;
         }
@@ -322,6 +323,7 @@ namespace DroidSetup
                     Name = Convert.ToString(a["name"]),
                     ApiUrl = Convert.ToString(a["url"]),
                     BrowserUrl = Convert.ToString(a["browser_download_url"]),
+                    Size = a.ContainsKey("size") ? Convert.ToInt64(a["size"]) : 0,
                 };
             }
         }
@@ -418,6 +420,7 @@ namespace DroidSetup
         const string LinkA11y = LinkPkg + "/" + LinkPkg + ".ControlService";
         const string PlayPkg = "com.bollshii.droidplay";
         const string BootPkg = "com.termux.boot";
+        const string GameNativePkg = "app.gamenative";
 
         readonly Adb adb;
         readonly RichTextBox log = Theme.LogBox();
@@ -425,7 +428,7 @@ namespace DroidSetup
         readonly Label status = new Label();
         readonly TextBox pairAddr = new TextBox(), pairCode = new TextBox(), connectAddr = new TextBox();
         readonly CheckBox chkAgent = new DarkCheck(), chkIsland = new DarkCheck(), chkLink = new DarkCheck(), chkPlay = new DarkCheck(),
-            chkTermux = new DarkCheck(), chkTermuxApi = new DarkCheck();
+            chkTermux = new DarkCheck(), chkTermuxApi = new DarkCheck(), chkGameNative = new DarkCheck();
         readonly RadioButton srcFolder = new DarkRadio(), srcGithub = new DarkRadio();
         readonly TextBox folder = new TextBox(), token = new TextBox(), command = new TextBox();
         readonly List<Control> actions = new List<Control>();
@@ -560,7 +563,8 @@ namespace DroidSetup
             chkPlay.Text = "DroidPlay";
             chkTermux.Text = "Termux"; chkTermux.Checked = true;
             chkTermuxApi.Text = "Termux:API (optional)";
-            foreach (var c in new[] { chkAgent, chkIsland, chkLink, chkPlay, chkTermux, chkTermuxApi }) { c.AutoSize = true; c.Margin = new Padding(Theme.Px(3), Theme.Px(6), Theme.Px(14), Theme.Px(3)); apps.Controls.Add(c); }
+            chkGameNative.Text = "GameNative (PC-Spiele, ~550 MB)";
+            foreach (var c in new[] { chkAgent, chkIsland, chkLink, chkPlay, chkTermux, chkTermuxApi, chkGameNative }) { c.AutoSize = true; c.Margin = new Padding(Theme.Px(3), Theme.Px(6), Theme.Px(14), Theme.Px(3)); apps.Controls.Add(c); }
             col.Controls.Add(Section("Apps"));
             col.Controls.Add(apps);
             col.Controls.Add(Section("Quelle"));
@@ -600,7 +604,7 @@ namespace DroidSetup
             srcFolder.Checked = haveLocal;
             srcGithub.Checked = !haveLocal || Program.EmbeddedToken.Length > 0;
             srcFolder.Checked = !srcGithub.Checked;
-            col.Controls.Add(Hint("Termux kommt immer direkt von GitHub (termux/termux-app). Für die eigenen Apps (DroidAgent, DroidIsland, DroidLink, DroidPlay) von GitHub braucht es einen Token, " +
+            col.Controls.Add(Hint("Termux und GameNative kommen immer direkt von GitHub (termux/termux-app, utkarshdalal/GameNative). Für die eigenen Apps (DroidAgent, DroidIsland, DroidLink, DroidPlay) von GitHub braucht es einen Token, " +
                 "solange das Repo privat ist – in den GitHub-Builds ist er eingebaut. Ein eigener Token (Fine-grained, nur dieses Repo, Contents: Read-only) hat Vorrang und wird verschlüsselt nur auf diesem PC gespeichert."));
 
             col.Controls.Add(Section("Einrichtung"));
@@ -636,6 +640,8 @@ namespace DroidSetup
                 "7: legt in Termux den Duo-Wächter an (~/duo-guard.sh, startet nach jedem Hochfahren über Termux:Boot): Er prüft jede Minute Shizuku, " +
                 "Duos Bedienungshilfe (auch nach einem Absturz), „Beim Zuklappen wach bleiben“ und Duos Akku-Ausnahme und repariert sie – über ADB " +
                 "oder, nach einem Neustart, über Shizuku (rish). Pausieren: in Termux touch ~/.duo-guard-off · Log: ~/duo-guard.log.\n" +
+                "GameNative: Steam-, Epic-, GOG- und Amazon-Spiele für Windows auf dem Handy (Open Source, github.com/utkarshdalal/GameNative). " +
+                "Die APK ist etwa 550 MB groß, DroidSetup lädt sie nur bei einer neuen Version neu. Anmelden und Spiele laden geht danach in der App.\n" +
                 "DroidLink.exe: lädt das PC-Programm von DroidLink neben DroidSetup.exe (Handy-Bildschirm am PC, Steuerung mit Maus, Tastatur und Controller)."));
 
             page.Controls.Add(col);
@@ -942,6 +948,17 @@ namespace DroidSetup
                 else if (a.Build > have) { Log("  ⬆ " + app[0] + ": 1.0." + have + " → 1.0." + a.Build); outdated.Add(app[0]); }
                 else Log("  ✓ " + app[0] + ": 1.0." + have + " ist aktuell");
             }
+            string gnHave = InstalledVersion(GameNativePkg);
+            if (gnHave.Length > 0)
+            {
+                try
+                {
+                    string gnLatest = VersionIn(PublicAsset("GameNative").Release);
+                    if (gnLatest.Length > 0 && !gnHave.StartsWith(gnLatest)) { Log("  ⬆ GameNative: " + gnHave + " → " + gnLatest); outdated.Add("GameNative"); }
+                    else Log("  ✓ GameNative: " + gnHave + " ist aktuell");
+                }
+                catch (Exception e) { Log("  ✗ GameNative: " + e.Message); }
+            }
             if (outdated.Count == 0) return;
             bool yes = Ui(() => DarkMessage.Show(this, "Neue Versionen: " + string.Join(", ", outdated) + "\n\nJetzt auf dem Handy aktualisieren?",
                 "App-Updates", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes);
@@ -1007,11 +1024,22 @@ namespace DroidSetup
                 Net.Download(a.BrowserUrl, file, null, null, p => Log("    " + p + " %"));
                 return file;
             }
-            if (label == "Duo Fold Live" || label == "Shizuku")
+            if (label == "GameNative" && !fromGithub && Directory.Exists(dir))
+            {
+                var local = Directory.GetFiles(dir, "gamenative*.apk").Where(IsMainGameNativeApk).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+                if (local != null) return local;
+            }
+            if (label == "Duo Fold Live" || label == "Shizuku" || label == "GameNative")
             {
                 var pub = PublicAsset(label);
                 string pubFile = Path.Combine(Cache, pub.Name);
-                Log("  Lade " + pub.Name + " (" + pub.Release + ") …");
+                // GameNative is about 550 MB: a finished download of the same release is used again.
+                if (pub.Size > 0 && File.Exists(pubFile) && new FileInfo(pubFile).Length == pub.Size)
+                {
+                    Log("  " + pub.Name + " (" + pub.Release + ") ist schon geladen.");
+                    return pubFile;
+                }
+                Log("  Lade " + pub.Name + " (" + pub.Release + (pub.Size > 0 ? ", " + (pub.Size >> 20) + " MB" : "") + ") …");
                 Net.Download(pub.BrowserUrl, pubFile, null, null, p => Log("    " + p + " %"));
                 return pubFile;
             }
@@ -1029,12 +1057,20 @@ namespace DroidSetup
             return target;
         }
 
-        /// <summary>Latest release APK of Duo Fold Live or Shizuku (public repos, no token).</summary>
+        /// <summary>Latest release APK of Duo Fold Live, Shizuku or GameNative (public repos, no token).</summary>
         static Net.Asset PublicAsset(string label)
         {
+            if (label == "GameNative") return Net.LatestPublic("utkarshdalal/GameNative", IsMainGameNativeApk);
             return label == "Duo Fold Live"
                 ? Net.LatestPublic("joeconsorti/duo-fold-live", n => n.StartsWith("Duo-Fold-Live") && n.EndsWith(".apk"))
                 : Net.LatestPublic("RikkaApps/Shizuku", n => n.ToLowerInvariant().StartsWith("shizuku") && n.EndsWith(".apk"));
+        }
+
+        /// <summary>gamenative-v1.4.2.apk, not the build for XR headsets (-legacy-xr) or a test build (-prerelease).</summary>
+        static bool IsMainGameNativeApk(string name)
+        {
+            string n = Path.GetFileName(name).ToLowerInvariant();
+            return n.StartsWith("gamenative") && n.EndsWith(".apk") && !n.Contains("xr") && !n.Contains("prerelease");
         }
 
         /// <summary>Installs Duo Fold Live / Shizuku only when missing or older than the latest release.</summary>
@@ -1069,8 +1105,16 @@ namespace DroidSetup
         {
             Log("» " + label);
             string file = GetApk(label);
+            long size = new FileInfo(file).Length;
+            if (size > 100L << 20)
+            {
+                long free = FreeDataBytes();
+                if (free > 0 && free < size * 2)
+                    Log("  ! Auf dem Handy sind nur " + (free >> 20) + " MB frei – für " + label + " braucht es etwa " + (size * 2 >> 20) + " MB. Ich versuche es trotzdem.");
+                Log("  Übertrage " + (size >> 20) + " MB aufs Handy, das dauert eine Weile (über WLAN mehrere Minuten) …");
+            }
             // -r replace, -g grant all runtime permissions of the manifest (e.g. Termux RUN_COMMAND for DroidAgent).
-            var r = adb.Run(S() + "install -r -g \"" + file + "\"", 600000);
+            var r = adb.Run(S() + "install -r -g \"" + file + "\"", size > 100L << 20 ? 2400000 : 600000);
             if (r.Ok && r.Output.Contains("Success")) { Log("  ✓ " + label + " installiert"); return; }
             Log("  ✗ " + label + ": " + FirstLine(r.Output));
             if (r.Output.Contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE"))
@@ -1079,14 +1123,29 @@ namespace DroidSetup
                 Log("    Play Protect hat blockiert. Am Handy Play Store → Profil → Play Protect → Zahnrad → „Apps mit Play Protect scannen“ kurz ausschalten und erneut installieren.");
             else if (r.Output.Contains("INSTALL_FAILED_USER_RESTRICTED"))
                 Log("    Am Handy die Installationsabfrage bestätigen (Xiaomi/Samsung: Entwickleroptionen → „Über USB installieren“ erlauben).");
+            else if (r.Output.Contains("INSTALL_FAILED_INSUFFICIENT_STORAGE") || r.Output.Contains("not enough space"))
+                Log("    Auf dem Handy ist zu wenig Speicher frei.");
+            else if (r.Output.Contains("INSTALL_FAILED_NO_MATCHING_ABIS"))
+                Log("    Die App läuft auf diesem Gerät nicht (falscher Prozessor-Typ, z. B. im x86-Emulator).");
+        }
+
+        /// <summary>Free bytes on the phone's /data (0 if unknown).</summary>
+        long FreeDataBytes()
+        {
+            // df -k /data: "Filesystem 1K-blocks Used Available Use% Mounted on" + one line.
+            var lines = Shell("df -k /data").Output.Split('\n').Where(l => l.Trim().Length > 0).ToArray();
+            if (lines.Length < 2) return 0;
+            var cols = Regex.Split(lines[lines.Length - 1].Trim(), "\\s+");
+            long kb;
+            return cols.Length >= 4 && long.TryParse(cols[3], out kb) ? kb * 1024 : 0;
         }
 
         void InstallSelected()
         {
             NeedDevice();
             bool agent = Ui(() => chkAgent.Checked), island = Ui(() => chkIsland.Checked), termux = Ui(() => chkTermux.Checked), api = Ui(() => chkTermuxApi.Checked);
-            bool link = Ui(() => chkLink.Checked), play = Ui(() => chkPlay.Checked);
-            if (!agent && !island && !link && !play && !termux && !api) throw new Exception("Keine App ausgewählt.");
+            bool link = Ui(() => chkLink.Checked), play = Ui(() => chkPlay.Checked), gameNative = Ui(() => chkGameNative.Checked);
+            if (!agent && !island && !link && !play && !termux && !api && !gameNative) throw new Exception("Keine App ausgewählt.");
             // Termux first, so DroidAgent's install can already grant the Termux permission.
             if (termux) Install("Termux");
             if (api) Install("Termux:API");
@@ -1094,6 +1153,8 @@ namespace DroidSetup
             if (island) Install("DroidIsland");
             if (link) Install("DroidLink");
             if (play) Install("DroidPlay");
+            // About 550 MB: only when missing or older than the latest release.
+            if (gameNative) InstallIfOutdated("GameNative", GameNativePkg);
         }
 
         void GrantAgent()
