@@ -1,5 +1,4 @@
-2026-12-11 19:33:14 Duo-Wächter gestartet (PID 7932, prüft alle 60s)
-2026-12-11 19:33:14 verbunden über ADB (127.0.0.1:5555)
-2026-12-11 19:33:14 Duo-Bedienungshilfe ist aus – schalte sie ein
-2026-12-11 19:33:14 Zuklappen: Apps bleiben wach (fold_lock_behavior_setting) wieder gesetzt
-2026-12-11 19:33:15 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-13 20:13:03 Duo-Wächter gestartet (PID 8462, prüft alle 60s)
+2026-12-13 20:13:03 verbunden über ADB (127.0.0.1:5555)
+2026-12-13 20:13:03 Duo-Bedienungshilfe ist aus – schalte sie ein
+2026-12-13 20:13:06 Zuklappen: Apps bleiben wach (fold_lock_behavior_setting) wieder gesetzt

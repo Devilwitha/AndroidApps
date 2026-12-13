@@ -435,6 +435,8 @@ namespace DroidSetup
         readonly List<string> history = new List<string>();
         int historyPos;
         string serial;
+        bool busy;
+        string apkFolder;
 
         public MainForm()
         {
@@ -447,6 +449,7 @@ namespace DroidSetup
             StartPosition = FormStartPosition.CenterScreen;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             BuildUi();
+            EnableApkDrop(this);
             Shown += (s, e) => Busy("Start", Startup);
             Theme.Apply(this);
         }
@@ -567,6 +570,14 @@ namespace DroidSetup
             foreach (var c in new[] { chkAgent, chkIsland, chkLink, chkPlay, chkTermux, chkTermuxApi, chkGameNative }) { c.AutoSize = true; c.Margin = new Padding(Theme.Px(3), Theme.Px(6), Theme.Px(14), Theme.Px(3)); apps.Controls.Add(c); }
             col.Controls.Add(Section("Apps"));
             col.Controls.Add(apps);
+            var own = Row();
+            own.Controls.Add(Btn("APK-Datei installieren …", PickApks));
+            own.Controls.Add(new Label
+            {
+                Text = "eigene APK-Dateien vom PC aufs Handy – auch per Ziehen und Ablegen auf dieses Fenster",
+                AutoSize = true, ForeColor = Theme.Dim, Margin = new Padding(Theme.Px(6), Theme.Px(12), Theme.Px(3), Theme.Px(3)),
+            });
+            col.Controls.Add(own);
             col.Controls.Add(Section("Quelle"));
 
             var src1 = Row();
@@ -642,6 +653,8 @@ namespace DroidSetup
                 "oder, nach einem Neustart, über Shizuku (rish). Pausieren: in Termux touch ~/.duo-guard-off · Log: ~/duo-guard.log.\n" +
                 "GameNative: Steam-, Epic-, GOG- und Amazon-Spiele für Windows auf dem Handy (Open Source, github.com/utkarshdalal/GameNative). " +
                 "Die APK ist etwa 550 MB groß, DroidSetup lädt sie nur bei einer neuen Version neu. Anmelden und Spiele laden geht danach in der App.\n" +
+                "APK-Datei installieren: wählt eine oder mehrere APK-Dateien im Explorer (oder du ziehst sie auf das Fenster) und installiert sie " +
+                "aufs Handy, vorhandene Apps werden aktualisiert. Eine App aus mehreren Teilen (Ordner mit base.apk und split-Dateien) alle zusammen auswählen.\n" +
                 "DroidLink.exe: lädt das PC-Programm von DroidLink neben DroidSetup.exe (Handy-Bildschirm am PC, Steuerung mit Maus, Tastatur und Controller)."));
 
             page.Controls.Add(col);
@@ -728,6 +741,7 @@ namespace DroidSetup
         /// <summary>Runs work in the background with all action buttons disabled.</summary>
         void Busy(string title, Action work)
         {
+            busy = true;
             foreach (var c in actions) c.Enabled = false;
             command.Enabled = false;
             UseWaitCursor = true;
@@ -737,6 +751,7 @@ namespace DroidSetup
                 catch (Exception e) { Log("✗ " + title + ": " + e.Message); }
             }).ContinueWith(t => BeginInvoke((Action)(() =>
             {
+                busy = false;
                 foreach (var c in actions) c.Enabled = true;
                 command.Enabled = true;
                 UseWaitCursor = false;
@@ -1104,7 +1119,81 @@ namespace DroidSetup
         void Install(string label)
         {
             Log("» " + label);
-            string file = GetApk(label);
+            InstallFile(label, GetApk(label));
+        }
+
+        // ---------------------------------------------------------------- own APK files
+
+        /// <summary>Chooses APK files in the Explorer dialog and installs them.</summary>
+        void PickApks()
+        {
+            string start = apkFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            using (var d = new OpenFileDialog
+            {
+                Title = "APK-Dateien zum Installieren wählen",
+                Filter = "Android-Apps (*.apk)|*.apk|Alle Dateien (*.*)|*.*",
+                Multiselect = true,
+                InitialDirectory = Directory.Exists(start) ? start : "",
+            })
+            {
+                if (d.ShowDialog(this) != DialogResult.OK || d.FileNames.Length == 0) return;
+                apkFolder = Path.GetDirectoryName(d.FileNames[0]);
+                var files = d.FileNames;
+                Busy("APK installieren", () => InstallApkFiles(files));
+            }
+        }
+
+        /// <summary>Lets APK files be dropped anywhere on the window (every control, since the children cover the form).</summary>
+        void EnableApkDrop(Control c)
+        {
+            c.AllowDrop = true;
+            c.DragEnter += (s, e) => e.Effect = !busy && DroppedApks(e).Length > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+            c.DragDrop += (s, e) =>
+            {
+                var files = DroppedApks(e);
+                if (files.Length == 0) return;
+                if (busy) { Log("Bitte warten, bis der laufende Schritt fertig ist, dann die APK erneut ablegen."); return; }
+                Busy("APK installieren", () => InstallApkFiles(files));
+            };
+            foreach (Control child in c.Controls) EnableApkDrop(child);
+        }
+
+        static string[] DroppedApks(DragEventArgs e)
+        {
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return new string[0];
+            var all = e.Data.GetData(DataFormats.FileDrop) as string[];
+            return all == null ? new string[0] : all.Where(f => f.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) && File.Exists(f)).ToArray();
+        }
+
+        /// <summary>
+        /// Installs APK files from the PC. Several files from one folder with a base.apk are the parts of one app
+        /// (split APKs) and go in together; otherwise each file is its own app.
+        /// </summary>
+        void InstallApkFiles(string[] files)
+        {
+            NeedDevice();
+            if (files.Length > 1 && files.Any(f => Path.GetFileName(f).Equals("base.apk", StringComparison.OrdinalIgnoreCase))
+                && files.Select(f => Path.GetDirectoryName(f)).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1)
+            {
+                long total = files.Sum(f => new FileInfo(f).Length);
+                Log("» App aus " + files.Length + " Teilen (" + Path.GetFileName(Path.GetDirectoryName(files[0])) + ", " + Math.Max(1, total >> 20) + " MB)");
+                var r = adb.Run(S() + "install-multiple -r -g " + string.Join(" ", files.Select(f => "\"" + f + "\"")), total > 100L << 20 ? 2400000 : 600000);
+                ReportInstall("App", r);
+                return;
+            }
+            int ok = 0;
+            foreach (var f in files)
+            {
+                string name = Path.GetFileName(f);
+                Log("» " + name + " (" + Math.Max(1, new FileInfo(f).Length >> 20) + " MB)");
+                if (InstallFile(Path.GetFileNameWithoutExtension(f), f)) ok++;
+            }
+            if (files.Length > 1) Log((ok == files.Length ? "✓ " : "! ") + ok + " von " + files.Length + " APK-Dateien installiert.");
+        }
+
+        /// <summary>adb install of one APK file; logs the result with hints. True when Android reported success.</summary>
+        bool InstallFile(string label, string file)
+        {
             long size = new FileInfo(file).Length;
             if (size > 100L << 20)
             {
@@ -1115,7 +1204,12 @@ namespace DroidSetup
             }
             // -r replace, -g grant all runtime permissions of the manifest (e.g. Termux RUN_COMMAND for DroidAgent).
             var r = adb.Run(S() + "install -r -g \"" + file + "\"", size > 100L << 20 ? 2400000 : 600000);
-            if (r.Ok && r.Output.Contains("Success")) { Log("  ✓ " + label + " installiert"); return; }
+            return ReportInstall(label, r);
+        }
+
+        bool ReportInstall(string label, AdbResult r)
+        {
+            if (r.Ok && r.Output.Contains("Success")) { Log("  ✓ " + label + " installiert"); return true; }
             Log("  ✗ " + label + ": " + FirstLine(r.Output));
             if (r.Output.Contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE"))
                 Log("    Die installierte Version ist anders signiert. Erst deinstallieren: im Terminal „uninstall <paket>“ (Daten gehen verloren).");
@@ -1127,6 +1221,15 @@ namespace DroidSetup
                 Log("    Auf dem Handy ist zu wenig Speicher frei.");
             else if (r.Output.Contains("INSTALL_FAILED_NO_MATCHING_ABIS"))
                 Log("    Die App läuft auf diesem Gerät nicht (falscher Prozessor-Typ, z. B. im x86-Emulator).");
+            else if (r.Output.Contains("INSTALL_FAILED_OLDER_SDK"))
+                Log("    Die App braucht eine neuere Android-Version als die auf dem Handy.");
+            else if (r.Output.Contains("INSTALL_FAILED_VERSION_DOWNGRADE"))
+                Log("    Auf dem Handy ist schon eine neuere Version installiert.");
+            else if (r.Output.Contains("INSTALL_PARSE_FAILED") || r.Output.Contains("INSTALL_FAILED_INVALID_APK"))
+                Log("    Die Datei ist keine gültige APK oder unvollständig (Download wiederholen).");
+            else if (r.Output.Contains("INSTALL_FAILED_MISSING_SPLIT"))
+                Log("    Die App besteht aus mehreren Teilen: alle APK-Dateien des Ordners zusammen auswählen (mit base.apk).");
+            return false;
         }
 
         /// <summary>Free bytes on the phone's /data (0 if unknown).</summary>

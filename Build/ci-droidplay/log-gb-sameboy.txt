@@ -1,5 +1,4 @@
 --------- beginning of main
-12-08 17:23:55.790  5286  5286 I DroidPlay: Starte dmg-acid2.gb mit sameboy (x86_64)
-12-08 17:23:56.228  5286  5286 I DroidPlay: Erstes Bild: dmg-acid2.gb läuft mit sameboy
-12-08 17:24:04.133  5286  5286 I DroidPlay: Bilder: 120 (sameboy)
-12-08 17:24:12.055  5286  5286 I DroidPlay: Bilder: 240 (sameboy)
+12-13 20:13:12.274  5469  5469 I DroidPlay: Starte dmg-acid2.gb mit sameboy (x86_64)
+12-13 20:13:12.620  5469  5469 I DroidPlay: Erstes Bild: dmg-acid2.gb läuft mit sameboy
+12-13 20:13:20.565  5469  5469 I DroidPlay: Bilder: 120 (sameboy)
