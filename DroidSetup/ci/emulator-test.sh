@@ -84,6 +84,13 @@ finish() {
 A shell settings put global hide_error_dialogs 1 || true
 A shell settings put secure immersive_mode_confirmations confirmed || true
 
+# --- screenshot as the button in DroidSetup.exe takes it: exec-out with the phone's error output dropped
+# (foldables print a warning that would otherwise end up in the PNG); the file must start with the PNG signature.
+A exec-out "screencap -p 2>/dev/null" > "$OUT/screencap.png" 2>/dev/null
+if [ "$(head -c 8 "$OUT/screencap.png" | od -An -tx1 | tr -d ' ')" = "89504e470d0a1a0a" ]; then ok "Bildschirmfoto wie DroidSetup.exe ist ein sauberes PNG ($(stat -c %s "$OUT/screencap.png") Bytes)"
+else fail "Bildschirmfoto wie DroidSetup.exe ist kein PNG"; fi
+rm -f "$OUT/screencap.png"
+
 # --- apps (DroidSetup: Termux from step 1, Termux:Boot and Shizuku from steps 6/7)
 apk termux/termux-app 'x86_64\.apk$' termux.apk || { fail "Termux-Download"; finish; }
 apk termux/termux-boot 'github.*\.apk$' termux-boot.apk || { fail "Termux:Boot-Download"; finish; }

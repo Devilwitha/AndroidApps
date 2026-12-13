@@ -2548,12 +2548,61 @@ namespace DroidSetup
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "DroidSetup");
             Directory.CreateDirectory(dir);
             string file = Path.Combine(dir, "screenshot_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png");
-            if (adb.RunToFile(S() + "exec-out screencap -p", file) && new FileInfo(file).Length > 0)
+            // exec-out mixes the phone's error output into the picture data: foldables with two displays print
+            // "Multiple displays were found …" before the PNG, which made the file unreadable. So the error output
+            // is dropped on the phone, and anything around the PNG is cut off here as well.
+            bool ok = adb.RunToFile(S() + "exec-out \"screencap -p 2>/dev/null\"", file);
+            string problem = ok ? CleanPng(file) : "adb meldet einen Fehler";
+            if (problem == null)
             {
                 Log("✓ Bildschirmfoto: " + file);
                 Process.Start(file);
             }
-            else Log("✗ Bildschirmfoto fehlgeschlagen");
+            else
+            {
+                Log("✗ Bildschirmfoto fehlgeschlagen: " + problem);
+                try { File.Delete(file); } catch { }
+            }
+        }
+
+        /// <summary>
+        /// Keeps only the PNG in the file: from its signature through the IEND chunk (walking the chunks, so bytes
+        /// inside the picture data are never mistaken for the end). Null when a PNG is left, otherwise the reason.
+        /// </summary>
+        static string CleanPng(string file)
+        {
+            byte[] data = File.ReadAllBytes(file);
+            byte[] sig = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+            int start = -1;
+            for (int i = 0; i + sig.Length <= data.Length && start < 0; i++)
+            {
+                int k = 0;
+                while (k < sig.Length && data[i + k] == sig[k]) k++;
+                if (k == sig.Length) start = i;
+            }
+            if (start < 0)
+            {
+                string text = Encoding.UTF8.GetString(data, 0, Math.Min(data.Length, 160)).Trim();
+                return data.Length == 0 ? "keine Daten vom Handy" : "kein PNG vom Handy (" + text.Replace('\r', ' ').Replace('\n', ' ') + ")";
+            }
+            int end = data.Length;
+            int pos = start + sig.Length;
+            while (pos + 12 <= data.Length)
+            {
+                long len = ((long)data[pos] << 24) | ((long)data[pos + 1] << 16) | ((long)data[pos + 2] << 8) | data[pos + 3];
+                string type = Encoding.ASCII.GetString(data, pos + 4, 4);
+                long next = pos + 12 + len;
+                if (next > data.Length) break; // cut off: keep what is there
+                pos = (int)next;
+                if (type == "IEND") { end = pos; break; }
+            }
+            if (start > 0 || end < data.Length)
+            {
+                var png = new byte[end - start];
+                Array.Copy(data, start, png, 0, png.Length);
+                File.WriteAllBytes(file, png);
+            }
+            return null;
         }
 
         void RunCommand()
