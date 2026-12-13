@@ -13,9 +13,9 @@ OK: andere Bedienungshilfen bleiben an
 OK: Log: verbunden über ADB
 OK: nach 57 s wieder eingeschaltet (prüft jede Minute)
 OK: ohne ADB, Termux im Hintergrund: repariert über Shizuku (rish)
-OK: zweiter Start löst den laufenden Wächter ab (PID 8113)
-OK: nach dem Neustart von Termux:Boot gestartet (2026-12-13 20:29:50 Duo-Wächter gestartet (PID 3924, prüft alle 60s))
-2026-12-13 20:29:52 verbunden über ADB (127.0.0.1:5555)
-2026-12-13 20:29:52 Shizuku läuft nicht – starte es neu
-2026-12-13 20:29:55 Shizuku läuft wieder
-2026-12-13 20:29:56 Duo: Akku-Ausnahme wieder gesetzt
+OK: zweiter Start löst den laufenden Wächter ab (PID 8373)
+OK: nach dem Neustart von Termux:Boot gestartet (2026-12-13 20:38:13 Duo-Wächter gestartet (PID 4020, prüft alle 60s))
+2026-12-13 20:38:14 verbunden über ADB (127.0.0.1:5555)
+2026-12-13 20:38:14 Shizuku läuft nicht – starte es neu
+2026-12-13 20:38:17 Shizuku läuft wieder
+2026-12-13 20:38:17 Duo: Akku-Ausnahme wieder gesetzt
