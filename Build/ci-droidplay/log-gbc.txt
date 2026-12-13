@@ -1,4 +1,6 @@
 --------- beginning of main
-12-13 19:59:14.415  5467  5467 I DroidPlay: Starte cgb-acid2.gbc mit gambatte (x86_64)
-12-13 19:59:15.142  5467  5467 I DroidPlay: Erstes Bild: cgb-acid2.gbc läuft mit gambatte
-12-13 19:59:22.406  5467  5467 I DroidPlay: Bilder: 120 (gambatte)
+12-13 20:12:41.826  5113  5113 I DroidPlay: Starte cgb-acid2.gbc mit gambatte (x86_64)
+12-13 20:12:42.408  5113  5113 I DroidPlay: Erstes Bild: cgb-acid2.gbc läuft mit gambatte
+12-13 20:12:50.448  5113  5113 I DroidPlay: Bilder: 120 (gambatte)
+12-13 20:12:58.681  5113  5113 I DroidPlay: Bilder: 240 (gambatte)
+12-13 20:13:06.219  5113  5113 I DroidPlay: Bilder: 360 (gambatte)

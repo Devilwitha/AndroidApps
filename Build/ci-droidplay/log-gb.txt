@@ -1,4 +1,4 @@
 --------- beginning of main
-12-13 19:58:56.911  5075  5075 I DroidPlay: Starte dmg-acid2.gb mit gambatte (x86_64)
-12-13 19:58:57.419  5075  5075 I DroidPlay: Erstes Bild: dmg-acid2.gb läuft mit gambatte
-12-13 19:59:04.825  5075  5075 I DroidPlay: Bilder: 120 (gambatte)
+12-13 20:12:22.656  4556  4556 I DroidPlay: Starte dmg-acid2.gb mit gambatte (x86_64)
+12-13 20:12:23.388  4556  4556 I DroidPlay: Erstes Bild: dmg-acid2.gb läuft mit gambatte
+12-13 20:12:32.381  4556  4556 I DroidPlay: Bilder: 120 (gambatte)

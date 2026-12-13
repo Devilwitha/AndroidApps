@@ -1,21 +1,18 @@
 # CI-Ergebnis DroidPlay
 
-Commit 3ebbe55 · 2026-12-13 20:03 UTC · Android 14 Emulator (Pixel 6)
+Commit e40b602 · 2026-12-13 20:14 UTC · Android 14 Emulator (Pixel 6)
 
 **Status: OK**
 
 OK: Bibliothek zeigt die Spiele
-OK: Bibliothek erkennt GameCube- und Wii-Programm
 OK: gb läuft mit gambatte (Bilder: 120)
-OK: gbc läuft mit gambatte (Bilder: 120)
+OK: gbc läuft mit gambatte (Bilder: 360)
 OK: gb-sameboy läuft mit sameboy (Bilder: 120)
 OK: gb-zip läuft mit gambatte (Bilder: 120)
 OK: gba läuft mit mgba (Bilder: 120)
 OK: ds-melonds läuft mit melondsds (Bilder: 120)
 OK: ds-desmume läuft mit desmume (Bilder: 120)
 OK: gba-quer läuft mit mgba (Bilder: 120)
-OK: gc läuft mit dolphin 
-INFO: wii mit dolphin nicht gestartet (Emulator antwortet nicht mehr)
 
 Screenshots:
 - 1-bibliothek.png

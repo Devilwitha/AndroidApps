@@ -1,9 +1,7 @@
-total 10156
-drwxr-xr-x  2 runner runner    4096 Dec 13 19:58 .
-drwxr-xr-x 14 runner runner    4096 Dec 13 19:58 ..
--rw-r--r--  1 runner runner 1043456 Dec 13 19:58 GodMode9i.nds
--rw-r--r--  1 runner runner   32768 Dec 13 19:58 cgb-acid2.gbc
--rw-r--r--  1 runner runner   32768 Dec 13 19:58 dmg-acid2.gb
--rw-r--r--  1 runner runner 4149824 Dec 13 19:58 fceugx-gc.dol
--rw-r--r--  1 runner runner 5122816 Dec 13 19:58 fceugx-wii.dol
--rw-r--r--  1 runner runner    1300 Dec 13 19:58 hello.gba
+total 1096
+drwxr-xr-x  2 runner runner    4096 Dec 13 20:12 .
+drwxr-xr-x 14 runner runner    4096 Dec 13 20:11 ..
+-rw-r--r--  1 runner runner 1043456 Dec 13 20:12 GodMode9i.nds
+-rw-r--r--  1 runner runner   32768 Dec 13 20:12 cgb-acid2.gbc
+-rw-r--r--  1 runner runner   32768 Dec 13 20:12 dmg-acid2.gb
+-rw-r--r--  1 runner runner    1300 Dec 13 20:12 hello.gba
