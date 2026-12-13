@@ -122,6 +122,14 @@ class GameActivity : ComponentActivity() {
             status = null
             return
         }
+        // GameCube/Wii: played in the Dolphin app, not here.
+        sys.external?.let { app ->
+            if (!app.launch(this, Game(file, sys))) {
+                error = "Für ${sys.label}-Spiele braucht DroidPlay die ${app.label}-App (Einstellungen → GameCube und Wii)."
+                status = null
+            } else finish()
+            return
+        }
         source = file
         system = sys
         core = intent.getStringExtra(EXTRA_CORE)?.let { id -> sys.cores.firstOrNull { it.id == id } } ?: settings.coreFor(sys)

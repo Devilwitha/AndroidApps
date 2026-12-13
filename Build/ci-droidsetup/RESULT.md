@@ -1,6 +1,6 @@
 # CI-Ergebnis DroidSetup (Schritt 7: Duo-Wächter)
 
-Commit 7b444ba · 2026-12-13 20:26 UTC · Android 14 Emulator (Pixel 6)
+Commit bd50953 · 2026-12-13 20:30 UTC · Android 14 Emulator (Pixel 6)
 
 **Status: OK**
 
@@ -10,7 +10,6 @@ Port 5555 war schon offen
 nach tcpip: service.adb.tcp.port= Port 5555 offen: ja
 OK: Termux ist mit ADB verbunden (in der Termux-App, shell)
 OK: Shizuku läuft (per ADB gestartet)
-erster rish-Aufruf nach der Freigabe: Request timeout. The connection between the current app (com.termux) and Shizuku app may be blocked  – zweiter Aufruf
 OK: Termux darf Shizuku nutzen (rish, Freigabe angetippt)
 OK: rish geht auch mit Termux im Hintergrund
 OK: Skripte in Termux angelegt
@@ -20,9 +19,9 @@ OK: andere Bedienungshilfen bleiben an
 OK: Log: verbunden über ADB
 OK: nach 57 s wieder eingeschaltet (prüft jede Minute)
 OK: ohne ADB, Termux im Hintergrund: repariert über Shizuku (rish)
-OK: zweiter Start löst den laufenden Wächter ab (PID 8165)
-OK: nach dem Neustart von Termux:Boot gestartet (2026-12-13 20:26:01 Duo-Wächter gestartet (PID 3992, prüft alle 60s))
-2026-12-13 20:26:02 verbunden über ADB (127.0.0.1:5555)
-2026-12-13 20:26:02 Shizuku läuft nicht – starte es neu
-2026-12-13 20:26:06 Shizuku läuft wieder
-2026-12-13 20:26:06 Duo: Akku-Ausnahme wieder gesetzt
+OK: zweiter Start löst den laufenden Wächter ab (PID 8113)
+OK: nach dem Neustart von Termux:Boot gestartet (2026-12-13 20:29:50 Duo-Wächter gestartet (PID 3924, prüft alle 60s))
+2026-12-13 20:29:52 verbunden über ADB (127.0.0.1:5555)
+2026-12-13 20:29:52 Shizuku läuft nicht – starte es neu
+2026-12-13 20:29:55 Shizuku läuft wieder
+2026-12-13 20:29:56 Duo: Akku-Ausnahme wieder gesetzt

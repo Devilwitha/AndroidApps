@@ -85,6 +85,9 @@ dependencies {
     // libretro frontend (runs the emulator cores, OpenGL ES, audio, input) – GPL-3.0
     implementation("com.github.swordfish90:libretrodroid:0.14.0")
 
+    // Local JVM tests (GameCube/Wii detection)
+    testImplementation("junit:junit:4.13.2")
+
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
