@@ -12,11 +12,11 @@ OK: Wächter läuft (in Termux eingetippt)
 OK: Wächter hat Bedienungshilfe und Zuklappen-Einstellung repariert
 OK: andere Bedienungshilfen bleiben an
 OK: Log: verbunden über ADB
-OK: nach 57 s wieder eingeschaltet (prüft jede Minute)
+OK: nach 59 s wieder eingeschaltet (prüft jede Minute)
 OK: ohne ADB, Termux im Hintergrund: repariert über Shizuku (rish)
-OK: zweiter Start löst den laufenden Wächter ab (PID 8630)
-OK: nach dem Neustart von Termux:Boot gestartet (2026-12-11 19:28:37 Duo-Wächter gestartet (PID 4017, prüft alle 60s))
-2026-12-11 19:28:39 verbunden über ADB (127.0.0.1:5555)
-2026-12-11 19:28:39 Shizuku läuft nicht – starte es neu
-2026-12-11 19:28:42 Shizuku läuft wieder
-2026-12-11 19:28:43 Duo: Akku-Ausnahme wieder gesetzt
+OK: zweiter Start löst den laufenden Wächter ab (PID 8462)
+OK: nach dem Neustart von Termux:Boot gestartet (2026-12-13 20:15:08 abgelöst von einem neu gestarteten Wächter (PID 9587) – beende PID 8462)
+2026-12-13 20:15:42 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-13 20:15:47 Duo-Bedienungshilfe ist aus – schalte sie ein
+2026-12-13 20:15:47 Zuklappen: Apps bleiben wach (fold_lock_behavior_setting) wieder gesetzt
+2026-12-13 20:15:47 Duo: Akku-Ausnahme wieder gesetzt

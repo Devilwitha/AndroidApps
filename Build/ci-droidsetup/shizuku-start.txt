@@ -1,6 +1,6 @@
 info: starter begin
 info: killing old process...
-info: apk path is /data/app/~~Wkv2gGUt6Tisw-1u417fPA==/moe.shizuku.privileged.api-4kc7jVtsIgYG0XvbonRx2A==/base.apk
+info: apk path is /data/app/~~Mqrnvlj2ebhX7x5tSS2_ew==/moe.shizuku.privileged.api-8w0L0QRCh-3z1kS2b5_i9Q==/base.apk
 info: starting server...
-info: shizuku_server pid is 7864
+info: shizuku_server pid is 6862
 info: shizuku_starter exit with 0
