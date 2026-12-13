@@ -32,7 +32,6 @@ object Dirs {
 /** Downloads and stores the libretro cores (app-private folder; loaded with dlopen by LibretroDroid). */
 object CoreStore {
     private const val BASE = "https://buildbot.libretro.com/nightly/android/latest"
-    private const val ASSETS = "https://buildbot.libretro.com/assets/system"
 
     /** ABI of this process: the cores must match it. */
     val abi: String by lazy {
@@ -51,25 +50,10 @@ object CoreStore {
 
     fun installed(ctx: Context, core: Core) = file(ctx, core).isFile
 
-    /** Written after the core's system files were unpacked completely. */
-    private fun filesStamp(core: Core) = File(Dirs.system, ".${core.id}-systemdateien")
-
-    /** The core's extra files (e.g. Dolphin's Sys folder) are there, or it needs none. */
-    fun systemFilesReady(core: Core) = core.systemFiles == null || filesStamp(core).isFile
-
-    /** Core and its system files are ready to play. */
-    fun ready(ctx: Context, core: Core) = installed(ctx, core) && systemFilesReady(core)
-
     fun sizeMb(ctx: Context, core: Core): String = formatSize(file(ctx, core).length())
 
-    /** Downloads [core] (zip from the libretro buildbot) and unpacks it, then its system files. [progress] gets 0..1. */
-    suspend fun download(ctx: Context, core: Core, progress: (Float) -> Unit) {
-        val share = if (core.systemFiles != null) 0.65f else 1f
-        downloadCore(ctx, core) { p -> progress(p * share) }
-        if (core.systemFiles != null) downloadSystemFiles(core) { p -> progress(share + p * (1f - share)) }
-    }
-
-    private suspend fun downloadCore(ctx: Context, core: Core, progress: (Float) -> Unit) = withContext(Dispatchers.IO) {
+    /** Downloads [core] (zip from the libretro buildbot) and unpacks it. [progress] gets 0..1. */
+    suspend fun download(ctx: Context, core: Core, progress: (Float) -> Unit) = withContext(Dispatchers.IO) {
         if (!available(core)) throw IOException("${core.name} gibt es nicht für dieses Gerät ($abi).")
         val conn = URL("$BASE/$abi/${core.remoteName}.so.zip").openConnection() as HttpURLConnection
         conn.connectTimeout = 20_000
@@ -104,53 +88,8 @@ object CoreStore {
         }
     }
 
-    /**
-     * Downloads the core's system files (zip from the buildbot's assets) and unpacks them into the system folder,
-     * e.g. Dolphin.zip -> system/dolphin-emu/Sys. [progress] gets 0..1.
-     */
-    suspend fun downloadSystemFiles(core: Core, progress: (Float) -> Unit) = withContext(Dispatchers.IO) {
-        val files = core.systemFiles ?: return@withContext
-        val root = Dirs.system.canonicalFile
-        val stamp = filesStamp(core)
-        stamp.delete()
-        val conn = URL("$ASSETS/${files.zipName}").openConnection() as HttpURLConnection
-        conn.connectTimeout = 20_000
-        conn.readTimeout = 60_000
-        try {
-            if (conn.responseCode != 200) throw IOException("Download der ${files.label} fehlgeschlagen (HTTP ${conn.responseCode}).")
-            val total = conn.contentLengthLong.coerceAtLeast(1)
-            var read = 0L
-            val counting = object : FilterInputStream(conn.inputStream) {
-                override fun read(b: ByteArray, off: Int, len: Int): Int =
-                    super.read(b, off, len).also { if (it > 0) { read += it; progress((read.toFloat() / total).coerceAtMost(1f)) } }
-            }
-            var count = 0
-            ZipInputStream(counting.buffered()).use { zip ->
-                var entry = zip.nextEntry
-                while (entry != null) {
-                    val target = File(root, entry.name).canonicalFile
-                    // Only below the system folder (no "../" paths from the archive).
-                    if (!target.path.startsWith(root.path + File.separator)) throw IOException("Ungültiger Pfad in ${files.zipName}: ${entry.name}")
-                    if (entry.isDirectory) target.mkdirs()
-                    else {
-                        target.parentFile?.mkdirs()
-                        target.outputStream().use { zip.copyTo(it) }
-                        count++
-                    }
-                    entry = zip.nextEntry
-                }
-            }
-            if (count == 0) throw IOException("In ${files.zipName} sind keine Dateien.")
-            stamp.writeText("$count Dateien aus ${files.zipName}")
-        } finally {
-            conn.disconnect()
-        }
-    }
-
     fun delete(ctx: Context, core: Core) {
         file(ctx, core).apply { setWritable(true); delete() }
-        // The system files stay (they are in the user's folder) but are fetched again with the core.
-        filesStamp(core).delete()
     }
 
     private fun isElf(f: File): Boolean = f.inputStream().use { s ->
@@ -172,11 +111,9 @@ class Game(val file: File, val system: GameSystem) {
 }
 
 object Library {
-    /** System of a game file; for .zip the first game inside decides (not for 3DS, GameCube and Wii games). */
+    /** System of a game file; for .zip the first game inside decides (not for 3DS games). */
     fun systemFor(file: File): GameSystem? {
         val ext = file.extension.lowercase()
-        // GameCube and Wii share file types: the header decides (and other .iso files are left out).
-        if (ext in NintendoDisc.EXTENSIONS) return NintendoDisc.systemOf(file)
         if (ext != "zip") return GameSystem.forExtension(ext)
         return try {
             ZipFile(file).use { zip ->
@@ -235,14 +172,6 @@ class PlaySettings(ctx: Context) {
     }
 
     fun setCore(system: GameSystem, core: Core) = prefs.edit().putString("core_${system.name}", core.id).apply()
-
-    /** How the Wii Remote is played (Dolphin's Wii device and the on-screen controls). */
-    var wiiController: WiiController
-        get() = WiiController.entries.firstOrNull { it.name == prefs.getString("wii_controller", null) } ?: WiiController.NUNCHUK
-        set(v) = prefs.edit().putString("wii_controller", v.name).apply()
-
-    /** On-screen controls for [system] (Wii: depends on the chosen Wii controller). */
-    fun padFor(system: GameSystem): Pad = if (system == GameSystem.WII) wiiController.pad else system.pad
 
     var padOpacity: Float
         get() = prefs.getFloat("pad_opacity", 0.6f)

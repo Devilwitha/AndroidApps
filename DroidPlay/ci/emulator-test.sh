@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside the Android emulator job: installs the release APK, copies freely licensed test ROMs
 # (downloaded here, not part of the repo) and starts each system once. DroidPlay downloads the cores
-# itself (x86_64 builds from the libretro buildbot), Dolphin also its system files. GameCube and Wii are
-# tested with the homebrew FCE Ultra GX. Results and screenshots go to ci-out-play/.
+# itself (x86_64 builds from the libretro buildbot). Results and screenshots go to ci-out-play/.
 set -u
 OUT="$GITHUB_WORKSPACE/ci-out-play"
 FAILED="$GITHUB_WORKSPACE/play-failed"
@@ -24,11 +23,6 @@ curl -fsSL -o "$ROMS/dmg-acid2.gb" https://github.com/mattcurrie/dmg-acid2/relea
 curl -fsSL -o "$ROMS/cgb-acid2.gbc" https://github.com/mattcurrie/cgb-acid2/releases/download/v1.1/cgb-acid2.gbc
 curl -fsSL -o "$ROMS/hello.gba" https://raw.githubusercontent.com/jsmolka/gba-tests/master/ppu/hello.gba
 curl -fsSL -o "$ROMS/GodMode9i.nds" https://github.com/DS-Homebrew/GodMode9i/releases/download/v3.10.0/GodMode9i.nds
-# GameCube and Wii: FCE Ultra GX (GPL), a homebrew program with a GameCube and a Wii build (both .dol).
-FCEUGX=https://github.com/dborth/fceugx/releases/download/4.0.5
-curl -fsSL -o "$ROMS/fceugx-gc.zip" "$FCEUGX/FCEUltraGX-4.0.5-GameCube.zip" && unzip -p "$ROMS/fceugx-gc.zip" fceugx-gc.dol > "$ROMS/fceugx-gc.dol"
-curl -fsSL -o "$ROMS/fceugx-wii.zip" "$FCEUGX/FCEUltraGX-4.0.5-Wii.zip" && unzip -p "$ROMS/fceugx-wii.zip" apps/fceugx/boot.dol > "$ROMS/fceugx-wii.dol"
-rm -f "$ROMS"/fceugx-*.zip
 ls -la "$ROMS" > "$OUT/roms.txt"
 # The same Game Boy ROM zipped, to check zip support.
 (cd "$ROMS" && cp dmg-acid2.gb zip-test.gb && zip -q zip-test.zip zip-test.gb && rm zip-test.gb)
@@ -39,10 +33,9 @@ if ! TT=300 A install -r "$APK" > "$OUT/install.log" 2>&1; then
   exit 0
 fi
 A shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow || true
-A shell mkdir -p /sdcard/ROMs/GB /sdcard/ROMs/DS /sdcard/ROMs/GC
+A shell mkdir -p /sdcard/ROMs/GB /sdcard/ROMs/DS
 A push "$ROMS/dmg-acid2.gb" "$ROMS/cgb-acid2.gbc" "$ROMS/hello.gba" "$ROMS/zip-test.zip" /sdcard/ROMs/GB/ > /dev/null
 A push "$ROMS/GodMode9i.nds" /sdcard/ROMs/DS/ > /dev/null
-A push "$ROMS/fceugx-gc.dol" "$ROMS/fceugx-wii.dol" /sdcard/ROMs/GC/ > /dev/null
 
 # Library
 A shell am start -W -n "$PKG/.MainActivity" > /dev/null
@@ -53,13 +46,6 @@ if grep -q 'dmg-acid2' "$OUT/bibliothek.xml" 2>/dev/null && grep -q 'GodMode9i' 
   log "OK: Bibliothek zeigt die Spiele"
 else
   log "FEHLER: Bibliothek zeigt die Test-Spiele nicht"
-  touch "$FAILED"
-fi
-# Both .dol files: one must be listed as GameCube, the other as Wii (told apart by their code, like Dolphin).
-if grep -q 'text="GC 1"' "$OUT/bibliothek.xml" 2>/dev/null && grep -q 'text="Wii 1"' "$OUT/bibliothek.xml" 2>/dev/null; then
-  log "OK: Bibliothek erkennt GameCube- und Wii-Programm"
-else
-  log "FEHLER: Bibliothek erkennt GameCube/Wii nicht ($(grep -oE 'text="(GC|Wii) [0-9]+"' "$OUT/bibliothek.xml" 2>/dev/null | tr '\n' ' '))"
   touch "$FAILED"
 fi
 
@@ -115,14 +101,6 @@ if ! grep -qE "^OK: ds-" "$OUT/status.txt"; then
   touch "$FAILED"
   log "FEHLER: kein DS-Kern hat das DS-Spiel gestartet"
 fi
-# GameCube and Wii with Dolphin (downloads the core and Dolphin's system files first). Not required yet:
-# the emulator's software OpenGL may be too weak for Dolphin; the result is in the log.
-play gc /sdcard/ROMs/GC/fceugx-gc.dol dolphin 0
-grep -q "Controller an Anschluss 1 gesetzt" "$OUT/log-gc.txt" && log "OK: Controller für Dolphin gesetzt (GameCube)"
-play wii /sdcard/ROMs/GC/fceugx-wii.dol dolphin 0
-grep -q "Controller an Anschluss 1 gesetzt (dolphin, nunchuk)" "$OUT/log-wii.txt" && log "OK: Controller für Dolphin gesetzt (Wii, Nunchuk)"
-A shell ls /sdcard/DroidPlay/system/dolphin-emu/Sys/codehandler.bin > /dev/null 2>&1 && log "OK: Dolphin-Systemdateien entpackt"
-
 # Landscape picture of the GBA game
 A shell settings put system accelerometer_rotation 0
 A shell settings put system user_rotation 1

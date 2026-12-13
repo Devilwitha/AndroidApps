@@ -78,9 +78,6 @@ class GameActivity : ComponentActivity() {
         const val EXTRA_CORE = "core"
         private const val TAG = "DroidPlay"
         private const val AUTO_SLOT = "auto"
-        /** libretro RETRO_DEVICE_JOYPAD: the controller DroidPlay sets on port 0 for cores that need one. */
-        private const val RETRO_DEVICE_JOYPAD = 1
-        private const val WII_DEVICE_OPTION = "dolphin_wiimote_default_device"
     }
 
     private lateinit var settings: PlaySettings
@@ -98,7 +95,6 @@ class GameActivity : ComponentActivity() {
     private var speed by mutableIntStateOf(1)
     private var portrait by mutableStateOf(true)
     private var toast by mutableStateOf<String?>(null)
-    private var pad by mutableStateOf(Pad.GB)
     private var frames = 0
     private var running = false
 
@@ -129,7 +125,6 @@ class GameActivity : ComponentActivity() {
         source = file
         system = sys
         core = intent.getStringExtra(EXTRA_CORE)?.let { id -> sys.cores.firstOrNull { it.id == id } } ?: settings.coreFor(sys)
-        pad = settings.padFor(sys)
         lifecycleScope.launch { start() }
     }
 
@@ -142,10 +137,6 @@ class GameActivity : ComponentActivity() {
                 status = "${core.name} wird heruntergeladen …"
                 progress = 0f
                 CoreStore.download(this, core) { p -> progress = p }
-            } else if (!CoreStore.systemFilesReady(core)) {
-                status = "${core.systemFiles?.label} werden heruntergeladen …"
-                progress = 0f
-                CoreStore.downloadSystemFiles(core) { p -> progress = p }
             }
             status = "${source.nameWithoutExtension} wird geladen …"
             progress = null
@@ -166,10 +157,10 @@ class GameActivity : ComponentActivity() {
             gameFilePath = rom.absolutePath
             systemDirectory = Dirs.system.absolutePath
             savesDirectory = Dirs.saves(system).absolutePath
-            variables = coreVariables().map { (k, v) -> Variable(k, v) }.toTypedArray()
+            variables = core.variables.map { (k, v) -> Variable(k, v) }.toTypedArray()
             saveRAMState = sram
-            // Crisp pixels for the 2D handhelds; 3DS, GameCube and Wii are rendered at their own resolution.
-            shader = if (system.is3d) ShaderConfig.Default else ShaderConfig.Sharp
+            // Crisp pixels for the 2D handhelds; the 3DS picture is rendered at its own resolution.
+            shader = if (system == GameSystem.N3DS) ShaderConfig.Default else ShaderConfig.Sharp
             preferLowLatencyAudio = true
             rumbleEventsEnabled = true
             viewportAlignment = if (portrait) ViewportAlignment.TOP else ViewportAlignment.CENTER
@@ -194,20 +185,6 @@ class GameActivity : ComponentActivity() {
             }
         }
         Log.i(TAG, "Starte ${source.name} mit ${core.id} (${CoreStore.abi})")
-    }
-
-    /** The core's options; for Wii games also the chosen Wii controller (Dolphin's device for every Wii port). */
-    private fun coreVariables(): Map<String, String> =
-        if (system == GameSystem.WII) core.variables + (WII_DEVICE_OPTION to settings.wiiController.coreValue) else core.variables
-
-    /** Switches the Wii controller while playing: Dolphin applies a changed device option right away. */
-    private fun nextWiiController() {
-        val all = WiiController.entries
-        val next = all[(settings.wiiController.ordinal + 1) % all.size]
-        settings.wiiController = next
-        pad = next.pad
-        retroView?.updateVariables(Variable(WII_DEVICE_OPTION, next.coreValue))
-        showToast("Wii-Steuerung: ${next.label}")
     }
 
     /**
@@ -235,15 +212,8 @@ class GameActivity : ComponentActivity() {
             applyLayout()
             lifecycleScope.launch { snapshotFlow { showControls }.collect { applyLayout() } }
             Log.i(TAG, "Erstes Bild: ${source.name} läuft mit ${core.id}")
-            // Dolphin reads no input until the frontend puts a controller on the port (on the emulation thread).
-            if (core.needsController) retroView?.let { v ->
-                v.queueEvent {
-                    v.setControllerType(0, RETRO_DEVICE_JOYPAD)
-                    Log.i(TAG, "Controller an Anschluss 1 gesetzt (${core.id}${if (system == GameSystem.WII) ", " + settings.wiiController.coreValue else ""})")
-                }
-            }
             // Continue where the game was left (automatic save state).
-            if (settings.autoResume && !system.bigStates) {
+            if (settings.autoResume && system != GameSystem.N3DS) {
                 val f = stateFile(AUTO_SLOT)
                 if (f.isFile) lifecycleScope.launch {
                     val ok = withContext(Dispatchers.IO) { retroView?.unserializeState(f.readBytes()) == true }
@@ -300,7 +270,7 @@ class GameActivity : ComponentActivity() {
     override fun onPause() {
         // The emulation is already paused here (LibretroDroid follows the lifecycle): read directly.
         saveSram()
-        if (settings.autoResume && !system.bigStates) saveState(AUTO_SLOT, useEmulationThread = false)
+        if (settings.autoResume && system != GameSystem.N3DS) saveState(AUTO_SLOT, useEmulationThread = false)
         super.onPause()
     }
 
@@ -374,10 +344,6 @@ class GameActivity : ComponentActivity() {
         override fun analog(x: Float, y: Float) {
             retroView?.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, x, y)
         }
-
-        override fun analogRight(x: Float, y: Float) {
-            retroView?.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, x, y)
-        }
     }
 
     private fun isGamepad(event: KeyEvent): Boolean {
@@ -408,21 +374,9 @@ class GameActivity : ComponentActivity() {
             view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, event.getAxisValue(MotionEvent.AXIS_HAT_X), event.getAxisValue(MotionEvent.AXIS_HAT_Y))
             view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y))
             view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ))
-            // Many controllers report L2/R2 only as analog triggers: pressed beyond half way = button down.
-            trigger(0, KeyEvent.KEYCODE_BUTTON_L2, maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE)))
-            trigger(1, KeyEvent.KEYCODE_BUTTON_R2, maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS)))
             return true
         }
         return super.dispatchGenericMotionEvent(event)
-    }
-
-    private val triggerDown = BooleanArray(2)
-
-    private fun trigger(index: Int, keyCode: Int, value: Float) {
-        val down = if (triggerDown[index]) value > 0.3f else value > 0.5f
-        if (down == triggerDown[index]) return
-        triggerDown[index] = down
-        retroView?.sendKeyEvent(if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, keyCode)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -445,7 +399,7 @@ class GameActivity : ComponentActivity() {
     private fun Overlay() {
         if (::system.isInitialized) {
             GamePadOverlay(
-                pad = pad,
+                pad = system.pad,
                 portrait = portrait,
                 opacity = settings.padOpacity,
                 scale = settings.padScale,
@@ -526,11 +480,6 @@ class GameActivity : ComponentActivity() {
                 }, modifier = Modifier.fillMaxWidth()) { Text(if (speed == 1) "Vorspulen: aus" else "Vorspulen: ${speed}×") }
                 OutlinedButton(onClick = { showControls = !showControls }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (showControls) "Steuerung ausblenden" else "Steuerung einblenden")
-                }
-                if (system == GameSystem.WII) {
-                    OutlinedButton(onClick = { nextWiiController() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Wii-Steuerung: ${WiiController.entries.first { it.pad == pad }.label}")
-                    }
                 }
                 OutlinedButton(onClick = { retroView?.reset(); toggleMenu() }, modifier = Modifier.fillMaxWidth()) { Text("Neu starten") }
                 TextButton(onClick = { finish() }, modifier = Modifier.fillMaxWidth()) { Text("Spiel beenden") }
