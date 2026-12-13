@@ -59,7 +59,7 @@ jobs:
           DROIDAGENT_KEY_PASSWORD: ${{ secrets.DROIDAGENT_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/build.log"
+          ./gradlew testReleaseUnitTest assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/build.log"
           exit ${PIPESTATUS[0]}
 
       - uses: actions/upload-artifact@v4

@@ -224,7 +224,7 @@ private fun LibraryScreen(
                 Text("DroidPlay", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 IconButton(onClick = onRefresh, enabled = hasStorage && !scanning) { Icon(Icons.Default.Refresh, "Neu suchen") }
             }
-            Text("Game Boy, Game Boy Color, Advance, DS und 3DS", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Game Boy, Game Boy Color, Advance, DS, 3DS, GameCube und Wii", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (!hasStorage) {
             item {
@@ -272,6 +272,7 @@ private fun LibraryScreen(
                             "Kopiere Sicherungen deiner eigenen Spiele in den Ordner oben (Unterordner gehen auch):\n" +
                                 "• Game Boy / Color: .gb, .gbc\n• Game Boy Advance: .gba\n• DS: .nds\n" +
                                 "• 3DS: .3ds, .cci, .cxi, .3dsx (entschlüsselt)\n" +
+                                "• GameCube und Wii: .iso, .rvz, .gcz, .wia, .ciso, .gcm, .wbfs, .wad, .dol\n" +
                                 "GB-, GBA- und DS-Spiele dürfen auch als .zip gepackt sein.",
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -325,6 +326,7 @@ private fun SettingsScreen(settings: PlaySettings, folder: String, onPickFolder:
     var scale by remember { mutableStateOf(settings.padScale) }
     var haptics by remember { mutableStateOf(settings.haptics) }
     var autoResume by remember { mutableStateOf(settings.autoResume) }
+    var wiiController by remember { mutableStateOf(settings.wiiController) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Einstellungen", style = MaterialTheme.typography.headlineSmall)
@@ -387,9 +389,23 @@ private fun SettingsScreen(settings: PlaySettings, folder: String, onPickFolder:
                 Text("Vibration bei Tastendruck", modifier = Modifier.weight(1f))
                 Switch(haptics, { haptics = it; settings.haptics = it })
             }
+            Text("Wii-Steuerung", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+            WiiController.entries.forEach { c ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { wiiController = c; settings.wiiController = c },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(wiiController == c, onClick = { wiiController = c; settings.wiiController = c })
+                    Column {
+                        Text(c.label)
+                        Text(c.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
             Text(
                 "Controller (Bluetooth/USB) funktionieren direkt; sobald einer benutzt wird, verschwinden die Tasten auf dem Bildschirm. " +
-                    "Beim DS und 3DS tippst du direkt auf den unteren Bildschirm.",
+                    "Beim DS und 3DS tippst du direkt auf den unteren Bildschirm. Bei Wii-Spielen zielst du mit dem Wiimote-Zeiger, " +
+                    "indem du auf das Bild tippst oder darüber wischst; die Wii-Steuerung lässt sich auch im Spielmenü umschalten.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -401,6 +417,7 @@ private fun SettingsScreen(settings: PlaySettings, folder: String, onPickFolder:
             }
             Text(
                 "Speicherstände der Spiele liegen in ${Dirs.root.absolutePath}/saves, Schnellspeicher-Plätze in …/states. " +
+                    "GameCube- und Wii-Spiele speichern auf Dolphins Speicherkarte bzw. im Wii-Speicher (…/saves/GC und …/saves/Wii). " +
                     "Im Spiel öffnet die Taste ❚❚ (oder Zurück) das Menü mit Speichern, Laden, Vorspulen und Neustart.",
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -413,7 +430,8 @@ private fun SettingsScreen(settings: PlaySettings, folder: String, onPickFolder:
             }
             Text(
                 "BIOS- und Firmware-Dateien sind nicht nötig. Wer eigene Dumps nutzen möchte, legt sie in " +
-                    "${Dirs.root.absolutePath}/system (DS: bios7.bin, bios9.bin, firmware.bin · GBA: gba_bios.bin).",
+                    "${Dirs.root.absolutePath}/system (DS: bios7.bin, bios9.bin, firmware.bin · GBA: gba_bios.bin). " +
+                    "GameCube und Wii brauchen kein BIOS; Dolphins Systemdateien lädt DroidPlay zusammen mit dem Kern.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }

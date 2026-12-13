@@ -54,8 +54,11 @@ interface PadInput {
     /** Directional pad: x/y each -1, 0 or 1 (y down positive, like Android's hat axes). */
     fun dpad(x: Float, y: Float)
 
-    /** Left analog stick (3DS circle pad): x/y in -1..1. */
+    /** Left analog stick (3DS circle pad, GameCube stick, Nunchuk): x/y in -1..1. */
     fun analog(x: Float, y: Float)
+
+    /** Right analog stick (GameCube C-stick, Classic Controller): x/y in -1..1. */
+    fun analogRight(x: Float, y: Float)
 }
 
 private class PadStyle(val opacity: Float, val scale: Float, val haptics: Boolean)
@@ -111,6 +114,17 @@ fun GamePadOverlay(
 
 @Composable
 private fun BoxScope.Controls(pad: Pad, s: PadStyle, input: PadInput) {
+    when (pad) {
+        Pad.GC -> GameCubeControls(s, input)
+        Pad.WII_NUNCHUK -> WiiNunchukControls(s, input)
+        Pad.WII_SIDEWAYS -> WiiSidewaysControls(s, input)
+        Pad.WII_CLASSIC -> WiiClassicControls(s, input)
+        else -> HandheldControls(pad, s, input)
+    }
+}
+
+@Composable
+private fun BoxScope.HandheldControls(pad: Pad, s: PadStyle, input: PadInput) {
     val k = s.scale
     // Shoulder buttons
     if (pad != Pad.GB) {
@@ -126,7 +140,7 @@ private fun BoxScope.Controls(pad: Pad, s: PadStyle, input: PadInput) {
     // Left side: D-pad (3DS: circle pad above a smaller D-pad)
     if (pad == Pad.N3DS) {
         Column(Modifier.align(Alignment.CenterStart).offset(y = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Stick(118.dp * k, s, input)
+            Stick(118.dp * k, s, input::analog)
             DPad(104.dp * k, s, input)
         }
     } else {
@@ -152,6 +166,122 @@ private fun BoxScope.Controls(pad: Pad, s: PadStyle, input: PadInput) {
         PadKey("SELECT", KeyEvent.KEYCODE_BUTTON_SELECT, s, input, Modifier.size(70.dp * k, 30.dp * k), RoundedCornerShape(15.dp), 10)
         PadKey("START", KeyEvent.KEYCODE_BUTTON_START, s, input, Modifier.size(70.dp * k, 30.dp * k), RoundedCornerShape(15.dp), 10)
     }
+}
+
+// Key codes go to LibretroDroid unchanged (BUTTON_A -> RetroPad A, L1 -> L, L2 -> L2 …); the labels follow Dolphin's
+// RetroPad mapping for each controller (libretro Dolphin, Source/Core/DolphinLibretro/Input.cpp).
+
+@Composable
+private fun Shoulder(label: String, keyCode: Int, s: PadStyle, input: PadInput, width: Dp = 78.dp, textSize: Int = 16, modifier: Modifier = Modifier) {
+    PadKey(label, keyCode, s, input, modifier.size(width * s.scale, 40.dp * s.scale), RoundedCornerShape(12.dp), textSize)
+}
+
+/** −, Home and + of the Wii Remote / Classic Controller. */
+@Composable
+private fun BoxScope.WiiMiddleRow(minus: Int, plus: Int, s: PadStyle, input: PadInput) {
+    val k = s.scale
+    Row(Modifier.align(Alignment.BottomCenter), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        PadKey("−", minus, s, input, Modifier.size(50.dp * k, 30.dp * k), RoundedCornerShape(15.dp))
+        PadKey("⌂", KeyEvent.KEYCODE_BUTTON_THUMBR, s, input, Modifier.size(50.dp * k, 30.dp * k), RoundedCornerShape(15.dp))
+        PadKey("+", plus, s, input, Modifier.size(50.dp * k, 30.dp * k), RoundedCornerShape(15.dp))
+    }
+}
+
+/** GameCube controller: stick and D-pad left, big A with B/X/Y and the C-stick right, L, Z, R on top. */
+@Composable
+private fun BoxScope.GameCubeControls(s: PadStyle, input: PadInput) {
+    val k = s.scale
+    Shoulder("L", KeyEvent.KEYCODE_BUTTON_L2, s, input, modifier = Modifier.align(Alignment.TopStart))
+    Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Shoulder("Z", KeyEvent.KEYCODE_BUTTON_R1, s, input, 54.dp)
+        Shoulder("R", KeyEvent.KEYCODE_BUTTON_R2, s, input)
+    }
+    Column(Modifier.align(Alignment.CenterStart).offset(y = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Stick(118.dp * k, s, input::analog)
+        DPad(92.dp * k, s, input)
+    }
+    Column(Modifier.align(Alignment.CenterEnd).offset(y = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(170.dp * k, 156.dp * k)) {
+            PadKey("A", KeyEvent.KEYCODE_BUTTON_A, s, input, Modifier.align(Alignment.Center).size(66.dp * k), CircleShape, 20)
+            PadKey("B", KeyEvent.KEYCODE_BUTTON_B, s, input, Modifier.align(Alignment.BottomStart).size(44.dp * k), CircleShape)
+            PadKey("X", KeyEvent.KEYCODE_BUTTON_X, s, input, Modifier.align(Alignment.CenterEnd).size(46.dp * k), CircleShape)
+            PadKey("Y", KeyEvent.KEYCODE_BUTTON_Y, s, input, Modifier.align(Alignment.TopCenter).size(46.dp * k), CircleShape)
+        }
+        Stick(78.dp * k, s, input::analogRight, label = "C")
+    }
+    PadKey("START", KeyEvent.KEYCODE_BUTTON_START, s, input, Modifier.align(Alignment.BottomCenter).size(70.dp * k, 30.dp * k), RoundedCornerShape(15.dp), 10)
+}
+
+/** Wii Remote + Nunchuk: Nunchuk stick with C/Z left, Wii Remote D-pad, A, 1, 2 and B (trigger) right. */
+@Composable
+private fun BoxScope.WiiNunchukControls(s: PadStyle, input: PadInput) {
+    val k = s.scale
+    Row(Modifier.align(Alignment.TopStart), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Shoulder("Z", KeyEvent.KEYCODE_BUTTON_Y, s, input)
+        Shoulder("C", KeyEvent.KEYCODE_BUTTON_X, s, input, 54.dp)
+    }
+    Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Shoulder("Schütteln", KeyEvent.KEYCODE_BUTTON_R2, s, input, 86.dp, 11)
+        Shoulder("B", KeyEvent.KEYCODE_BUTTON_B, s, input)
+    }
+    Stick(140.dp * k, s, input::analog, Modifier.align(Alignment.CenterStart).offset(y = 14.dp))
+    Column(Modifier.align(Alignment.CenterEnd).offset(y = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        DPad(96.dp * k, s, input)
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            PadKey("A", KeyEvent.KEYCODE_BUTTON_A, s, input, Modifier.size(62.dp * k), CircleShape, 20)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PadKey("1", KeyEvent.KEYCODE_BUTTON_START, s, input, Modifier.size(40.dp * k), CircleShape)
+                PadKey("2", KeyEvent.KEYCODE_BUTTON_SELECT, s, input, Modifier.size(40.dp * k), CircleShape)
+            }
+        }
+    }
+    WiiMiddleRow(KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, s, input)
+}
+
+/** Wii Remote held sideways: D-pad left, 1 and 2 right, A and B on top. */
+@Composable
+private fun BoxScope.WiiSidewaysControls(s: PadStyle, input: PadInput) {
+    val k = s.scale
+    Shoulder("A", KeyEvent.KEYCODE_BUTTON_X, s, input, modifier = Modifier.align(Alignment.TopStart))
+    Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Shoulder("Schütteln", KeyEvent.KEYCODE_BUTTON_R2, s, input, 86.dp, 11)
+        Shoulder("B", KeyEvent.KEYCODE_BUTTON_Y, s, input)
+    }
+    DPad(150.dp * k, s, input, Modifier.align(Alignment.CenterStart).offset(y = 14.dp))
+    Box(Modifier.align(Alignment.CenterEnd).offset(y = 14.dp).size(150.dp * k, 130.dp * k)) {
+        PadKey("1", KeyEvent.KEYCODE_BUTTON_B, s, input, Modifier.align(Alignment.BottomStart).size(60.dp * k), CircleShape)
+        PadKey("2", KeyEvent.KEYCODE_BUTTON_A, s, input, Modifier.align(Alignment.TopEnd).size(60.dp * k), CircleShape)
+    }
+    WiiMiddleRow(KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START, s, input)
+}
+
+/** Classic Controller: two sticks, D-pad, X/Y/A/B, L/ZL and ZR/R. */
+@Composable
+private fun BoxScope.WiiClassicControls(s: PadStyle, input: PadInput) {
+    val k = s.scale
+    Row(Modifier.align(Alignment.TopStart), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Shoulder("L", KeyEvent.KEYCODE_BUTTON_L2, s, input)
+        Shoulder("ZL", KeyEvent.KEYCODE_BUTTON_L1, s, input, 54.dp)
+    }
+    Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Shoulder("ZR", KeyEvent.KEYCODE_BUTTON_R1, s, input, 54.dp)
+        Shoulder("R", KeyEvent.KEYCODE_BUTTON_R2, s, input)
+    }
+    Column(Modifier.align(Alignment.CenterStart).offset(y = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Stick(110.dp * k, s, input::analog)
+        DPad(96.dp * k, s, input)
+    }
+    val face = 52.dp * k
+    Column(Modifier.align(Alignment.CenterEnd).offset(y = 18.dp), horizontalAlignment = Alignment.Start) {
+        Box(Modifier.size(face * 2.75f)) {
+            PadKey("X", KeyEvent.KEYCODE_BUTTON_X, s, input, Modifier.align(Alignment.TopCenter).size(face), CircleShape)
+            PadKey("Y", KeyEvent.KEYCODE_BUTTON_Y, s, input, Modifier.align(Alignment.CenterStart).size(face), CircleShape)
+            PadKey("A", KeyEvent.KEYCODE_BUTTON_A, s, input, Modifier.align(Alignment.CenterEnd).size(face), CircleShape)
+            PadKey("B", KeyEvent.KEYCODE_BUTTON_B, s, input, Modifier.align(Alignment.BottomCenter).size(face), CircleShape)
+        }
+        Stick(80.dp * k, s, input::analogRight)
+    }
+    WiiMiddleRow(KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START, s, input)
 }
 
 /** Waits until all pointers of the current gesture are up, consuming the events. */
@@ -245,12 +375,12 @@ private fun DPad(size: Dp, s: PadStyle, input: PadInput, modifier: Modifier = Mo
     }
 }
 
-/** Analog stick (3DS circle pad). */
+/** Analog stick (3DS circle pad, GameCube sticks, Nunchuk); [onMove] gets x/y in -1..1. */
 @Composable
-private fun Stick(size: Dp, s: PadStyle, input: PadInput) {
+private fun Stick(size: Dp, s: PadStyle, onMove: (Float, Float) -> Unit, modifier: Modifier = Modifier, label: String? = null) {
     var knob by remember { mutableStateOf(Offset.Zero) }
     Box(
-        Modifier.size(size)
+        modifier.size(size)
             .background(Color.White.copy(alpha = s.opacity * 0.16f), CircleShape)
             .border(1.5.dp, Color.White.copy(alpha = s.opacity * 0.6f), CircleShape)
             .pointerInput(Unit) {
@@ -261,7 +391,7 @@ private fun Stick(size: Dp, s: PadStyle, input: PadInput) {
                     val len = hypot(dx, dy)
                     if (len > 1f) { dx /= len; dy /= len }
                     knob = Offset(dx, dy)
-                    input.analog(dx, dy)
+                    onMove(dx, dy)
                 }
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -271,7 +401,7 @@ private fun Stick(size: Dp, s: PadStyle, input: PadInput) {
                         trackUntilUp { if (it.id == down.id && it.pressed) update(it.position) }
                     } finally {
                         knob = Offset.Zero
-                        input.analog(0f, 0f)
+                        onMove(0f, 0f)
                     }
                 }
             },
@@ -282,6 +412,9 @@ private fun Stick(size: Dp, s: PadStyle, input: PadInput) {
             Modifier.offset { IntOffset((knob.x * travel.toPx()).roundToInt(), (knob.y * travel.toPx()).roundToInt()) }
                 .size(size / 2.2f)
                 .background(Color.White.copy(alpha = s.opacity * 0.5f), CircleShape),
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            if (label != null) Text(label, color = Color.White.copy(alpha = (s.opacity + 0.25f).coerceAtMost(1f)), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
