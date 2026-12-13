@@ -1,4 +1,4 @@
-2026-12-13 20:27:45 Duo-Wächter gestartet (PID 8848, prüft alle 60s)
-2026-12-13 20:27:47 verbunden über Shizuku (rish)
-2026-12-13 20:27:47 Zuklappen: Apps bleiben wach (fold_lock_behavior_setting) wieder gesetzt
-2026-12-13 20:27:48 Duo: Akku-Ausnahme wieder gesetzt
+2026-12-13 20:43:54 Duo-Wächter gestartet (PID 9013, prüft alle 60s)
+2026-12-13 20:43:56 verbunden über Shizuku (rish)
+2026-12-13 20:43:57 Zuklappen: Apps bleiben wach (fold_lock_behavior_setting) wieder gesetzt
+2026-12-13 20:43:57 Duo: Akku-Ausnahme wieder gesetzt
