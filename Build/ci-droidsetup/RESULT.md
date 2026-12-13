@@ -1,10 +1,10 @@
 # CI-Ergebnis DroidSetup (Schritt 7: Duo-Wächter)
 
-Commit b975b48 · 2026-12-13 20:46 UTC · Android 14 Emulator (Pixel 6)
+Commit e22cb31 · 2026-12-13 20:55 UTC · Android 14 Emulator (Pixel 6)
 
 **Status: OK**
 
-OK: Bildschirmfoto wie DroidSetup.exe ist ein sauberes PNG (1302840 Bytes)
+OK: Bildschirmfoto wie DroidSetup.exe ist ein sauberes PNG (15580 Bytes)
 OK: Termux (GitHub) eingerichtet, run-as geht
 OK: adb und tmux laufen in Termux (Android Debug Bridge version 1.0.41)
 Port 5555 war schon offen
@@ -19,11 +19,11 @@ OK: Wächter läuft (in Termux eingetippt)
 OK: Wächter hat Bedienungshilfe und Zuklappen-Einstellung repariert
 OK: andere Bedienungshilfen bleiben an
 OK: Log: verbunden über ADB
-OK: nach 57 s wieder eingeschaltet (prüft jede Minute)
+OK: nach 58 s wieder eingeschaltet (prüft jede Minute)
 OK: ohne ADB, Termux im Hintergrund: repariert über Shizuku (rish)
-OK: zweiter Start löst den laufenden Wächter ab (PID 8313)
-OK: nach dem Neustart von Termux:Boot gestartet (2026-12-13 20:46:07 Duo-Wächter gestartet (PID 3923, prüft alle 60s))
-2026-12-13 20:46:09 verbunden über ADB (127.0.0.1:5555)
-2026-12-13 20:46:09 Shizuku läuft nicht – starte es neu
-2026-12-13 20:46:12 Shizuku läuft wieder
-2026-12-13 20:46:13 Duo: Akku-Ausnahme wieder gesetzt
+OK: zweiter Start löst den laufenden Wächter ab (PID 8347)
+OK: nach dem Neustart von Termux:Boot gestartet (2026-12-13 20:55:18 Duo-Wächter gestartet (PID 3935, prüft alle 60s))
+2026-12-13 20:55:20 verbunden über ADB (127.0.0.1:5555)
+2026-12-13 20:55:20 Shizuku läuft nicht – starte es neu
+2026-12-13 20:55:23 Shizuku läuft wieder
+2026-12-13 20:55:24 Duo: Akku-Ausnahme wieder gesetzt
