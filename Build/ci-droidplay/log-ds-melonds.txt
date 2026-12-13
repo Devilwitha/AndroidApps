@@ -1,4 +1,4 @@
 --------- beginning of main
-12-13 19:15:58.593  6916  6916 I DroidPlay: Starte GodMode9i.nds mit melondsds (x86_64)
-12-13 19:15:59.438  6916  6916 I DroidPlay: Erstes Bild: GodMode9i.nds läuft mit melondsds
-12-13 19:16:07.547  6916  6916 I DroidPlay: Bilder: 120 (melondsds)
+12-13 20:00:14.291  6805  6805 I DroidPlay: Starte GodMode9i.nds mit melondsds (x86_64)
+12-13 20:00:15.052  6805  6805 I DroidPlay: Erstes Bild: GodMode9i.nds läuft mit melondsds
+12-13 20:00:22.539  6805  6805 I DroidPlay: Bilder: 120 (melondsds)
