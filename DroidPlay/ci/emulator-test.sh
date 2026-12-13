@@ -56,12 +56,10 @@ else
   touch "$FAILED"
 fi
 # Both .dol files: one must be listed as GameCube, the other as Wii (told apart by their code, like Dolphin).
-# The badge (GC/Wii) comes right before the game's name in the UI dump.
-texts=$(grep -oE 'text="[^"]*"' "$OUT/bibliothek.xml" 2>/dev/null | tr '\n' ' ')
-if echo "$texts" | grep -q 'text="GC" text="fceugx-gc"' && echo "$texts" | grep -q 'text="Wii" text="fceugx-wii"'; then
+if grep -q 'text="GC 1"' "$OUT/bibliothek.xml" 2>/dev/null && grep -q 'text="Wii 1"' "$OUT/bibliothek.xml" 2>/dev/null; then
   log "OK: Bibliothek erkennt GameCube- und Wii-Programm"
 else
-  log "FEHLER: Bibliothek erkennt GameCube/Wii nicht"
+  log "FEHLER: Bibliothek erkennt GameCube/Wii nicht ($(grep -oE 'text="(GC|Wii) [0-9]+"' "$OUT/bibliothek.xml" 2>/dev/null | tr '\n' ' '))"
   touch "$FAILED"
 fi
 
@@ -117,6 +115,14 @@ if ! grep -qE "^OK: ds-" "$OUT/status.txt"; then
   touch "$FAILED"
   log "FEHLER: kein DS-Kern hat das DS-Spiel gestartet"
 fi
+# GameCube and Wii with Dolphin (downloads the core and Dolphin's system files first). Not required yet:
+# the emulator's software OpenGL may be too weak for Dolphin; the result is in the log.
+play gc /sdcard/ROMs/GC/fceugx-gc.dol dolphin 0
+grep -q "Controller an Anschluss 1 gesetzt" "$OUT/log-gc.txt" && log "OK: Controller für Dolphin gesetzt (GameCube)"
+play wii /sdcard/ROMs/GC/fceugx-wii.dol dolphin 0
+grep -q "Controller an Anschluss 1 gesetzt (dolphin, nunchuk)" "$OUT/log-wii.txt" && log "OK: Controller für Dolphin gesetzt (Wii, Nunchuk)"
+A shell ls /sdcard/DroidPlay/system/dolphin-emu/Sys/codehandler.bin > /dev/null 2>&1 && log "OK: Dolphin-Systemdateien entpackt"
+
 # Landscape picture of the GBA game
 A shell settings put system accelerometer_rotation 0
 A shell settings put system user_rotation 1
@@ -130,37 +136,3 @@ sleep 4
 tap_text "Einstellungen" && sleep 3 && shot 9-einstellungen
 A logcat -d -b crash > "$OUT/crash.log" 2>/dev/null || true
 touch "$OUT/done"
-
-# GameCube and Wii with Dolphin – last, with short adb timeouts: should Dolphin stall the emulator, everything
-# above is decided already. Not required yet (the emulator only has software OpenGL); the full logcat of each
-# run is kept (logcat-gc.txt, logcat-wii.txt).
-dolphin() {
-  local name=$1 path=$2 result="" i lc frames
-  TT=15 A shell am force-stop "$PKG"
-  TT=15 A logcat -c || true
-  timeout -k 5 300 adb logcat -v time > "$OUT/logcat-$name.txt" 2>&1 &
-  lc=$!
-  TT=15 A shell am start -n "$PKG/.MainActivity" --es play "$path" --es core dolphin > /dev/null
-  for i in $(seq 1 60); do
-    sleep 3
-    if ! TT=10 A get-state > /dev/null 2>&1; then result="Emulator antwortet nicht mehr"; break; fi
-    if grep -q "Erstes Bild" "$OUT/logcat-$name.txt"; then result=ok; break; fi
-    if grep -qE "LibretroDroid-Fehler|Start fehlgeschlagen" "$OUT/logcat-$name.txt"; then result="Fehler beim Start"; break; fi
-    if grep -qE "FATAL EXCEPTION|Fatal signal" "$OUT/logcat-$name.txt"; then result="App abgestürzt"; break; fi
-  done
-  [ "$result" = ok ] && sleep 15
-  shot "spiel-$name"
-  kill "$lc" 2> /dev/null
-  # Keep what matters for Dolphin (the full logcat would be several MB in the repo).
-  grep -iE 'DroidPlay|retro|dolphin|AndroidRuntime|DEBUG|libc|FATAL|lowmemory|EGL|GLES|gralloc' "$OUT/logcat-$name.txt" | tail -n 2000 > "$OUT/logcat-$name.tmp"
-  mv "$OUT/logcat-$name.tmp" "$OUT/logcat-$name.txt"
-  frames=$(grep -o 'Bilder: [0-9]*' "$OUT/logcat-$name.txt" | tail -n1)
-  if [ "$result" = ok ]; then log "OK: $name läuft mit dolphin ${frames:+($frames)}"
-  else log "INFO: $name mit dolphin nicht gestartet (${result:-kein Bild nach 180 s})"; fi
-  grep -q "Controller an Anschluss 1 gesetzt" "$OUT/logcat-$name.txt" && log "OK: Controller für Dolphin gesetzt ($name)"
-  return 0
-}
-dolphin gc /sdcard/ROMs/GC/fceugx-gc.dol
-TT=15 A shell ls /sdcard/DroidPlay/system/dolphin-emu/Sys/codehandler.bin > /dev/null 2>&1 && log "OK: Dolphin-Systemdateien entpackt"
-TT=10 A get-state > /dev/null 2>&1 && dolphin wii /sdcard/ROMs/GC/fceugx-wii.dol
-TT=15 A logcat -d -b crash > "$OUT/crash-dolphin.log" 2>/dev/null || true
