@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
@@ -98,14 +99,33 @@ class MainActivity : ComponentActivity() {
     /** Extra "play" (path) starts a game right away, optionally with "core" – used by the CI test. */
     private fun handlePlay(intent: Intent?) {
         val path = intent?.getStringExtra("play") ?: return
+        val file = File(path)
+        val external = Library.systemFor(file)?.external
+        if (external != null) {
+            val ok = external.launch(this, Game(file, Library.systemFor(file)!!))
+            android.util.Log.i("DroidPlay", if (ok) "An ${external.label} übergeben: ${file.name}" else "${external.label}-App fehlt: ${file.name}")
+            if (!ok) Toast.makeText(this, "Für dieses Spiel braucht es die ${external.label}-App.", Toast.LENGTH_LONG).show()
+            return
+        }
         val game = Intent(this, GameActivity::class.java).putExtra(GameActivity.EXTRA_PATH, path)
         intent.getStringExtra("core")?.let { game.putExtra(GameActivity.EXTRA_CORE, it) }
         startActivity(game)
     }
 }
 
-fun play(ctx: android.content.Context, game: Game) {
+/**
+ * Starts [game]: in DroidPlay, or for GameCube/Wii in the Dolphin app. False if that app is missing
+ * (the caller offers to install it).
+ */
+fun play(ctx: android.content.Context, game: Game): Boolean {
+    val external = game.system.external
+    if (external != null) {
+        if (!external.launch(ctx, game)) return false
+        PlaySettings(ctx).addRecent(game.path)
+        return true
+    }
     ctx.startActivity(Intent(ctx, GameActivity::class.java).putExtra(GameActivity.EXTRA_PATH, game.path))
+    return true
 }
 
 /** Path of a folder picked with the system picker (internal storage or SD card); null if it has none. */
@@ -128,6 +148,7 @@ private fun App() {
     var scanning by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     var recent by remember { mutableStateOf(settings.recent) }
+    var missingApp by remember { mutableStateOf<ExternalApp?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val now = Environment.isExternalStorageManager()
@@ -182,13 +203,70 @@ private fun App() {
                     },
                     onPickFolder = { picker.launch(null) },
                     onRefresh = { refresh++ },
-                    onPlay = { play(ctx, it) },
+                    onPlay = { g ->
+                        if (!play(ctx, g)) missingApp = g.system.external
+                        recent = settings.recent
+                    },
                 )
             } else {
-                SettingsScreen(settings, folder, onPickFolder = { picker.launch(null) })
+                SettingsScreen(settings, folder, onPickFolder = { picker.launch(null) }, onInstallApp = { missingApp = it })
             }
         }
     }
+    missingApp?.let { app -> ExternalAppDialog(app, onClose = { missingApp = null }) }
+}
+
+/**
+ * Offers to install [app] (GameCube/Wii: Dolphin): DroidPlay downloads the official APK from dolphin-emu.org and
+ * opens Android's installer; alternatively the Play Store.
+ */
+@Composable
+private fun ExternalAppDialog(app: ExternalApp, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf<String?>(null) }
+    var progress by remember { mutableStateOf<Float?>(null) }
+    val installed = remember { app.installedVersion(ctx) }
+    AlertDialog(
+        onDismissRequest = { if (progress == null) onClose() },
+        title = { Text(if (installed == null) "${app.label}-App installieren" else "${app.label}-App aktualisieren") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "GameCube- und Wii-Spiele startet DroidPlay in der Dolphin-App, dem bekanntesten GameCube/Wii-Emulator " +
+                        "(Open Source). DroidPlay lädt die offizielle APK von dolphin-emu.org (etwa 20 MB) und öffnet die Installation." +
+                        (installed?.let { "\nInstalliert ist Version $it." } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                progress?.let { p -> LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth()) }
+                status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        },
+        confirmButton = {
+            Button(enabled = progress == null, onClick = {
+                progress = 0f
+                status = "Suche die neueste Version …"
+                scope.launch {
+                    try {
+                        val r = DolphinDownload.latest()
+                        status = "Lade Dolphin ${r.version} …"
+                        val apk = DolphinDownload.download(ctx, r) { p -> progress = p }
+                        DolphinDownload.install(ctx, apk)
+                        onClose()
+                    } catch (e: Exception) {
+                        progress = null
+                        status = (e.message ?: "Download fehlgeschlagen") + " – alternativ über den Play Store."
+                    }
+                }
+            }) { Text("Installieren") }
+        },
+        dismissButton = {
+            Row {
+                TextButton(enabled = progress == null, onClick = { app.openStore(ctx); onClose() }) { Text("Play Store") }
+                TextButton(enabled = progress == null, onClick = onClose) { Text("Abbrechen") }
+            }
+        },
+    )
 }
 
 @Composable
@@ -224,7 +302,7 @@ private fun LibraryScreen(
                 Text("DroidPlay", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 IconButton(onClick = onRefresh, enabled = hasStorage && !scanning) { Icon(Icons.Default.Refresh, "Neu suchen") }
             }
-            Text("Game Boy, Game Boy Color, Advance, DS und 3DS", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Game Boy, Game Boy Color, Advance, DS, 3DS · GameCube und Wii mit Dolphin", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (!hasStorage) {
             item {
@@ -272,6 +350,7 @@ private fun LibraryScreen(
                             "Kopiere Sicherungen deiner eigenen Spiele in den Ordner oben (Unterordner gehen auch):\n" +
                                 "• Game Boy / Color: .gb, .gbc\n• Game Boy Advance: .gba\n• DS: .nds\n" +
                                 "• 3DS: .3ds, .cci, .cxi, .3dsx (entschlüsselt)\n" +
+                                "• GameCube und Wii: .iso, .rvz, .gcz, .wia, .ciso, .gcm, .wbfs, .wad, .dol (startet in der Dolphin-App)\n" +
                                 "GB-, GBA- und DS-Spiele dürfen auch als .zip gepackt sein.",
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -316,7 +395,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SettingsScreen(settings: PlaySettings, folder: String, onPickFolder: () -> Unit) {
+private fun SettingsScreen(settings: PlaySettings, folder: String, onPickFolder: () -> Unit, onInstallApp: (ExternalApp) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val downloading = remember { mutableStateMapOf<String, Float>() }
@@ -336,7 +415,7 @@ private fun SettingsScreen(settings: PlaySettings, folder: String, onPickFolder:
                 style = MaterialTheme.typography.bodySmall,
             )
             key(version) {
-                GameSystem.entries.forEach { system ->
+                GameSystem.entries.filter { it.cores.isNotEmpty() }.forEach { system ->
                     Text(system.label, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                     var selected by remember { mutableStateOf(settings.coreFor(system).id) }
                     system.cores.forEach { core ->
@@ -375,6 +454,26 @@ private fun SettingsScreen(settings: PlaySettings, folder: String, onPickFolder:
                         }
                     }
                 }
+            }
+        }
+
+        Section("GameCube und Wii") {
+            val app = ExternalApp.DOLPHIN
+            val installed = remember(version) { app.installedVersion(ctx) }
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { version++ } // back from the installer
+            Text(
+                if (installed != null) "Dolphin-App $installed ist installiert." else "Die Dolphin-App ist noch nicht installiert.",
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "DroidPlay zeigt GameCube- und Wii-Spiele in der Bibliothek und startet sie in der Dolphin-App, dem bekanntesten " +
+                    "GameCube/Wii-Emulator (Open Source, dolphin-emu.org). Steuerung, Grafik und Spielstände stellst du dort ein. " +
+                    "Dolphin braucht ein schnelles Handy.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { onInstallApp(app) }) { Text(if (installed != null) "Neueste Version laden" else "Installieren") }
+                TextButton(onClick = { app.openStore(ctx) }) { Text("Play Store") }
             }
         }
 

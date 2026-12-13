@@ -54,8 +54,9 @@ object Cores {
 }
 
 /**
- * The supported handhelds. Only the user's own game backups are played; DroidPlay ships no games, BIOS or keys.
+ * The supported consoles. Only the user's own game backups are played; DroidPlay ships no games, BIOS or keys.
  * [zipAllowed]: the game may be packed in a .zip (it is unpacked to the cache before the start; not for 3DS games).
+ * [external]: the games are listed here but played in that app (no cores of DroidPlay's own then).
  */
 enum class GameSystem(
     val label: String,
@@ -65,12 +66,17 @@ enum class GameSystem(
     val pad: Pad,
     val color: Long,
     val zipAllowed: Boolean,
+    val external: ExternalApp? = null,
 ) {
     GB("Game Boy", "GB", setOf("gb"), listOf(Cores.GAMBATTE, Cores.SAMEBOY), Pad.GB, 0xFF7C9A2D, true),
     GBC("Game Boy Color", "GBC", setOf("gbc"), listOf(Cores.GAMBATTE, Cores.SAMEBOY), Pad.GB, 0xFF8E5BD8, true),
     GBA("Game Boy Advance", "GBA", setOf("gba"), listOf(Cores.MGBA), Pad.GBA, 0xFF4C5FD7, true),
     NDS("Nintendo DS", "DS", setOf("nds"), listOf(Cores.MELONDS_DS, Cores.DESMUME), Pad.NDS, 0xFFD94F4F, true),
-    N3DS("Nintendo 3DS", "3DS", setOf("3ds", "cci", "cxi", "3dsx"), listOf(Cores.AZAHAR, Cores.CITRA, Cores.PANDA3DS), Pad.N3DS, 0xFFE0A030, false);
+    N3DS("Nintendo 3DS", "3DS", setOf("3ds", "cci", "cxi", "3dsx"), listOf(Cores.AZAHAR, Cores.CITRA, Cores.PANDA3DS), Pad.N3DS, 0xFFE0A030, false),
+    // GameCube and Wii share most file types: Library tells them apart by the file's header (NintendoDisc).
+    // Played in the Dolphin app (the pad is not used).
+    GC("GameCube", "GC", NintendoDisc.GC_EXTENSIONS, emptyList(), Pad.GB, 0xFF6C5CE7, false, ExternalApp.DOLPHIN),
+    WII("Wii", "Wii", NintendoDisc.WII_EXTENSIONS, emptyList(), Pad.GB, 0xFF2D9CDB, false, ExternalApp.DOLPHIN);
 
     companion object {
         fun forExtension(ext: String): GameSystem? = entries.firstOrNull { ext.lowercase() in it.extensions }

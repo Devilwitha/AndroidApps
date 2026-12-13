@@ -1,5 +1,5 @@
 // DroidSetup – Windows tool for the apps in this repository.
-// Gets ADB, connects the phone (USB or Wi-Fi), installs DroidAgent, DroidIsland, DroidLink, DroidPlay, Termux and GameNative,
+// Gets ADB, connects the phone (USB or Wi-Fi), installs DroidAgent, DroidIsland, DroidLink, DroidPlay, Termux, GameNative, Dolphin,
 // grants the rights that only ADB can give, sets up Termux + local ADB for DroidAgent, Duo Fold Live with its
 // guard in Termux, fetches DroidLink.exe for the PC and offers a small ADB terminal.
 //
@@ -360,6 +360,24 @@ namespace DroidSetup
             throw new Exception("Kein fertiges Release von " + fileName + " auf GitHub gefunden.");
         }
 
+        /// <summary>
+        /// Newest Dolphin release (GameCube/Wii emulator) from Dolphin's own update service: one download per platform,
+        /// the Android APK among them.
+        /// </summary>
+        public static Asset Dolphin()
+        {
+            var r = Json(GetString("https://dolphin-emu.org/update/latest/beta", null)) as Dictionary<string, object>;
+            var list = r == null ? null : r["artifacts"] as object[];
+            if (list != null)
+                foreach (Dictionary<string, object> a in list)
+                {
+                    string url = Convert.ToString(a["url"]);
+                    if (url.EndsWith(".apk"))
+                        return new Asset { Release = Convert.ToString(r["shortrev"]), Name = url.Substring(url.LastIndexOf('/') + 1), BrowserUrl = url, ApiUrl = url };
+                }
+            throw new Exception("Keine Android-APK von Dolphin gefunden (dolphin-emu.org).");
+        }
+
         /// <summary>Latest release asset of a public repository (Termux) that matches.</summary>
         public static Asset LatestPublic(string repo, Func<string, bool> match)
         {
@@ -421,6 +439,7 @@ namespace DroidSetup
         const string PlayPkg = "com.bollshii.droidplay";
         const string BootPkg = "com.termux.boot";
         const string GameNativePkg = "app.gamenative";
+        const string DolphinPkg = "org.dolphinemu.dolphinemu";
 
         readonly Adb adb;
         readonly RichTextBox log = Theme.LogBox();
@@ -428,7 +447,7 @@ namespace DroidSetup
         readonly Label status = new Label();
         readonly TextBox pairAddr = new TextBox(), pairCode = new TextBox(), connectAddr = new TextBox();
         readonly CheckBox chkAgent = new DarkCheck(), chkIsland = new DarkCheck(), chkLink = new DarkCheck(), chkPlay = new DarkCheck(),
-            chkTermux = new DarkCheck(), chkTermuxApi = new DarkCheck(), chkGameNative = new DarkCheck();
+            chkTermux = new DarkCheck(), chkTermuxApi = new DarkCheck(), chkGameNative = new DarkCheck(), chkDolphin = new DarkCheck();
         readonly RadioButton srcFolder = new DarkRadio(), srcGithub = new DarkRadio();
         readonly TextBox folder = new TextBox(), token = new TextBox(), command = new TextBox();
         readonly List<Control> actions = new List<Control>();
@@ -567,7 +586,8 @@ namespace DroidSetup
             chkTermux.Text = "Termux"; chkTermux.Checked = true;
             chkTermuxApi.Text = "Termux:API (optional)";
             chkGameNative.Text = "GameNative (PC-Spiele, ~550 MB)";
-            foreach (var c in new[] { chkAgent, chkIsland, chkLink, chkPlay, chkTermux, chkTermuxApi, chkGameNative }) { c.AutoSize = true; c.Margin = new Padding(Theme.Px(3), Theme.Px(6), Theme.Px(14), Theme.Px(3)); apps.Controls.Add(c); }
+            chkDolphin.Text = "Dolphin (GameCube/Wii)";
+            foreach (var c in new[] { chkAgent, chkIsland, chkLink, chkPlay, chkTermux, chkTermuxApi, chkGameNative, chkDolphin }) { c.AutoSize = true; c.Margin = new Padding(Theme.Px(3), Theme.Px(6), Theme.Px(14), Theme.Px(3)); apps.Controls.Add(c); }
             col.Controls.Add(Section("Apps"));
             col.Controls.Add(apps);
             var own = Row();
@@ -615,7 +635,7 @@ namespace DroidSetup
             srcFolder.Checked = haveLocal;
             srcGithub.Checked = !haveLocal || Program.EmbeddedToken.Length > 0;
             srcFolder.Checked = !srcGithub.Checked;
-            col.Controls.Add(Hint("Termux und GameNative kommen immer direkt von GitHub (termux/termux-app, utkarshdalal/GameNative). Für die eigenen Apps (DroidAgent, DroidIsland, DroidLink, DroidPlay) von GitHub braucht es einen Token, " +
+            col.Controls.Add(Hint("Termux, GameNative und Dolphin kommen immer direkt von ihren Projekten (GitHub bzw. dolphin-emu.org). Für die eigenen Apps (DroidAgent, DroidIsland, DroidLink, DroidPlay) von GitHub braucht es einen Token, " +
                 "solange das Repo privat ist – in den GitHub-Builds ist er eingebaut. Ein eigener Token (Fine-grained, nur dieses Repo, Contents: Read-only) hat Vorrang und wird verschlüsselt nur auf diesem PC gespeichert."));
 
             col.Controls.Add(Section("Einrichtung"));
@@ -651,6 +671,8 @@ namespace DroidSetup
                 "7: legt in Termux den Duo-Wächter an (~/duo-guard.sh, startet nach jedem Hochfahren über Termux:Boot): Er prüft jede Minute Shizuku, " +
                 "Duos Bedienungshilfe (auch nach einem Absturz), „Beim Zuklappen wach bleiben“ und Duos Akku-Ausnahme und repariert sie – über ADB " +
                 "oder, nach einem Neustart, über Shizuku (rish). Pausieren: in Termux touch ~/.duo-guard-off · Log: ~/duo-guard.log.\n" +
+                "Dolphin: GameCube- und Wii-Emulator (offizielle APK von dolphin-emu.org, etwa 20 MB). DroidPlay zeigt GameCube- und Wii-Spiele " +
+                "in seiner Bibliothek und startet sie in Dolphin.\n" +
                 "GameNative: Steam-, Epic-, GOG- und Amazon-Spiele für Windows auf dem Handy (Open Source, github.com/utkarshdalal/GameNative). " +
                 "Die APK ist etwa 550 MB groß, DroidSetup lädt sie nur bei einer neuen Version neu. Anmelden und Spiele laden geht danach in der App.\n" +
                 "APK-Datei installieren: wählt eine oder mehrere APK-Dateien im Explorer (oder du ziehst sie auf das Fenster) und installiert sie " +
@@ -963,16 +985,17 @@ namespace DroidSetup
                 else if (a.Build > have) { Log("  ⬆ " + app[0] + ": 1.0." + have + " → 1.0." + a.Build); outdated.Add(app[0]); }
                 else Log("  ✓ " + app[0] + ": 1.0." + have + " ist aktuell");
             }
-            string gnHave = InstalledVersion(GameNativePkg);
-            if (gnHave.Length > 0)
+            foreach (var app in new[] { new[] { "GameNative", GameNativePkg }, new[] { "Dolphin", DolphinPkg } })
             {
+                string have = InstalledVersion(app[1]);
+                if (have.Length == 0) continue;
                 try
                 {
-                    string gnLatest = VersionIn(PublicAsset("GameNative").Release);
-                    if (gnLatest.Length > 0 && !gnHave.StartsWith(gnLatest)) { Log("  ⬆ GameNative: " + gnHave + " → " + gnLatest); outdated.Add("GameNative"); }
-                    else Log("  ✓ GameNative: " + gnHave + " ist aktuell");
+                    string latest = LatestVersion(app[0]);
+                    if (latest.Length > 0 && !have.StartsWith(latest)) { Log("  ⬆ " + app[0] + ": " + have + " → " + latest); outdated.Add(app[0]); }
+                    else Log("  ✓ " + app[0] + ": " + have + " ist aktuell");
                 }
-                catch (Exception e) { Log("  ✗ GameNative: " + e.Message); }
+                catch (Exception e) { Log("  ✗ " + app[0] + ": " + e.Message); }
             }
             if (outdated.Count == 0) return;
             bool yes = Ui(() => DarkMessage.Show(this, "Neue Versionen: " + string.Join(", ", outdated) + "\n\nJetzt auf dem Handy aktualisieren?",
@@ -1039,12 +1062,17 @@ namespace DroidSetup
                 Net.Download(a.BrowserUrl, file, null, null, p => Log("    " + p + " %"));
                 return file;
             }
+            if (label == "Dolphin" && !fromGithub && Directory.Exists(dir))
+            {
+                var local = Directory.GetFiles(dir, "dolphin*.apk").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+                if (local != null) return local;
+            }
             if (label == "GameNative" && !fromGithub && Directory.Exists(dir))
             {
                 var local = Directory.GetFiles(dir, "gamenative*.apk").Where(IsMainGameNativeApk).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
                 if (local != null) return local;
             }
-            if (label == "Duo Fold Live" || label == "Shizuku" || label == "GameNative")
+            if (label == "Duo Fold Live" || label == "Shizuku" || label == "GameNative" || label == "Dolphin")
             {
                 var pub = PublicAsset(label);
                 string pubFile = Path.Combine(Cache, pub.Name);
@@ -1076,9 +1104,17 @@ namespace DroidSetup
         static Net.Asset PublicAsset(string label)
         {
             if (label == "GameNative") return Net.LatestPublic("utkarshdalal/GameNative", IsMainGameNativeApk);
+            if (label == "Dolphin") return Net.Dolphin();
             return label == "Duo Fold Live"
                 ? Net.LatestPublic("joeconsorti/duo-fold-live", n => n.StartsWith("Duo-Fold-Live") && n.EndsWith(".apk"))
                 : Net.LatestPublic("RikkaApps/Shizuku", n => n.ToLowerInvariant().StartsWith("shizuku") && n.EndsWith(".apk"));
+        }
+
+        /// <summary>Newest version number of a public app: "1.4.2" from "v1.4.2"; Dolphin's are like "2609b".</summary>
+        static string LatestVersion(string label)
+        {
+            string release = PublicAsset(label).Release;
+            return label == "Dolphin" ? release.Trim() : VersionIn(release);
         }
 
         /// <summary>gamenative-v1.4.2.apk, not the build for XR headsets (-legacy-xr) or a test build (-prerelease).</summary>
@@ -1095,7 +1131,7 @@ namespace DroidSetup
             if (have.Length > 0)
             {
                 string latest = "";
-                try { latest = VersionIn(PublicAsset(label).Release); }
+                try { latest = LatestVersion(label); }
                 catch (Exception e) { Log("  (" + label + ": neueste Version nicht abrufbar – " + e.Message + ")"); }
                 if (latest.Length == 0 || have.StartsWith(latest)) { Log("  ✓ " + label + " " + have + " ist installiert"); return; }
                 Log("  " + label + ": " + have + " → " + latest);
@@ -1248,7 +1284,8 @@ namespace DroidSetup
             NeedDevice();
             bool agent = Ui(() => chkAgent.Checked), island = Ui(() => chkIsland.Checked), termux = Ui(() => chkTermux.Checked), api = Ui(() => chkTermuxApi.Checked);
             bool link = Ui(() => chkLink.Checked), play = Ui(() => chkPlay.Checked), gameNative = Ui(() => chkGameNative.Checked);
-            if (!agent && !island && !link && !play && !termux && !api && !gameNative) throw new Exception("Keine App ausgewählt.");
+            bool dolphin = Ui(() => chkDolphin.Checked);
+            if (!agent && !island && !link && !play && !termux && !api && !gameNative && !dolphin) throw new Exception("Keine App ausgewählt.");
             // Termux first, so DroidAgent's install can already grant the Termux permission.
             if (termux) Install("Termux");
             if (api) Install("Termux:API");
@@ -1258,6 +1295,7 @@ namespace DroidSetup
             if (play) Install("DroidPlay");
             // About 550 MB: only when missing or older than the latest release.
             if (gameNative) InstallIfOutdated("GameNative", GameNativePkg);
+            if (dolphin) InstallIfOutdated("Dolphin", DolphinPkg);
         }
 
         void GrantAgent()

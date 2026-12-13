@@ -111,9 +111,11 @@ class Game(val file: File, val system: GameSystem) {
 }
 
 object Library {
-    /** System of a game file; for .zip the first game inside decides (not for 3DS games). */
+    /** System of a game file; for .zip the first game inside decides (not for 3DS, GameCube and Wii games). */
     fun systemFor(file: File): GameSystem? {
         val ext = file.extension.lowercase()
+        // GameCube and Wii share file types: the header decides (and other .iso files are left out).
+        if (ext in NintendoDisc.EXTENSIONS) return NintendoDisc.systemOf(file)
         if (ext != "zip") return GameSystem.forExtension(ext)
         return try {
             ZipFile(file).use { zip ->
