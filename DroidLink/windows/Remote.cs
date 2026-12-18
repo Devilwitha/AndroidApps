@@ -1437,7 +1437,7 @@ namespace DroidLink
         static void Help()
         {
             Console.WriteLine("DroidLink Fernzugriff:");
-            Console.WriteLine("  --hub [port]            Server starten (Standard-Port " + Remote.HubPort + ", Protokoll: %LOCALAPPDATA%\\DroidLink\\hub.log)");
+            Console.WriteLine("  --hub [port] [--adb PFAD]  Server starten (Standard-Port " + Remote.HubPort + ", Protokoll: %LOCALAPPDATA%\\DroidLink\\hub.log)");
             Console.WriteLine("  --hub-status            Handys, wartende Freigaben und PCs anzeigen");
             Console.WriteLine("  --hub-approve CODE      Handy oder PC freigeben (Code aus der App)");
             Console.WriteLine("  --hub-reject CODE | --hub-remove ID | --hub-stop | --hub-autostart on|off");
@@ -1489,15 +1489,28 @@ namespace DroidLink
                     try { Console.WriteLine(line); } catch { }
                 }
             };
-            int port;
-            if (args.Length < 2 || !int.TryParse(args[1], out port)) port = Hub.SavedPort(dir);
+            int port = 0;
+            string adbPath = null;
+            for (int i = 1; i < args.Length; i++)
+            {
+                if (args[i] == "--adb" && i + 1 < args.Length) adbPath = args[++i];
+                else int.TryParse(args[i], out port);
+            }
+            if (port <= 0) port = Hub.SavedPort(dir);
             if (port <= 0) port = Remote.HubPort;
             var hub = new Hub(dir, port, log);
-            var tools = new Tools(log);
             try
             {
-                if (!tools.Find()) tools.Download();
-                hub.Adb = a => tools.RunAdb(a, 30000);
+                if (adbPath == null) adbPath = FindAdb();
+                if (adbPath == null)
+                {
+                    var tools = new Tools(log);
+                    if (!tools.Find()) tools.Download();
+                    adbPath = tools.Adb;
+                }
+                string adb = adbPath;
+                hub.Adb = a => Tools.Run(adb, a, 30000);
+                log("adb: " + adb);
             }
             catch (Exception e) { log("ADB nicht verfügbar (" + e.Message + ") – die Handys werden nicht automatisch mit adb verbunden."); }
             try { hub.Start(); }
@@ -1506,6 +1519,28 @@ namespace DroidLink
                 " · Schlüssel " + Remote.ShortFingerprint(hub.Fingerprint));
             hub.Stopped.WaitOne();
             return 0;
+        }
+
+        /// <summary>
+        /// The adb that already runs on this PC (its server serves everyone), else one of the Android SDK. Null: use
+        /// DroidLink's own (scrcpy). Using the running one avoids two adb versions restarting each other's server.
+        /// </summary>
+        public static string FindAdb()
+        {
+            try
+            {
+                foreach (var p in Process.GetProcessesByName("adb"))
+                {
+                    try { if (File.Exists(p.MainModule.FileName)) return p.MainModule.FileName; } catch { }
+                }
+            }
+            catch { }
+            foreach (var v in new[] { "ANDROID_HOME", "ANDROID_SDK_ROOT" })
+            {
+                string home = Environment.GetEnvironmentVariable(v);
+                if (!string.IsNullOrEmpty(home) && File.Exists(Path.Combine(home, "platform-tools", "adb.exe"))) return Path.Combine(home, "platform-tools", "adb.exe");
+            }
+            return null;
         }
 
         static int Install(string[] args)
@@ -1519,16 +1554,21 @@ namespace DroidLink
                 else if (args[i] == "--launch") launch = true;
                 else files.Add(Path.GetFullPath(args[i]));
             }
-            var tools = new Tools(Console.WriteLine);
-            if (!tools.Find()) tools.Download();
+            string adb = FindAdb();
+            if (adb == null)
+            {
+                var tools = new Tools(Console.WriteLine);
+                if (!tools.Find()) tools.Download();
+                adb = tools.Adb;
+            }
             if (serial == null)
             {
-                var devs = tools.RunAdb("devices", 20000).Output.Split('\n').Skip(1)
+                var devs = Tools.Run(adb, "devices", 20000).Output.Split('\n').Skip(1)
                     .Select(l => l.Trim().Split('\t')).Where(p => p.Length == 2 && p[1] == "device").Select(p => p[0]).ToList();
                 if (devs.Count != 1) throw new Exception(devs.Count == 0 ? "Kein Handy verbunden (adb devices)." : "Mehrere Handys – mit -s SERIAL wählen: " + string.Join(", ", devs));
                 serial = devs[0];
             }
-            string pkg = ApkInstaller.Install((a, t) => tools.RunAdb(a, t), serial, files, launch, Console.WriteLine);
+            string pkg = ApkInstaller.Install((a, t) => Tools.Run(adb, a, t), serial, files, launch, Console.WriteLine);
             return pkg != null ? 0 : 1;
         }
     }
