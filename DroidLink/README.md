@@ -37,6 +37,34 @@ Für Spiele mit Controller ist scrcpy der beste Weg. Die DroidLink-Übertragung 
 
 Für Tastatur-Kürzel und Controller in der DroidLink-Übertragung braucht die App [Shizuku](https://github.com/RikkaApps/Shizuku) (DroidSetup Schritt 6 richtet es ein). In der App einmal „Shizuku-Zugriff erlauben“ antippen.
 
+## Fernzugriff (unterwegs, ohne gleiches WLAN)
+
+Das Handy hält über das Internet eine Verbindung zu einem PC, der immer läuft (dem **Server**). Dort ist es ein normales ADB-Gerät (`adb -s 127.0.0.1:47811 …`). Damit gehen APK und OBB installieren, Logcat, scrcpy und die `Install_*.bat` von Unreal, egal wo das Handy gerade ist (WLAN oder Mobilfunk). So kann auch Claude auf dem Server dein Spiel testen und aktualisieren, während du unterwegs bist.
+
+1. **Server:** In DroidLink.exe auf dem Reiter „Fernzugriff“ **„Server starten“** drücken, oder `DroidLink.exe --hub` ausführen. Mit dem Haken „beim Anmelden starten“ (`--hub-autostart on`) startet er automatisch.
+   - Port 47800 (TCP) muss aus dem Internet erreichbar sein. DroidLink.exe legt die Firewall-Regel an. Am Router den Port zum PC weiterleiten, ein Server mit fester IP braucht das nicht.
+2. **Handy (DroidLink-App, Karte „Fernzugriff“):**
+   - **„ADB über TCP einschalten“:** Beim ersten Mal einmal **koppeln**, ohne PC: „Koppeln starten“, dann in den Entwickleroptionen unter Drahtloses Debugging „Gerät mit Kopplungscode koppeln“ wählen und den Code in die Benachrichtigung von DroidLink eingeben. Das braucht ein WLAN, ein Hotspot genügt. Danach schaltet die App ADB über TCP auf Port 5555 selbst ein, auch nach jedem Neustart, sobald das Handy in einem WLAN ist. Danach bleibt es auch mobil an.
+   - **Server eintragen:** Server-Adresse eintragen (`IP:47800`) und „Fernzugriff an“ einschalten. Die App zeigt einen **Code** wie `ABC-DEF`.
+3. **Freigeben:** Am Server „Code freigeben …“ wählen oder `DroidLink.exe --hub-approve ABC-DEF` ausführen. Beim ersten ADB-Zugriff fragt Android noch „USB-Debugging zulassen?“, dort „Immer zulassen“ tippen.
+4. **Ein anderer PC:** Auf dem Reiter „Fernzugriff“ unter „Von einem anderen PC aus“ die Server-Adresse eintragen und „Verbinden“. Das Handy fragt per Benachrichtigung, ob dieser PC zugreifen darf. Der PC bekommt dann einen eigenen lokalen Port (127.0.0.1:47841 …).
+
+**APK + OBB:** Auf dem Reiter „Installieren“ (oder per Ziehen aufs Fenster) installiert DroidLink.exe APKs. Mehrere Teile werden als Split-APK installiert. OBB-Dateien kommen nach `/sdcard/Android/obb/<Paket>/`, alte OBBs derselben Art werden entfernt. Optional startet die App danach. Das klappt für jedes ADB-Gerät, auch für den Fernzugriff.
+
+Kommandozeile (z. B. für Claude auf dem Server):
+
+```
+DroidLink.exe --hub-status                      Handys, wartende Freigaben, PCs
+DroidLink.exe --hub-approve ABC-DEF             Handy oder PC freigeben
+DroidLink.exe --install -s 127.0.0.1:47811 --launch Spiel.apk main.12.com.firma.spiel.obb
+```
+
+**Sicherheit:**
+- Alles läuft über TLS. App und PCs merken sich den Schlüssel des Servers beim ersten Kontakt und lehnen später einen anderen ab.
+- Jedes Handy und jeder PC hat ein eigenes Geheimnis. Neue Handys gibt der Server frei, neue PCs das Handy.
+- ADB selbst fragt zusätzlich nach („USB-Debugging zulassen?“).
+- Port 5555 ist am Handy in jedem Netz offen. Fremde Geräte bekommen ohne „Zulassen“ am Handy aber keinen Zugriff. Wer das nicht will, schaltet den Fernzugriff aus und startet das Handy neu.
+
 ## Steuerung im DroidLink-Fenster
 
 - Linke Maustaste: tippen und wischen. Rechtsklick: Zurück. Mittelklick: Home. Mausrad: scrollen.
@@ -57,9 +85,19 @@ Für Tastatur-Kürzel und Controller in der DroidLink-Übertragung braucht die A
   - koppelt und verbindet WLAN-ADB (`adb pair/connect`, `adb mdns services`);
   - Empfänger für die DroidLink-Übertragung mit XInput-Controller; Selbst-Update aus den GitHub-Releases.
 - **Protokoll:** siehe `android/app/src/main/java/com/bollshii/droidlink/Protocol.kt`, in `DroidLink.cs` gespiegelt.
+- **Fernzugriff:**
+  - Das Protokoll steht oben in `windows/Remote.cs` (Server `Hub`, PC-Seite `RemoteClient`, `ApkInstaller`). In der App sind es `Remote.kt`, `RemoteService.kt` und `SelfAdb.kt`.
+  - Die App verbindet sich über [libadb-android](https://github.com/MuntashirAkon/libadb-android) (Apache-2.0) mit dem eigenen adbd. Es koppelt per SPAKE2 (spake2-android, LGPL-3.0) und nutzt TLS 1.3 über [Conscrypt](https://github.com/google/conscrypt) (Apache-2.0). Danach sendet die App `tcpip:5555`.
+  - Server-Daten liegen in `%LOCALAPPDATA%\DroidLink\hub.txt`, das Protokoll in `hub.log`.
 - **Tests:**
   - App: Ein Android-Emulator startet die Übertragung. Ein Python-Programm spielt den PC: Es empfängt Bilder, tippt auf das Testfeld der App (Bedienungshilfe) und drückt Home. Danach stoppt es die Übertragung vom PC aus. Der Test startet sie in der App neu und stoppt sie mit dem roten Knopf.
-  - EXE: `DroidLink.exe --selftest` prüft gegen ein simuliertes Handy die Verbindung, die Bilder und alle Steuer-Nachrichten Byte für Byte, auch den Stopp.
+  - EXE: `DroidLink.exe --selftest` prüft gegen ein simuliertes Handy die Verbindung, die Bilder und alle Steuer-Nachrichten Byte für Byte, auch den Stopp. Außerdem prüft es den Fernzugriff-Server:
+    - Freigabe mit Code, Daten hin und zurück und PC-Freigabe durch das Handy
+    - einen geänderten Server-Schlüssel, offline und den Neustart
+    - den Paketnamen aus der APK
+  - Fernzugriff im Emulator: Ein Python-Ersatz des Servers (`android/ci/hub-standin.py`) gibt die App mit ihrem Code frei. Danach laufen echtes `adb shell`, die Installation einer APK und eine 30-MB-OBB durch den Tunnel.
+    - Außerdem prüft der Test die Anfrage eines PCs („Erlauben“), das Bestätigen des App-Schlüssels (libadb) und das Wiederverbinden.
+    - Da adbd im Emulator nicht über TCP lauscht, ersetzt dort `adb reverse` den Port 5555.
 
 ## Bauen
 

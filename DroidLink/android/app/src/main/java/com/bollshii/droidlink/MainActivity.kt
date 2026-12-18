@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.bollshii.update.UpdatePanel
 import com.bollshii.update.Updater
 import java.net.Inet4Address
+import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,7 +69,39 @@ class MainActivity : ComponentActivity() {
         // Light status bar icons on the dark background.
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         val autoStart = intent.getBooleanExtra("start_stream", false) && savedInstanceState == null
+        if (savedInstanceState == null) handleRemote(intent)
+        // The remote access runs until it is switched off; start it again if Android ended it.
+        if (Remote.enabled(this) && !RemoteService.running) runCatching { RemoteService.start(this) }
         setContent { LinkTheme { App(autoStart) } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleRemote(intent)
+    }
+
+    /**
+     * Remote access settings from the intent (DroidLink.exe setup over USB, CI test):
+     * remote_server (address), remote_enable (on/off), pair_code (pair with the open wireless debugging dialog).
+     */
+    private fun handleRemote(i: Intent?) {
+        if (i == null) return
+        i.getStringExtra("remote_server")?.let { Remote.setServer(this, it) }
+        if (i.hasExtra("remote_enable")) {
+            val on = i.getBooleanExtra("remote_enable", false)
+            Remote.setEnabled(this, on)
+            if (on) RemoteService.start(this) else RemoteService.stop(this)
+        }
+        i.getStringExtra("pair_code")?.let { code ->
+            val app = applicationContext
+            thread {
+                try {
+                    SelfAdb.showResult(app, SelfAdb.pairAndEnable(app, code), true)
+                } catch (e: Exception) {
+                    SelfAdb.showResult(app, e.message ?: e.javaClass.simpleName, false)
+                }
+            }
+        }
     }
 }
 
@@ -205,6 +238,9 @@ private fun App(autoStart: Boolean) {
                 ) { Text("Vom PC aus hier tippen: ${taps}×", fontWeight = FontWeight.Bold) }
             }
         }
+
+        // ---------- remote access (RemoteUi.kt)
+        RemoteCard(refresh)
 
         // ---------- scrcpy
         Card(Modifier.fillMaxWidth()) {

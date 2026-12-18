@@ -3,6 +3,7 @@
 //  1. scrcpy (USB or Wi-Fi ADB): downloads scrcpy (with adb) from GitHub and starts it with the chosen options.
 //  2. DroidLink's own transmission (Wi-Fi, or USB through adb forward): connects to the DroidLink app on the phone,
 //     shows its JPEG frames and sends touch, keys, text and the Xbox controller (XInput) back.
+//  3. Remote access (Remote.cs): the phone's ADB from anywhere through a server PC, and APK/OBB installation.
 //
 // Written for the C# 5 compiler of the .NET Framework (csc.exe, part of every Windows 10/11): no newer syntax.
 // Build: build.cmd (locally) or the GitHub workflow build-droidlink.yml.
@@ -71,7 +72,9 @@ namespace DroidLink
         {
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
             if (args.Length > 0 && args[0] == "--selftest")
-                return SelfTest.Run(args.Length > 1 ? args[1] : "selftest.txt");
+                return SelfTest.Run(args.Length > 1 ? args[1] : "selftest.txt", args.Length > 2 ? args[2] : null);
+            if (args.Length > 0 && RemoteCli.Handles(args[0]))
+                return RemoteCli.Run(args);
             // Developer check of the QR encoder: --qr <text> <mask or -1> <out.txt> [out.png]
             if (args.Length >= 4 && args[0] == "--qr")
             {
@@ -448,7 +451,7 @@ namespace DroidLink
         }
     }
 
-    enum DeviceKind { Usb, AdbWifi, AdbPaired, App }
+    enum DeviceKind { Usb, AdbWifi, AdbPaired, Remote, App }
 
     /// <summary>A phone found over ADB (USB/Wi-Fi) or a DroidLink app in the local network.</summary>
     class Device
@@ -466,6 +469,7 @@ namespace DroidLink
                 case DeviceKind.Usb: return "USB · " + Name + "  (" + Serial + ")";
                 case DeviceKind.AdbWifi: return "WLAN-ADB · " + Name + "  (" + Serial + ")";
                 case DeviceKind.AdbPaired: return "WLAN-ADB, gekoppelt · " + Name + "  (" + Serial + ", nicht verbunden)";
+                case DeviceKind.Remote: return "Fernzugriff · " + Name + "  (" + Serial + ")";
                 default: return "DroidLink-App · " + Name + "  (" + Host + ")";
             }
         }
@@ -1582,7 +1586,7 @@ namespace DroidLink
         }
     }
 
-    class MainForm : Form
+    partial class MainForm : Form
     {
         public static readonly Icon AppIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
@@ -1677,6 +1681,8 @@ namespace DroidLink
                 "Controller und Tastatur-Kürzel brauchen dort Shizuku am Handy."));
             var tabs = new DarkTabs(Theme.Card, Theme.Card);
             tabs.AddPage("WLAN-ADB", wifi);
+            tabs.AddPage("Fernzugriff", RemotePage());
+            tabs.AddPage("Installieren", InstallPage());
             tabs.AddPage("scrcpy-Optionen", options);
             root.Controls.Add(Card(tabs), 1, 0);
 
@@ -1849,7 +1855,9 @@ namespace DroidLink
                     model = model != null ? model.Substring(6).Replace('_', ' ') : serial;
                     // Wireless debugging serials look like "adb-XXXX._adb-tls-connect._tcp" or "ip:port".
                     bool wifi = serial.Contains(":") || serial.Contains("_adb-tls-connect");
-                    list.Add(new Device { Kind = wifi ? DeviceKind.AdbWifi : DeviceKind.Usb, Serial = serial, Name = model });
+                    // Remote access: the server's or this PC's local port for a phone (Remote.cs).
+                    bool remote = serial.StartsWith("127.0.0.1:478");
+                    list.Add(new Device { Kind = remote ? DeviceKind.Remote : wifi ? DeviceKind.AdbWifi : DeviceKind.Usb, Serial = serial, Name = model });
                 }
                 // Paired phones with wireless debugging on, not connected yet.
                 var m = tools.RunAdb("mdns services", 10000);
@@ -2009,7 +2017,10 @@ namespace DroidLink
             var a = new List<string> { "-s", "\"" + d.Serial + "\"", "--window-title", "\"DroidLink – " + d.Name.Replace("\"", "") + "\"" };
             string s = (string)Ui(() => size.SelectedItem);
             if (s != "Original") a.Add("--max-size=" + s);
-            a.Add("--video-bit-rate=" + ((string)Ui(() => bitrate.SelectedItem)).Split(' ')[0] + "M");
+            int mbit = int.Parse(((string)Ui(() => bitrate.SelectedItem)).Split(' ')[0]);
+            // Over the internet a high bit rate only makes the picture lag.
+            if (d.Kind == DeviceKind.Remote && mbit > 4) { mbit = 4; Log("Fernzugriff: Bitrate auf 4 Mbit/s begrenzt (Internet)."); }
+            a.Add("--video-bit-rate=" + mbit + "M");
             a.Add("--max-fps=" + Ui(() => fps.SelectedItem));
             if (!Ui(() => audio.Checked)) a.Add("--no-audio");
             if (Ui(() => controller.Checked)) a.Add("--gamepad=uhid");
@@ -2239,7 +2250,7 @@ namespace DroidLink
     /// </summary>
     static class SelfTest
     {
-        public static int Run(string outFile)
+        public static int Run(string outFile, string apk)
         {
             var report = new StringBuilder();
             bool ok = true;
@@ -2358,6 +2369,8 @@ namespace DroidLink
                       svc[1].Type.StartsWith("_adb-tls-connect"), "mDNS-Liste von adb gelesen");
                 string rnd = Mdns.RandomText(10);
                 check(rnd.Length == 10 && rnd.All(char.IsLetterOrDigit), "Zufallstext für den QR-Code: " + rnd.Length + " Zeichen");
+
+                RemoteSelfTest.Run(check, apk);
             }
             catch (Exception e)
             {

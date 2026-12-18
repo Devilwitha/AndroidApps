@@ -54,7 +54,7 @@ jobs:
           DROIDAGENT_KEY_PASSWORD: ${{ secrets.DROIDAGENT_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew testReleaseUnitTest assembleRelease --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
@@ -106,10 +106,10 @@ jobs:
           if errorlevel 1 exit /b 1
           dir Build\DroidLink.exe
 
-      - name: Selbsttest (Verbindung, Bilder, Steuerung gegen ein simuliertes Handy)
+      - name: Selbsttest (Verbindung, Bilder, Steuerung, Fernzugriff-Server gegen ein simuliertes Handy)
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "Build\DroidLink.exe" -ArgumentList "--selftest", "$env:RUNNER_TEMP\selftest.txt" -Wait -PassThru
+          $p = Start-Process -FilePath "Build\DroidLink.exe" -ArgumentList "--selftest", "$env:RUNNER_TEMP\selftest.txt", "Build\DroidLink.apk" -Wait -PassThru
           Get-Content "$env:RUNNER_TEMP\selftest.txt" -Encoding utf8
           exit $p.ExitCode
 
@@ -180,7 +180,7 @@ jobs:
             elif [ -f link-failed ]; then echo "**Status: FEHLGESCHLAGEN**"
             else echo "**Status: OK**"; fi
             echo
-            grep -E '^(OK|FEHLER|Testfeld|Fokus)' ci-out-link/status.txt 2>/dev/null
+            grep -E '^(OK|FEHLER|HINWEIS|Testfeld|Fokus)' ci-out-link/status.txt 2>/dev/null
           } > $D/RESULT.md
           cat $D/RESULT.md
 
@@ -234,5 +234,6 @@ jobs:
           body: |
             **DroidLink.apk** aufs Handy, **DroidLink.exe** auf den Windows-PC (läuft ohne Installation; SmartScreen: „Weitere Informationen“ → „Trotzdem ausführen“).
             In DroidLink.exe „Suchen“, dann „Mit scrcpy verbinden“ (USB/WLAN-ADB) oder „Mit DroidLink verbinden“ (Übertragung aus der App).
+            **Fernzugriff (unterwegs):** Server mit `DroidLink.exe --hub` (oder Reiter „Fernzugriff“), in der App „ADB über TCP einschalten“ und die Server-Adresse eintragen. APK + OBB im Reiter „Installieren“.
 
             Branch `${{ github.ref_name }}` · Commit ${{ github.sha }} · App im Emulator getestet, EXE-Selbsttest bestanden.
