@@ -166,6 +166,148 @@ else
 fi
 shot 6-in-der-app-gestoppt
 
+# ---------------------------------------------------------------- remote access ("Fernzugriff")
+# A stand-in for DroidLink.exe --hub (ci/hub-standin.py) runs on the CI machine, 10.0.2.2 from inside the emulator.
+# The emulator's adbd does not listen on TCP even after "adb tcpip" (it uses a qemu pipe), so "adb reverse" puts the
+# real adbd on 127.0.0.1:5555 inside the emulator: real adb then runs through the whole tunnel (hub → app → adbd).
+log "--- Fernzugriff ---"
+# Centre of the element whose text is exactly $1.
+centre_exact() {
+  local b
+  b=$(grep -o "text=\"$1\"[^>]*bounds=\"\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\"" "$OUT/ui.xml" | head -n1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+')
+  [ -n "$b" ] || return 1
+  set -- $b
+  echo "$(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))"
+}
+# Scrolls down until a text is on screen (dump in ui.xml).
+seek() {
+  for i in 1 2 3 4 5 6 7; do
+    dump
+    grep -q "$1" "$OUT/ui.xml" && return 0
+    A shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 300
+    sleep 1
+  done
+  return 1
+}
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$OUT/hub-key.pem" -out "$OUT/hub-cert.pem" -days 2 -subj "/CN=DroidLink Test" > /dev/null 2>&1
+rm -f "$OUT/approve" "$OUT/ask" "$OUT/hub-code.txt" "$OUT/hub-answer.txt"
+python3 "$GITHUB_WORKSPACE/DroidLink/android/ci/hub-standin.py" "$OUT" > "$OUT/hub-stdout.txt" 2>&1 &
+HUB_PID=$!
+sleep 1
+A reverse tcp:5555 tcp:5555 > /dev/null 2>&1 || log "HINWEIS: adb reverse tcp:5555 fehlgeschlagen"
+A shell am start -W -n "$PKG/.MainActivity" --es remote_server 10.0.2.2:47800 --ez remote_enable true > /dev/null
+for i in $(seq 1 40); do [ -s "$OUT/hub-code.txt" ] && break; sleep 1; done
+CODE=$(cat "$OUT/hub-code.txt" 2>/dev/null)
+if [ -n "$CODE" ]; then log "OK: App meldet sich beim Server, Code $CODE"; else fail "App meldet sich nicht beim Server: $(tail -n3 "$OUT/hub.log" 2>/dev/null)"; fi
+if [ -n "$CODE" ] && seek "$CODE"; then log "OK: App zeigt denselben Freigabe-Code"; else fail "App zeigt den Code ${CODE:-?} nicht"; fi
+shot 7-fernzugriff-code
+touch "$OUT/approve"
+for i in $(seq 1 20); do grep -q ONLINE "$OUT/hub.log" 2>/dev/null && break; sleep 1; done
+sleep 2
+if seek "Verbunden mit 10.0.2.2"; then log "OK: App zeigt „Verbunden“ nach der Freigabe"; else fail "App zeigt die Verbindung nicht"; fi
+if grep -q 'ADB über TCP ist an' "$OUT/ui.xml"; then log "OK: App sieht ADB über TCP (Port 5555)"; else fail "App sieht Port 5555 nicht"; fi
+shot 8-fernzugriff-verbunden
+
+R=127.0.0.1:47811
+A connect $R > "$OUT/remote-connect.txt" 2>&1
+sleep 3
+MODEL=$(TT=40 A -s $R shell getprop ro.product.model 2>&1 | tr -d '\r')
+REAL=$(A shell getprop ro.product.model | tr -d '\r')
+if [ -n "$REAL" ] && [ "$MODEL" = "$REAL" ]; then log "OK: adb über den Fernzugriff ($R): $MODEL"; else fail "adb über den Fernzugriff: '$MODEL' statt '$REAL' ($(cat "$OUT/remote-connect.txt"))"; fi
+if TT=300 A -s $R install -r -g "$GITHUB_WORKSPACE/Build/DroidPlay.apk" > "$OUT/remote-install.txt" 2>&1 && grep -q Success "$OUT/remote-install.txt"; then
+  log "OK: APK über den Fernzugriff installiert (DroidPlay.apk, $(( $(stat -c %s "$GITHUB_WORKSPACE/Build/DroidPlay.apk") / 1048576 )) MB)"
+else
+  fail "APK über den Fernzugriff: $(tail -n2 "$OUT/remote-install.txt")"
+fi
+# OBB the way the installers (DroidLink.exe, Unreal) do it.
+OBB=main.7.com.bollshii.test.obb
+OBB_DIR=/sdcard/Android/obb/com.bollshii.test
+head -c 31457280 /dev/urandom > "$OUT/$OBB"
+A -s $R shell mkdir -p $OBB_DIR > /dev/null 2>&1
+start=$(date +%s)
+TT=600 A -s $R push "$OUT/$OBB" $OBB_DIR/$OBB > "$OUT/remote-push.txt" 2>&1
+secs=$(( $(date +%s) - start ))
+SIZE=$(A shell stat -c %s $OBB_DIR/$OBB 2>/dev/null | tr -d '\r')
+if [ "$SIZE" = "31457280" ]; then log "OK: OBB (30 MB) über den Fernzugriff kopiert (${secs} s)"; else fail "OBB über den Fernzugriff: Größe '$SIZE' ($(tail -n1 "$OUT/remote-push.txt"))"; fi
+A shell rm -rf $OBB_DIR > /dev/null 2>&1
+rm -f "$OUT/$OBB"
+
+# A PC asks for access: the app shows it, "Erlauben" goes back to the server.
+touch "$OUT/ask"
+sleep 3
+if seek "CI-PC"; then
+  log "OK: Anfrage eines PCs erscheint in der App"
+  shot 9-pc-anfrage
+  if xy=$(centre_exact "Erlauben"); then A shell input tap $xy; fi
+  for i in $(seq 1 10); do [ -s "$OUT/hub-answer.txt" ] && break; sleep 1; done
+  if grep -q "ALLOW abababab" "$OUT/hub-answer.txt" 2>/dev/null; then log "OK: „Erlauben“ geht an den Server"; else fail "Antwort auf die Anfrage: $(cat "$OUT/hub-answer.txt" 2>/dev/null)"; fi
+else
+  fail "Anfrage des PCs erscheint nicht in der App"
+fi
+
+# libadb in the release build: the app confirms its own key over ADB over TCP ("Für Neustarts vorbereiten").
+if seek "Für Neustarts vorbereiten"; then
+  xy=$(centre "Für Neustarts vorbereiten") && A shell input tap $xy
+  for i in $(seq 1 25); do
+    sleep 2
+    dump
+    grep -q "Bestätigt" "$OUT/ui.xml" && break
+    # Android may ask "Allow USB debugging?" for the app's key.
+    for t in "Always allow from this computer" "Immer von diesem Computer zulassen"; do xy=$(centre_exact "$t") && A shell input tap $xy; done
+    for t in "Allow" "Zulassen"; do xy=$(centre_exact "$t") && { A shell input tap $xy; shot 10-adb-zulassen; }; done
+  done
+  seek "Bestätigt" > /dev/null
+  if grep -q "Bestätigt" "$OUT/ui.xml"; then log "OK: App-Schlüssel beim eigenen adbd bestätigt (libadb)"; else fail "Schlüssel bestätigen: $(grep -o 'text="[^"]*\(Nicht\|Fehler\|fehl\|Exception\)[^"]*"' "$OUT/ui.xml" | head -n2)"; fi
+  shot 11-schluessel
+else
+  fail "Knopf „Für Neustarts vorbereiten“ fehlt"
+fi
+
+# Network change: the app reconnects by itself (server drops the control connection: stand-in restart).
+kill $HUB_PID 2>/dev/null; sleep 2
+python3 "$GITHUB_WORKSPACE/DroidLink/android/ci/hub-standin.py" "$OUT" >> "$OUT/hub-stdout.txt" 2>&1 &
+HUB_PID=$!
+for i in $(seq 1 90); do [ "$(grep -c ONLINE "$OUT/hub.log")" -ge 2 ] && break; sleep 1; done
+if [ "$(grep -c ONLINE "$OUT/hub.log")" -ge 2 ]; then log "OK: App verbindet sich nach Abbruch selbst wieder"; else fail "App verbindet sich nach Abbruch nicht wieder"; fi
+
+# Optional: pairing with the emulator's wireless debugging (the PC-less setup). Depends on the emulator's Wi-Fi,
+# so only a note if it does not work. In the emulator port 5555 stays closed afterwards (qemu pipe).
+A reverse --remove tcp:5555 > /dev/null 2>&1
+A shell settings put global adb_wifi_enabled 1
+sleep 3
+dump
+for t in "Allow" "Zulassen"; do xy=$(centre_exact "$t") && A shell input tap $xy; done
+A shell am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS > /dev/null 2>&1
+sleep 3
+PCODE=""
+if seek "Wireless debugging"; then
+  xy=$(centre_exact "Wireless debugging") && A shell input tap $xy
+  sleep 3
+  dump
+  if xy=$(centre "Pair device with pairing code"); then
+    A shell input tap $xy
+    sleep 4
+    dump
+    shot 12-kopplungscode
+    PCODE=$(grep -o 'text="[0-9]\{6\}"' "$OUT/ui.xml" | head -n1 | grep -o '[0-9]\{6\}')
+  fi
+fi
+if [ -n "$PCODE" ]; then
+  A shell am broadcast -n "$PKG/.ShellPairReceiver" --es code "$PCODE" > /dev/null
+  sleep 30
+  TT=60 A wait-for-device
+  A shell dumpsys notification --noredact > "$OUT/notifications.txt" 2>/dev/null
+  NOTE=$(grep -A2 'DroidLink: \(ADB über TCP\|Koppeln\)' "$OUT/notifications.txt" | grep -o 'android.text=String ([^)]*)' | head -n1)
+  if grep -q "DroidLink: ADB über TCP ist an" "$OUT/notifications.txt" || echo "$NOTE" | grep -q "nicht eingeschaltet"; then
+    log "OK: Koppeln mit dem Drahtlosen Debugging und TLS-Verbindung zum eigenen adbd ($NOTE)"
+  else
+    log "HINWEIS: Koppeln im Emulator: ${NOTE:-keine Meldung} (kein Fehler des Tests)"
+  fi
+else
+  log "HINWEIS: Kopplungsdialog im Emulator nicht erreicht (WLAN des Emulators?) – Koppeln nicht getestet"
+fi
+kill $HUB_PID 2>/dev/null
+
 A logcat -d -s DroidLink:* > "$OUT/logcat.txt" 2>/dev/null
 A logcat -d -b crash > "$OUT/crash.log" 2>/dev/null || true
 touch "$OUT/done"

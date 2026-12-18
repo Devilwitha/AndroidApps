@@ -23,6 +23,8 @@ android {
         // Stored reversed + Base64 so it is not a plain token string in the APK.
         val updateToken = System.getenv("UPDATE_TOKEN").orEmpty().trim()
         resValue("string", "update_token_enc", Base64.getEncoder().encodeToString(updateToken.reversed().toByteArray()))
+        // Native parts of Conscrypt (TLS for the own adbd): phones (64 and 32 bit) and the x86_64 emulator of the CI test.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     // Release signing: locally from <repo>/keystore.properties (not in git), in CI from environment
@@ -96,4 +98,12 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    // Remote access: the app connects to the phone's own adbd (pairing with wireless debugging, "adb tcpip").
+    // libadb-android (GPL-3.0-or-later OR Apache-2.0, used under Apache-2.0); it brings spake2-android (LGPL-3.0)
+    // and BouncyCastle. Conscrypt (Apache-2.0) provides TLS 1.3 and the exported keying material for the pairing.
+    implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
+    implementation("org.conscrypt:conscrypt-android:2.5.3")
+
+    testImplementation("junit:junit:4.13.2")
 }
