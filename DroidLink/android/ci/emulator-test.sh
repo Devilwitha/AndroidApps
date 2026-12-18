@@ -168,8 +168,8 @@ shot 6-in-der-app-gestoppt
 
 # ---------------------------------------------------------------- remote access ("Fernzugriff")
 # A stand-in for DroidLink.exe --hub (ci/hub-standin.py) runs on the CI machine, 10.0.2.2 from inside the emulator.
-# The emulator's adbd does not listen on TCP even after "adb tcpip" (it uses a qemu pipe), so "adb reverse" puts the
-# real adbd on 127.0.0.1:5555 inside the emulator: real adb then runs through the whole tunnel (hub → app → adbd).
+# The emulator's adbd already listens on 127.0.0.1:5555 (like a phone after "adb tcpip 5555"); if not, "adb reverse"
+# puts it there. Real adb then runs through the whole tunnel (hub → app → adbd).
 log "--- Fernzugriff ---"
 # Centre of the element whose text is exactly $1.
 centre_exact() {
@@ -179,9 +179,11 @@ centre_exact() {
   set -- $b
   echo "$(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))"
 }
-# Scrolls down until a text is on screen (dump in ui.xml).
+# Scrolls to the top, then down until a text is on screen (dump in ui.xml).
 seek() {
-  for i in 1 2 3 4 5 6 7; do
+  for i in 1 2 3 4 5 6 7 8; do A shell input swipe $((W/2)) $((H/4)) $((W/2)) $((H*3/4)) 150; done
+  sleep 1
+  for i in 1 2 3 4 5 6 7 8 9 10; do
     dump
     grep -q "$1" "$OUT/ui.xml" && return 0
     A shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 300
@@ -194,7 +196,11 @@ rm -f "$OUT/approve" "$OUT/ask" "$OUT/hub-code.txt" "$OUT/hub-answer.txt"
 python3 "$GITHUB_WORKSPACE/DroidLink/android/ci/hub-standin.py" "$OUT" > "$OUT/hub-stdout.txt" 2>&1 &
 HUB_PID=$!
 sleep 1
-A reverse tcp:5555 tcp:5555 > /dev/null 2>&1 || log "HINWEIS: adb reverse tcp:5555 fehlgeschlagen"
+if A shell "cat /proc/net/tcp /proc/net/tcp6" | grep -qi ':15B3 [0-9A-F:]* 0A'; then
+  log "adbd im Emulator lauscht schon auf Port 5555"
+else
+  A reverse tcp:5555 tcp:5555 > /dev/null 2>&1 && log "Port 5555 im Emulator per adb reverse" || log "HINWEIS: Port 5555 im Emulator nicht verfügbar"
+fi
 A shell am start -W -n "$PKG/.MainActivity" --es remote_server 10.0.2.2:47800 --ez remote_enable true > /dev/null
 for i in $(seq 1 40); do [ -s "$OUT/hub-code.txt" ] && break; sleep 1; done
 CODE=$(cat "$OUT/hub-code.txt" 2>/dev/null)
@@ -204,8 +210,8 @@ shot 7-fernzugriff-code
 touch "$OUT/approve"
 for i in $(seq 1 20); do grep -q ONLINE "$OUT/hub.log" 2>/dev/null && break; sleep 1; done
 sleep 2
-if seek "Verbunden mit 10.0.2.2"; then log "OK: App zeigt „Verbunden“ nach der Freigabe"; else fail "App zeigt die Verbindung nicht"; fi
-if grep -q 'ADB über TCP ist an' "$OUT/ui.xml"; then log "OK: App sieht ADB über TCP (Port 5555)"; else fail "App sieht Port 5555 nicht"; fi
+if seek "Verbunden mit 10.0.2.2"; then log "OK: App zeigt „Verbunden“ nach der Freigabe (Schalter und Adresse vom Intent übernommen)"; else fail "App zeigt die Verbindung nicht"; fi
+if seek 'ADB über TCP ist an'; then log "OK: App sieht ADB über TCP (Port 5555)"; else fail "App sieht Port 5555 nicht"; fi
 shot 8-fernzugriff-verbunden
 
 R=127.0.0.1:47811
@@ -277,10 +283,12 @@ A shell settings put global adb_wifi_enabled 1
 sleep 3
 dump
 for t in "Allow" "Zulassen"; do xy=$(centre_exact "$t") && A shell input tap $xy; done
-A shell am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS > /dev/null 2>&1
-sleep 3
+# Developer options, scrolled to "Wireless debugging" (as the app's button does).
+A shell am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS --es :settings:fragment_args_key toggle_adb_wireless > /dev/null 2>&1
+sleep 4
+dump
 PCODE=""
-if seek "Wireless debugging"; then
+if grep -q 'text="Wireless debugging"' "$OUT/ui.xml" || seek "Wireless debugging"; then
   xy=$(centre_exact "Wireless debugging") && A shell input tap $xy
   sleep 3
   dump

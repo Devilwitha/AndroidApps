@@ -38,6 +38,8 @@ object Remote {
     var adbTcp by mutableStateOf(false)
     var sessions by mutableIntStateOf(0)
     var keyChanged by mutableStateOf(false)
+    /** Counts changes of address and on/off, so the UI also shows settings that came by intent while it was open. */
+    var settingsVersion by mutableIntStateOf(0)
     /** PCs that ask for access (also shown as notifications). Only changed on the main thread. */
     val asks = mutableStateListOf<Ask>()
 
@@ -70,9 +72,13 @@ object Remote {
         if (server != server(ctx)) e.putString("pin", "")
         if (pin != null) e.putString("pin", pin)
         e.putString("server", server).apply()
+        settingsVersion++
     }
 
-    fun setEnabled(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("enabled", on).apply()
+    fun setEnabled(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean("enabled", on).apply()
+        settingsVersion++
+    }
     fun setPin(ctx: Context, fp: String) = prefs(ctx).edit().putString("pin", fp).apply()
     fun setTrusted(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("adbTrusted", on).apply()
 

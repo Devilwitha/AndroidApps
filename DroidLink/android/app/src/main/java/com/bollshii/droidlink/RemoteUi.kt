@@ -53,8 +53,8 @@ import kotlinx.coroutines.withContext
 fun RemoteCard(refresh: Int) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var server by remember { mutableStateOf(Remote.server(ctx)) }
-    var enabled by remember { mutableStateOf(Remote.enabled(ctx)) }
+    var server by remember(Remote.settingsVersion) { mutableStateOf(Remote.server(ctx)) }
+    var enabled by remember(Remote.settingsVersion) { mutableStateOf(Remote.enabled(ctx)) }
     var pairCode by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
