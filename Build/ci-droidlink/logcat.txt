@@ -1,15 +1,13 @@
 --------- beginning of main
-12-18 22:40:53.907  3008  3008 I DroidLink: Aufnahme 576x1280
-12-18 22:41:05.448  3008  4086 I DroidLink: Verbunden: USB (adb)
-12-18 22:41:13.605  3008  4086 I DroidLink: Getrennt: USB (adb)
-12-18 22:41:35.146  3008  4933 I DroidLink: Verbunden: USB (adb)
-12-18 22:41:37.328  3008  4933 I DroidLink: Getrennt: USB (adb)
-12-18 22:41:41.315  3008  5007 I DroidLink: Verbunden: USB (adb)
-12-18 22:41:41.315  3008  5007 I DroidLink: Übertragung vom PC aus gestoppt
-12-18 22:41:41.321  3008  5007 I DroidLink: Getrennt: USB (adb)
-12-18 22:41:41.323  3008  3280 I DroidLink: Aufnahme vom System beendet
-12-18 22:41:52.255  3008  3008 I DroidLink: Aufnahme 576x1280
-12-18 22:43:23.364  3008  5519 I DroidLink: Fernzugriff: Der Server hat die Verbindung beendet.
-12-18 22:43:23.371  3008  5519 I DroidLink: Fernzugriff: failed to connect to /10.0.2.2 (port 47800) from /10.0.2.16 (port 59326) after 15000ms: isConnected failed: ECONNREFUSED (Connection refused)
-12-18 22:43:25.379  3008  5519 I DroidLink: Fernzugriff: failed to connect to /10.0.2.2 (port 47800) from /10.0.2.16 (port 59328) after 15000ms: isConnected failed: ECONNREFUSED (Connection refused)
-12-18 22:44:03.209  3008  5519 I DroidLink: Fernzugriff: Der Server hat die Verbindung beendet.
+12-18 22:51:11.302  3450  3450 I DroidLink: Aufnahme 576x1280
+12-18 22:51:20.039  3450  4350 I DroidLink: Verbunden: USB (adb)
+12-18 22:51:28.158  3450  4350 I DroidLink: Getrennt: USB (adb)
+12-18 22:51:31.847  3450  4757 I DroidLink: Verbunden: USB (adb)
+12-18 22:51:33.900  3450  4757 I DroidLink: Getrennt: USB (adb)
+12-18 22:51:37.121  3450  4907 I DroidLink: Verbunden: USB (adb)
+12-18 22:51:37.130  3450  4907 I DroidLink: Übertragung vom PC aus gestoppt
+12-18 22:51:37.138  3450  4907 I DroidLink: Getrennt: USB (adb)
+12-18 22:51:46.031  3450  3450 I DroidLink: Aufnahme 576x1280
+12-18 22:53:00.781  3450  5751 I DroidLink: Fernzugriff: Der Server hat die Verbindung beendet.
+12-18 22:53:00.811  3450  5751 I DroidLink: Fernzugriff: failed to connect to /10.0.2.2 (port 47800) from /10.0.2.16 (port 54140) after 15000ms: isConnected failed: ECONNREFUSED (Connection refused)
+12-18 22:53:52.319  3450  5751 I DroidLink: Fernzugriff: Der Server hat die Verbindung beendet.
