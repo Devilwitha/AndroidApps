@@ -1,16 +1,30 @@
 OK: Übertragung läuft (PIN angezeigt)
 Testfeld bei: 540 1675 (Bildschirm 1080x2400)
 Antwort: OK 576 1280 sdk_gphone64_x86_64
-BILDER 88 in 6.1 s, erstes 84985 Bytes
+BILDER 66 in 6.1 s, erstes 79250 Bytes
 TIPPEN gesendet 32798 45757
 OK
-OK: Bilder empfangen (BILDER 88)
+OK: Bilder empfangen (BILDER 66)
 OK: Antippen vom PC ist angekommen (Bedienungshilfe)
 Fokus nach Home:   mCurrentFocus=null
 OK: Home vom PC ist angekommen
 Antwort: OK 576 1280 sdk_gphone64_x86_64
-STOPP: Handy hat nach 0.1 s aufgelegt
+STOPP: Handy hat nach 0.0 s aufgelegt
 OK: Stopp vom PC beendet die Übertragung
 OK: App zeigt „vom PC aus gestoppt“
 OK: Übertragung in der App wieder gestartet
 OK: Stopp-Knopf in der App beendet die Übertragung
+--- Fernzugriff ---
+HINWEIS: adb reverse tcp:5555 fehlgeschlagen
+OK: App meldet sich beim Server, Code N69-7FS
+OK: App zeigt denselben Freigabe-Code
+FEHLER: App zeigt die Verbindung nicht
+FEHLER: App sieht Port 5555 nicht
+OK: adb über den Fernzugriff (127.0.0.1:47811): sdk_gphone64_x86_64
+OK: APK über den Fernzugriff installiert (DroidPlay.apk, 4 MB)
+OK: OBB (30 MB) über den Fernzugriff kopiert (3 s)
+OK: Anfrage eines PCs erscheint in der App
+OK: „Erlauben“ geht an den Server
+FEHLER: Knopf „Für Neustarts vorbereiten“ fehlt
+OK: App verbindet sich nach Abbruch selbst wieder
+HINWEIS: Kopplungsdialog im Emulator nicht erreicht (WLAN des Emulators?) – Koppeln nicht getestet

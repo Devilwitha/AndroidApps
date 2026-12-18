@@ -1,12 +1,15 @@
 --------- beginning of main
-12-08 17:23:43.409  3339  3339 I DroidLink: Aufnahme 576x1280
-12-08 17:23:52.735  3339  4575 I DroidLink: Verbunden: USB (adb)
-12-08 17:24:00.885  3339  4575 I DroidLink: Getrennt: USB (adb)
-12-08 17:24:04.239  3339  4870 I DroidLink: Verbunden: USB (adb)
-12-08 17:24:06.261  3339  4870 I DroidLink: Getrennt: USB (adb)
-12-08 17:24:10.189  3339  5070 I DroidLink: Verbunden: USB (adb)
-12-08 17:24:10.200  3339  5070 I DroidLink: Übertragung vom PC aus gestoppt
-12-08 17:24:10.246  3339  5070 I DroidLink: Getrennt: USB (adb)
-12-08 17:24:10.273  3339  3563 I DroidLink: Aufnahme vom System beendet
-12-08 17:24:19.315  3339  3339 I DroidLink: Aufnahme 576x1280
-12-08 17:24:26.652  3339  5523 I DroidLink: Aufnahme vom System beendet
+12-18 22:40:53.907  3008  3008 I DroidLink: Aufnahme 576x1280
+12-18 22:41:05.448  3008  4086 I DroidLink: Verbunden: USB (adb)
+12-18 22:41:13.605  3008  4086 I DroidLink: Getrennt: USB (adb)
+12-18 22:41:35.146  3008  4933 I DroidLink: Verbunden: USB (adb)
+12-18 22:41:37.328  3008  4933 I DroidLink: Getrennt: USB (adb)
+12-18 22:41:41.315  3008  5007 I DroidLink: Verbunden: USB (adb)
+12-18 22:41:41.315  3008  5007 I DroidLink: Übertragung vom PC aus gestoppt
+12-18 22:41:41.321  3008  5007 I DroidLink: Getrennt: USB (adb)
+12-18 22:41:41.323  3008  3280 I DroidLink: Aufnahme vom System beendet
+12-18 22:41:52.255  3008  3008 I DroidLink: Aufnahme 576x1280
+12-18 22:43:23.364  3008  5519 I DroidLink: Fernzugriff: Der Server hat die Verbindung beendet.
+12-18 22:43:23.371  3008  5519 I DroidLink: Fernzugriff: failed to connect to /10.0.2.2 (port 47800) from /10.0.2.16 (port 59326) after 15000ms: isConnected failed: ECONNREFUSED (Connection refused)
+12-18 22:43:25.379  3008  5519 I DroidLink: Fernzugriff: failed to connect to /10.0.2.2 (port 47800) from /10.0.2.16 (port 59328) after 15000ms: isConnected failed: ECONNREFUSED (Connection refused)
+12-18 22:44:03.209  3008  5519 I DroidLink: Fernzugriff: Der Server hat die Verbindung beendet.
