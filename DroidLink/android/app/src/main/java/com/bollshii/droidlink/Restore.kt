@@ -45,16 +45,13 @@ object Restore {
     const val TO_USER = "OVERRIDE_ANY_ORIENTATION_TO_USER"
 
     /**
-     * Shizuku's own starter (libshizuku.so in its app folder, as from `adb shell`; start.sh for old versions), in a session
-     * of its own and with its output in a file: the server it starts must not end with this ADB shell.
+     * Shizuku's own starter (libshizuku.so in its app folder; start.sh for old versions), in the foreground as from
+     * `adb shell`: it moves itself out of the ADB session's cgroup and starts the server, then ends.
      */
-    const val SHIZUKU_LOG = "/data/local/tmp/droidlink-shizuku.txt"
     private const val START_SHIZUKU =
         "p=\$(pm path $SHIZUKU | grep base.apk | head -n 1); d=\${p#package:}; d=\${d%/base.apk}; s=; " +
             "for f in \"\$d/lib/arm64/libshizuku.so\" \"\$d\"/lib/*/libshizuku.so; do [ -f \"\$f\" ] && { s=\$f; break; }; done; " +
-            "if [ -n \"\$s\" ]; then set -- \"\$s\"; else set -- sh /sdcard/Android/data/$SHIZUKU/start.sh; fi; " +
-            "rm -f $SHIZUKU_LOG; if command -v setsid > /dev/null; then setsid \"\$@\" < /dev/null > $SHIZUKU_LOG 2>&1 & " +
-            "else nohup \"\$@\" < /dev/null > $SHIZUKU_LOG 2>&1 & fi; echo \"\$1\""
+            "if [ -n \"\$s\" ]; then echo \"start: \$s\"; \"\$s\"; else sh /sdcard/Android/data/$SHIZUKU/start.sh; fi < /dev/null 2>&1"
 
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
@@ -238,21 +235,26 @@ object Restore {
                 return
             }
             set("shizuku", "Shizuku", State.RUN, "wird gestartet …")
-            val starter = sh.run(START_SHIZUKU)
-            Log.i(TAG, "Shizuku-Start: $starter")
-            repeat(50) {
-                if (shizukuRunning()) {
-                    shizukuOk = true
-                    shizukuStarted = true
-                    Log.i(TAG, "Shizuku: " + sh.run("cat $SHIZUKU_LOG"))
-                    main.post { runCatching { ShizukuInput.bind() } } // DroidLink's own input over Shizuku
-                    set("shizuku", "Shizuku", State.FIXED, "gestartet (mit ${starter.substringAfterLast('/').ifBlank { "libshizuku.so" }})")
-                    return
+            var out = ""
+            for (attempt in 1..2) {
+                // A second try if the server does not stay up (its starter first ends an old server itself).
+                out = sh.run(START_SHIZUKU, 40000)
+                Log.i(TAG, "Shizuku-Start $attempt: $out")
+                var seen = 0
+                repeat(40) {
+                    // Up only when it is still there a moment later.
+                    seen = if (shizukuRunning()) seen + 1 else 0
+                    if (seen >= 3) {
+                        shizukuOk = true
+                        shizukuStarted = true
+                        main.post { runCatching { ShizukuInput.bind() } } // DroidLink's own input over Shizuku
+                        val with = if (out.contains("libshizuku.so")) "libshizuku.so" else "start.sh"
+                        set("shizuku", "Shizuku", State.FIXED, "gestartet (mit $with" + if (attempt > 1) ", im zweiten Versuch)" else ")")
+                        return
+                    }
+                    Thread.sleep(700)
                 }
-                Thread.sleep(500)
             }
-            val out = sh.run("cat $SHIZUKU_LOG")
-            Log.i(TAG, "Shizuku: $out")
             set("shizuku", "Shizuku", State.FAIL, "startet nicht: " + out.lines().filter { it.isNotBlank() }.takeLast(3).joinToString(" · ").ifBlank { "keine Ausgabe" })
         }
 
