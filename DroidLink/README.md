@@ -65,6 +65,20 @@ DroidLink.exe --install -s 127.0.0.1:47811 --launch Spiel.apk main.12.com.firma.
 - ADB selbst fragt zusätzlich nach („USB-Debugging zulassen?“).
 - Port 5555 ist am Handy in jedem Netz offen. Fremde Geräte bekommen ohne „Zulassen“ am Handy aber keinen Zugriff. Wer das nicht will, schaltet den Fernzugriff aus und startet das Handy neu.
 
+## Nach dem Neustart
+
+Ein Neustart des Handys setzt einiges zurück. Die Karte **„Nach dem Neustart“** ganz oben in der App prüft das bei jedem Öffnen und stellt es wieder ein. Mit „Jetzt prüfen“ geht es auch von Hand. Dafür nutzt sie die eigene ADB-Verbindung der App: Das Drahtlose Debugging muss an bleiben, ein WLAN ist nötig, und DroidLink muss einmal gekoppelt sein (siehe Fernzugriff). Neu koppeln ist nach einem Neustart nicht nötig, die App findet den neuen Port des Drahtlosen Debuggings selbst.
+
+| Punkt | Was die App macht |
+|---|---|
+| ADB-Verbindung | Verbindet sich mit dem Drahtlosen Debugging (neuer Port per mDNS) und schaltet **ADB über TCP auf Port 5555** wieder ein. Danach geht `adb connect 127.0.0.1:5555` wieder, auch mobil. |
+| The Division | Setzt `OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE` und `OVERRIDE_ANY_ORIENTATION`, falls sie fehlen. `OVERRIDE_ANY_ORIENTATION_TO_USER` bleibt aus. Das geht mit `am compat … --no-kill`: Ein laufendes Spiel wird nicht beendet, die Änderung gilt dann ab dem nächsten Start. Das Spiel wird am Namen erkannt („division“). |
+| Shizuku | Startet Shizuku mit seinem eigenen Startprogramm (`libshizuku.so`), wenn es nicht läuft. |
+| Duo Fold Live | Erlaubt wieder „Über anderen Apps anzeigen“ und die Benachrichtigungen, falls nötig. Meldet die App nicht „Live hinge control active“, weil sie auf Shizuku wartet oder nicht läuft, beendet DroidLink sie und öffnet sie neu. Danach trägt es die Bedienungshilfe wieder ein (ein beendeter Dienst kann rausfliegen) und kehrt zu DroidLink zurück. Die Shizuku-Berechtigung wird nur geprüft. |
+| DroidIsland | Trägt die Bedienungshilfe wieder ein, falls sie fehlt oder abgestürzt ist. |
+
+Nicht installierte Apps werden übersprungen. Andere Bedienungshilfen bleiben unverändert.
+
 ## Steuerung im DroidLink-Fenster
 
 - Linke Maustaste: tippen und wischen. Rechtsklick: Zurück. Mittelklick: Home. Mausrad: scrollen.
@@ -89,6 +103,7 @@ DroidLink.exe --install -s 127.0.0.1:47811 --launch Spiel.apk main.12.com.firma.
   - Das Protokoll steht oben in `windows/Remote.cs` (Server `Hub`, PC-Seite `RemoteClient`, `ApkInstaller`). In der App sind es `Remote.kt`, `RemoteService.kt` und `SelfAdb.kt`.
   - Die App verbindet sich über [libadb-android](https://github.com/MuntashirAkon/libadb-android) (Apache-2.0) mit dem eigenen adbd. Es koppelt per SPAKE2 (spake2-android, LGPL-3.0) und nutzt TLS 1.3 über [Conscrypt](https://github.com/google/conscrypt) (Apache-2.0). Danach sendet die App `tcpip:5555`.
   - Server-Daten liegen in `%LOCALAPPDATA%\DroidLink\hub.txt`, das Protokoll in `hub.log`.
+- **Nach dem Neustart:** `Restore.kt` (Prüfungen als Shell-Benutzer über `SelfAdb.withShell`) und `RestoreUi.kt`. Die Shell-Ausgaben (`dumpsys platform_compat`, `dumpsys notification --noredact`, `enabled_accessibility_services`) werten Unit-Tests aus (`RestoreTest.kt`).
 - **Tests:**
   - App: Ein Android-Emulator startet die Übertragung. Ein Python-Programm spielt den PC: Es empfängt Bilder, tippt auf das Testfeld der App (Bedienungshilfe) und drückt Home. Danach stoppt es die Übertragung vom PC aus. Der Test startet sie in der App neu und stoppt sie mit dem roten Knopf.
   - EXE: `DroidLink.exe --selftest` prüft gegen ein simuliertes Handy die Verbindung, die Bilder und alle Steuer-Nachrichten Byte für Byte, auch den Stopp. Außerdem prüft es den Fernzugriff-Server:
@@ -98,6 +113,7 @@ DroidLink.exe --install -s 127.0.0.1:47811 --launch Spiel.apk main.12.com.firma.
   - Fernzugriff im Emulator: Ein Python-Ersatz des Servers (`android/ci/hub-standin.py`) gibt die App mit ihrem Code frei. Danach laufen echtes `adb shell`, die Installation einer APK und eine 30-MB-OBB durch den Tunnel.
     - Außerdem prüft der Test die Anfrage eines PCs („Erlauben“), das Bestätigen des App-Schlüssels (libadb) und das Wiederverbinden.
     - Da adbd im Emulator nicht über TCP lauscht, ersetzt dort `adb reverse` den Port 5555.
+  - Nach dem Neustart im Emulator: Der Test setzt zurück, was ein Neustart zurücksetzt. DroidPlay vertritt dabei The Division, Shizuku (aus seinem GitHub-Release), Duo Fold Live und DroidIsland sind echt. Danach prüft er, ob die App alles wieder eingestellt hat: Ausrichtung, Shizuku-Start, Neustart von Duo Fold Live, Overlay, Benachrichtigungen und Bedienungshilfen.
 
 ## Bauen
 

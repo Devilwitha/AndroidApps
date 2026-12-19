@@ -153,36 +153,8 @@ object SelfAdb {
     @Synchronized
     fun enableTcp(ctx: Context): String {
         if (Remote.adbTcpOpen()) return "ADB über TCP ist schon an."
-        val cr = ctx.contentResolver
-        if (canWriteSecure(ctx)) {
-            runCatching { if (Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0) != 1) Settings.Global.putInt(cr, Settings.Global.ADB_ENABLED, 1) }
-            if (!wifiDebugOn(ctx) && onWifi(ctx)) {
-                runCatching { Settings.Global.putInt(cr, "adb_wifi_enabled", 1) }
-                repeat(12) { if (!wifiDebugOn(ctx)) Thread.sleep(500) }
-                Thread.sleep(1500) // adbd needs a moment to offer the service
-            }
-        }
-        if (!wifiDebugOn(ctx)) {
-            throw IOException(
-                if (!onWifi(ctx)) "Kein WLAN: ADB über TCP lässt sich nur im WLAN einschalten (danach geht es auch mobil)."
-                else "Drahtloses Debugging ist aus – in den Entwickleroptionen einschalten (bei einem neuen WLAN „Zulassen“ tippen)."
-            )
-        }
         val m = manager(ctx)
-        runCatching { m.disconnect() }
-        m.isThrowOnUnauthorised = true
-        try {
-            if (!m.connectTls(ctx, 20000)) throw IOException("Keine Verbindung zum eigenen ADB.")
-        } catch (e: AdbPairingRequiredException) {
-            Remote.setTrusted(ctx, false)
-            throw NeedsPairing()
-        } catch (e: AdbAuthenticationFailedException) {
-            Remote.setTrusted(ctx, false)
-            throw NeedsPairing()
-        } catch (e: InterruptedException) {
-            throw IOException("Drahtloses Debugging nicht gefunden (mDNS). Kurz aus- und wieder einschalten.")
-        }
-        Remote.setTrusted(ctx, true)
+        connectTls(ctx, m)
         try {
             // As the shell user: let the app switch wireless debugging itself next time (after a restart).
             if (!canWriteSecure(ctx)) shell(m, "pm grant ${ctx.packageName} ${Manifest.permission.WRITE_SECURE_SETTINGS}")
@@ -199,6 +171,78 @@ object SelfAdb {
             Thread.sleep(500)
         }
         throw IOException("adbd hat ADB über TCP nicht eingeschaltet.")
+    }
+
+    /** Shell commands as the shell user (like `adb shell`) through the app's own ADB connection. */
+    class Shell internal constructor(private val m: AbsAdbConnectionManager, val via: String) {
+        /** Output (stdout and stderr together) of [cmd]; waits at most [timeoutMs]. */
+        fun run(cmd: String, timeoutMs: Long = 15000): String = read(m.openStream("shell:$cmd"), timeoutMs)
+    }
+
+    /**
+     * Connects to the own adbd – through ADB over TCP if port 5555 is open, else through wireless debugging, whose
+     * port is found by mDNS (it changes with every restart) – and runs [block] with a shell. No new pairing: the app's
+     * key is known to the phone. Throws [NeedsPairing] if it is not.
+     */
+    @Synchronized
+    fun <T> withShell(ctx: Context, block: (Shell) -> T): T {
+        val m = manager(ctx)
+        var via: String? = null
+        if (Remote.adbTcpOpen()) {
+            runCatching { m.disconnect() }
+            m.isThrowOnUnauthorised = true
+            try {
+                if (m.connect("127.0.0.1", Remote.ADB_PORT)) via = "tcp"
+            } catch (e: Exception) {
+                Log.i(TAG, "Port ${Remote.ADB_PORT}: ${e.message}")
+                runCatching { m.disconnect() }
+            }
+        }
+        if (via == null) {
+            connectTls(ctx, m)
+            via = "tls"
+        }
+        try {
+            return block(Shell(m, via))
+        } finally {
+            runCatching { m.disconnect() }
+        }
+    }
+
+    /**
+     * Connects to the own wireless debugging. Needs the pairing (once) and a Wi-Fi; with WRITE_SECURE_SETTINGS the app
+     * switches wireless debugging on by itself.
+     */
+    private fun connectTls(ctx: Context, m: Manager) {
+        val cr = ctx.contentResolver
+        if (canWriteSecure(ctx)) {
+            runCatching { if (Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0) != 1) Settings.Global.putInt(cr, Settings.Global.ADB_ENABLED, 1) }
+            if (!wifiDebugOn(ctx) && onWifi(ctx)) {
+                runCatching { Settings.Global.putInt(cr, "adb_wifi_enabled", 1) }
+                repeat(12) { if (!wifiDebugOn(ctx)) Thread.sleep(500) }
+                Thread.sleep(1500) // adbd needs a moment to offer the service
+            }
+        }
+        if (!wifiDebugOn(ctx)) {
+            throw IOException(
+                if (!onWifi(ctx)) "Kein WLAN: ADB über TCP lässt sich nur im WLAN einschalten (danach geht es auch mobil)."
+                else "Drahtloses Debugging ist aus – in den Entwickleroptionen einschalten (bei einem neuen WLAN „Zulassen“ tippen)."
+            )
+        }
+        runCatching { m.disconnect() }
+        m.isThrowOnUnauthorised = true
+        try {
+            if (!m.connectTls(ctx, 20000)) throw IOException("Keine Verbindung zum eigenen ADB.")
+        } catch (e: AdbPairingRequiredException) {
+            Remote.setTrusted(ctx, false)
+            throw NeedsPairing()
+        } catch (e: AdbAuthenticationFailedException) {
+            Remote.setTrusted(ctx, false)
+            throw NeedsPairing()
+        } catch (e: InterruptedException) {
+            throw IOException("Drahtloses Debugging nicht gefunden (mDNS). Kurz aus- und wieder einschalten.")
+        }
+        Remote.setTrusted(ctx, true)
     }
 
     /** Pairing and then ADB over TCP, as one step (pairing code from the app or the notification). */

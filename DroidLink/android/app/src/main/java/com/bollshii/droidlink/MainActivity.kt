@@ -82,7 +82,8 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Remote access settings from the intent (DroidLink.exe setup over USB, CI test):
-     * remote_server (address), remote_enable (on/off), pair_code (pair with the open wireless debugging dialog).
+     * remote_server (address), remote_enable (on/off), pair_code (pair with the open wireless debugging dialog),
+ * restore_game (package for the orientation overrides) and restore_run (check "Nach dem Neustart" now).
      */
     private fun handleRemote(i: Intent?) {
         if (i == null) return
@@ -92,6 +93,9 @@ class MainActivity : ComponentActivity() {
             Remote.setEnabled(this, on)
             if (on) RemoteService.start(this) else RemoteService.stop(this)
         }
+        // "Nach dem Neustart": package of the game (emulator test) and a run right away.
+        i.getStringExtra("restore_game")?.let { Restore.setGame(this, it) }
+        if (i.getBooleanExtra("restore_run", false)) Restore.run(this)
         i.getStringExtra("pair_code")?.let { code ->
             val app = applicationContext
             thread {
@@ -129,7 +133,11 @@ private fun shizukuInstalled(ctx: Context) = try {
 private fun App(autoStart: Boolean) {
     val ctx = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++; ShizukuInput.bind() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        refresh++
+        ShizukuInput.bind()
+        Restore.autoRun(ctx) // "Nach dem Neustart" (Restore.kt)
+    }
     val ip = remember(refresh) { localIp(ctx) }
     val a11y = remember(refresh) { accessibilityOn(ctx) }
     val canSecure = remember(refresh) { ctx.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED }
@@ -167,6 +175,9 @@ private fun App(autoStart: Boolean) {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text("${StreamService.deviceName(ctx)} · ${ip ?: "kein WLAN"}", style = MaterialTheme.typography.bodyMedium)
+
+        // ---------- what a restart of the phone undoes (RestoreUi.kt)
+        RestoreCard()
 
         // ---------- own transmission
         Card(Modifier.fillMaxWidth()) {
