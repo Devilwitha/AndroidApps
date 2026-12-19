@@ -1,12 +1,17 @@
 OK: Übertragung läuft (PIN angezeigt)
-Testfeld bei: 540 1642 (Bildschirm 1080x2400)
+Testfeld bei: 540 1670 (Bildschirm 1080x2400)
 Antwort: OK 576 1280 sdk_gphone64_x86_64
-BILDER 81 in 6.0 s, erstes 75423 Bytes
-TIPPEN gesendet 32798 44856
-OK
-OK: Bilder empfangen (BILDER 81)
-OK: Antippen vom PC ist angekommen (Bedienungshilfe)
-Fokus nach Home:   mCurrentFocus=Window{f7ec11a u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+Traceback (most recent call last):
+  File "<stdin>", line 16, in <module>
+  File "<stdin>", line 10, in frame
+  File "/usr/lib/python3.14/socket.py", line 725, in readinto
+    return self._sock.recv_into(b)
+           ~~~~~~~~~~~~~~~~~~~~^^^
+TimeoutError: timed out
+FEHLER: Client:            ~~~~~~~~~~~~~~~~~~~~^^^
+TimeoutError: timed out
+FEHLER: Antippen vom PC kam nicht an
+Fokus nach Home:   mCurrentFocus=Window{18e3d0a u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
 OK: Home vom PC ist angekommen
 Antwort: OK 576 1280 sdk_gphone64_x86_64
 STOPP: Handy hat nach 0.0 s aufgelegt
@@ -16,7 +21,7 @@ OK: Übertragung in der App wieder gestartet
 OK: Stopp-Knopf in der App beendet die Übertragung
 --- Fernzugriff ---
 adbd im Emulator lauscht schon auf Port 5555
-OK: App meldet sich beim Server, Code TZ3-YEK
+OK: App meldet sich beim Server, Code 2VN-XLF
 OK: App zeigt denselben Freigabe-Code
 OK: App zeigt „Verbunden“ nach der Freigabe (Schalter und Adresse vom Intent übernommen)
 OK: App sieht ADB über TCP (Port 5555)
@@ -33,7 +38,7 @@ OK: eigene ADB-Verbindung der App: OK verbunden über Port 5555
 OK: OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE gesetzt (FIXED neu gesetzt)
 OK: OVERRIDE_ANY_ORIENTATION gesetzt (FIXED neu gesetzt)
 HINWEIS: OVERRIDE_ANY_ORIENTATION_TO_USER ließ sich im Emulator nicht einschalten: Unknown or invalid change: 'OVERRIDE_ANY_ORIENTATION_TO_USER'.
-FEHLER: Shizuku läuft nicht: FAIL startet nicht: info: starting server... · info: shizuku_server pid is 7363 · info: shizuku_starter exit with 0
+FEHLER: Shizuku läuft nicht: FAIL startet nicht: keine Ausgabe
 OK: Duo Fold Live darf über anderen Apps anzeigen (FIXED wieder erlaubt)
 OK: Benachrichtigungen von Duo Fold Live erlaubt (FIXED wieder erlaubt)
 OK: Bedienungshilfe von Duo Fold Live eingetragen (FIXED war rausgeflogen – wieder eingetragen)
