@@ -156,6 +156,9 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         timeout-minutes: 30
         continue-on-error: true
+        env:
+          # Only to download Shizuku's release APK for the "Nach dem Neustart" test (API rate limit).
+          GH_TOKEN: ${{ github.token }}
         with:
           api-level: 34
           arch: x86_64
@@ -235,5 +238,6 @@ jobs:
             **DroidLink.apk** aufs Handy, **DroidLink.exe** auf den Windows-PC (läuft ohne Installation; SmartScreen: „Weitere Informationen“ → „Trotzdem ausführen“).
             In DroidLink.exe „Suchen“, dann „Mit scrcpy verbinden“ (USB/WLAN-ADB) oder „Mit DroidLink verbinden“ (Übertragung aus der App).
             **Fernzugriff (unterwegs):** Server mit `DroidLink.exe --hub` (oder Reiter „Fernzugriff“), in der App „ADB über TCP einschalten“ und die Server-Adresse eintragen. APK + OBB im Reiter „Installieren“.
+            **Nach dem Neustart:** Die App prüft beim Öffnen, was ein Neustart des Handys zurücksetzt (Port 5555, Shizuku, Duo Fold Live, Bedienungshilfen, Ausrichtung für The Division), und stellt es über das eigene Drahtlose Debugging wieder ein.
 
             Branch `${{ github.ref_name }}` · Commit ${{ github.sha }} · App im Emulator getestet, EXE-Selbsttest bestanden.

@@ -269,6 +269,90 @@ else
   fail "Knopf „Für Neustarts vorbereiten“ fehlt"
 fi
 
+# "Nach dem Neustart" (Restore.kt): what a restart of the phone undoes, set again through the app's own ADB
+# connection. DroidPlay stands in for The Division; Shizuku (its GitHub release), Duo Fold Live and DroidIsland are real.
+log "--- Nach dem Neustart ---"
+A logcat -G 8M > /dev/null 2>&1 || true
+G=com.bollshii.droidplay
+DUO=org.duofold.live
+ISL=com.bollshii.droidisland
+OVR="OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE OVERRIDE_ANY_ORIENTATION OVERRIDE_ANY_ORIENTATION_TO_USER"
+rc_count() { A logcat -d -s DroidLink:I 2>/dev/null | grep -c "Neustart-Check $1"; }
+# Result of one check from the app's log ("OK verbunden …", "FIXED neu gesetzt" …).
+step() { grep "Neustart-Check $1: " "$OUT/neustart.txt" | tail -n1 | sed "s/.*Neustart-Check $1: //"; }
+SHZ_OK=""
+url=$(curl -sfL ${GH_TOKEN:+-H "Authorization: Bearer $GH_TOKEN"} https://api.github.com/repos/RikkaApps/Shizuku/releases/latest | grep -o '"browser_download_url": *"[^"]*\.apk"' | head -n1 | cut -d'"' -f4)
+if [ -n "$url" ] && curl -sfL -o "$OUT/shizuku.apk" "$url" && TT=300 A install -r "$OUT/shizuku.apk" > "$OUT/shizuku-install.txt" 2>&1 && grep -q Success "$OUT/shizuku-install.txt"; then
+  SHZ_OK=1
+  log "Shizuku installiert ($(basename "$url"))"
+else
+  log "HINWEIS: Shizuku nicht geladen oder installiert – Start nicht getestet"
+fi
+rm -f "$OUT/shizuku.apk"
+TT=300 A install -r "$GITHUB_WORKSPACE/Build/DuoFoldLive.apk" > "$OUT/duo-install.txt" 2>&1
+TT=300 A install -r "$GITHUB_WORKSPACE/Build/DroidIsland.apk" > "$OUT/island-install.txt" 2>&1
+# The app may have started a check by itself after its key was confirmed: wait for it.
+for i in $(seq 1 60); do [ "$(rc_count beginnt)" -le "$(rc_count fertig)" ] && break; sleep 2; done
+# What a restart undoes: overrides gone (and the unwanted one on), overlay, notifications, accessibility services off.
+A shell am compat reset --no-kill OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE $G > /dev/null 2>&1
+A shell am compat reset --no-kill OVERRIDE_ANY_ORIENTATION $G > /dev/null 2>&1
+A shell am compat enable --no-kill OVERRIDE_ANY_ORIENTATION_TO_USER $G > "$OUT/compat-user.txt" 2>&1
+A shell appops set $DUO SYSTEM_ALERT_WINDOW default > /dev/null 2>&1
+A shell pm revoke $DUO android.permission.POST_NOTIFICATIONS > /dev/null 2>&1
+A shell settings put secure enabled_accessibility_services $PKG/$PKG.ControlService
+N0=$(rc_count fertig)
+A shell am start -W -n "$PKG/.MainActivity" --es restore_game $G --ez restore_run true > /dev/null
+for i in $(seq 1 60); do sleep 3; [ "$(rc_count fertig)" -gt "$N0" ] && break; done
+A logcat -d -s DroidLink:I 2>/dev/null | grep "Neustart-Check" > "$OUT/neustart.txt"
+if [ "$(rc_count fertig)" -gt "$N0" ]; then
+  log "OK: Neustart-Check lief durch: $(grep 'Neustart-Check fertig' "$OUT/neustart.txt" | tail -n1 | sed 's/.*fertig: //')"
+else
+  fail "Neustart-Check wird nicht fertig: $(tail -n2 "$OUT/neustart.txt" | tr '\n' ' ')"
+fi
+if step adb | grep -q "^OK verbunden über Port 5555"; then log "OK: eigene ADB-Verbindung der App: $(step adb)"; else fail "ADB-Verbindung: $(step adb)"; fi
+C=$(A shell dumpsys platform_compat | grep 'name=OVERRIDE_')
+for f in OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE OVERRIDE_ANY_ORIENTATION; do
+  if echo "$C" | grep "name=$f;" | grep -q "$G=true"; then log "OK: $f gesetzt ($(step game:$f))"; else fail "$f nicht gesetzt: $(step game:$f)"; fi
+done
+if grep -q "Enabled change" "$OUT/compat-user.txt"; then
+  if echo "$C" | grep "name=OVERRIDE_ANY_ORIENTATION_TO_USER;" | grep -q "$G=true"; then fail "OVERRIDE_ANY_ORIENTATION_TO_USER noch an: $(step game:OVERRIDE_ANY_ORIENTATION_TO_USER)"
+  else log "OK: OVERRIDE_ANY_ORIENTATION_TO_USER wieder aus ($(step game:OVERRIDE_ANY_ORIENTATION_TO_USER))"; fi
+else
+  log "HINWEIS: OVERRIDE_ANY_ORIENTATION_TO_USER ließ sich im Emulator nicht einschalten: $(head -c 150 "$OUT/compat-user.txt")"
+fi
+if [ -n "$SHZ_OK" ]; then
+  if [ -n "$(A shell pidof shizuku_server | tr -d '\r')" ]; then log "OK: Shizuku läuft ($(step shizuku))"; else fail "Shizuku läuft nicht: $(step shizuku)"; fi
+fi
+if grep -q Success "$OUT/duo-install.txt"; then
+  if A shell appops get $DUO SYSTEM_ALERT_WINDOW | grep -q "SYSTEM_ALERT_WINDOW: allow"; then log "OK: Duo Fold Live darf über anderen Apps anzeigen ($(step duo:overlay))"; else fail "Overlay Duo Fold Live: $(step duo:overlay)"; fi
+  if A shell dumpsys package $DUO | grep -q "POST_NOTIFICATIONS: granted=true"; then log "OK: Benachrichtigungen von Duo Fold Live erlaubt ($(step duo:notify))"; else fail "Benachrichtigungen Duo Fold Live: $(step duo:notify)"; fi
+  if A shell settings get secure enabled_accessibility_services | grep -q "$DUO/"; then log "OK: Bedienungshilfe von Duo Fold Live eingetragen ($(step duo:a11y))"; else fail "Bedienungshilfe Duo Fold Live: $(step duo:a11y)"; fi
+  log "Duo Fold Live im Emulator (ohne Scharnier, ohne Shizuku-Freigabe): $(step duo)"
+  if step duo | grep -q "neu gestartet\|nach dem Neustart"; then
+    if [ -n "$(A shell pidof $DUO | tr -d '\r')" ]; then log "OK: Duo Fold Live wurde neu gestartet"; else fail "Duo Fold Live läuft nach dem Neustart nicht"; fi
+    TOP=$(A shell dumpsys activity activities | grep -m1 'topResumedActivity\|mResumedActivity' | tr -d '\r')
+    if echo "$TOP" | grep -q "$PKG"; then log "OK: DroidLink danach wieder vorn"; else fail "DroidLink nicht wieder vorn: $TOP"; fi
+  elif [ -n "$SHZ_OK" ]; then
+    fail "Duo Fold Live wurde nicht neu gestartet: $(step duo)"
+  fi
+else
+  log "HINWEIS: Duo Fold Live nicht installiert: $(tail -n1 "$OUT/duo-install.txt")"
+fi
+if grep -q Success "$OUT/island-install.txt"; then
+  if A shell settings get secure enabled_accessibility_services | grep -q "$ISL/"; then log "OK: Bedienungshilfe von DroidIsland eingetragen ($(step island))"; else fail "Bedienungshilfe DroidIsland: $(step island)"; fi
+fi
+if A shell settings get secure enabled_accessibility_services | grep -q "$PKG/"; then log "OK: andere Bedienungshilfen bleiben eingetragen"; else fail "Bedienungshilfe von DroidLink ist weg"; fi
+seek "Nach dem Neustart" > /dev/null
+shot 11b-nach-dem-neustart
+A shell pm uninstall $DUO > /dev/null 2>&1
+A shell pm uninstall $ISL > /dev/null 2>&1
+PID=$(A shell pidof shizuku_server | tr -d '\r')
+[ -n "$PID" ] && A shell kill $PID > /dev/null 2>&1
+A shell pm uninstall moe.shizuku.privileged.api > /dev/null 2>&1
+A shell settings put secure enabled_accessibility_services $PKG/$PKG.ControlService
+for f in $OVR; do A shell am compat reset --no-kill $f $G > /dev/null 2>&1; done
+A shell am start -W -n "$PKG/.MainActivity" > /dev/null
+
 # Network change: the app reconnects by itself (server drops the control connection: stand-in restart).
 kill $HUB_PID 2>/dev/null; sleep 2
 python3 "$GITHUB_WORKSPACE/DroidLink/android/ci/hub-standin.py" "$OUT" >> "$OUT/hub-stdout.txt" 2>&1 &

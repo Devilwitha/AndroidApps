@@ -1,1 +1,1 @@
-/home/runner/work/AndroidApps/AndroidApps/ci-out-link/main.7.com.bollshii.test.obb: 1 file pushed, 0 skipped. 16.3 MB/s (31457280 bytes in 1.839s)
+/home/runner/work/AndroidApps/AndroidApps/ci-out-link/main.7.com.bollshii.test.obb: 1 file pushed, 0 skipped. 28.2 MB/s (31457280 bytes in 1.065s)
