@@ -1,20 +1,19 @@
-12-19 10:21:35.150  3339  3339 I DroidLink: Neustart-Check adb: FAIL DroidLink ist noch nicht mit dem Drahtlosen Debugging gekoppelt.
-12-19 10:23:49.027  3339  3339 I DroidLink: Neustart-Check beginnt
-12-19 10:23:49.029  3339  3339 I DroidLink: Neustart-Check adb: RUN verbindet …
-12-19 10:23:49.030  3339  3339 I DroidLink: Neustart-Check tcp: OK an
-12-19 10:24:04.122  3339  3339 I DroidLink: Neustart-Check adb: OK verbunden über Port 5555
-12-19 10:24:04.172  3339  3339 I DroidLink: Neustart-Check game: INFO com.bollshii.droidplay
-12-19 10:24:24.243  3339  3339 I DroidLink: Neustart-Check game:OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE: FIXED neu gesetzt
-12-19 10:24:24.287  3339  3339 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION: FIXED neu gesetzt
-12-19 10:24:24.288  3339  3339 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION_TO_USER: OK gibt es auf diesem Android nicht
-12-19 10:24:24.345  3339  3339 I DroidLink: Neustart-Check shizuku: RUN wird gestartet …
-12-19 10:25:19.353  3339  3339 I DroidLink: Neustart-Check shizuku: FIXED gestartet (mit libshizuku.so)
-12-19 10:25:19.370  3339  3339 I DroidLink: Neustart-Check duo: RUN prüft …
-12-19 10:25:19.438  3339  3339 I DroidLink: Neustart-Check duo:overlay: FIXED wieder erlaubt
-12-19 10:25:19.542  3339  3339 I DroidLink: Neustart-Check duo:notify: FIXED wieder erlaubt
-12-19 10:25:27.754  3339  3339 I DroidLink: Neustart-Check duo: RUN wird neu gestartet …
-12-19 10:26:01.247  3339  3339 I DroidLink: Neustart-Check duo:a11y: FIXED war rausgeflogen – wieder eingetragen
-12-19 10:26:26.813  3339  3339 I DroidLink: Neustart-Check duo: FAIL auch nach dem Neustart nicht: keine Meldung der App
-12-19 10:26:26.813  3339  3339 I DroidLink: Neustart-Check duo:perm: INFO nicht prüfbar, solange die App nicht verbunden ist
-12-19 10:26:41.920  3339  3339 I DroidLink: Neustart-Check island: FIXED war rausgeflogen – wieder eingetragen
-12-19 10:26:41.921  3339  3339 I DroidLink: Neustart-Check fertig: 1 Punkt(e) gehen nicht, 7 neu eingestellt
+12-19 10:34:21.716  3551  3551 I DroidLink: Neustart-Check adb: FAIL DroidLink ist noch nicht mit dem Drahtlosen Debugging gekoppelt.
+12-19 10:36:34.816  3551  3551 I DroidLink: Neustart-Check beginnt
+12-19 10:36:34.816  3551  3551 I DroidLink: Neustart-Check adb: RUN verbindet …
+12-19 10:36:34.817  3551  3551 I DroidLink: Neustart-Check tcp: OK an
+12-19 10:36:34.894  3551  3551 I DroidLink: Neustart-Check adb: OK verbunden über Port 5555
+12-19 10:36:34.983  3551  3551 I DroidLink: Neustart-Check game: INFO com.bollshii.droidplay
+12-19 10:36:35.056  3551  3551 I DroidLink: Neustart-Check game:OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE: FIXED neu gesetzt
+12-19 10:36:50.085  3551  3551 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION: FIXED neu gesetzt
+12-19 10:36:50.086  3551  3551 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION_TO_USER: OK gibt es auf diesem Android nicht
+12-19 10:37:05.100  3551  3551 I DroidLink: Neustart-Check shizuku: RUN wird gestartet …
+12-19 10:37:15.372  3551  3551 I DroidLink: Neustart-Check shizuku: FAIL startet nicht: info: starting server... · info: shizuku_server pid is 7363 · info: shizuku_starter exit with 0
+12-19 10:37:15.386  3551  3551 I DroidLink: Neustart-Check duo: RUN prüft …
+12-19 10:37:15.474  3551  3551 I DroidLink: Neustart-Check duo:overlay: FIXED wieder erlaubt
+12-19 10:37:15.576  3551  3551 I DroidLink: Neustart-Check duo:notify: FIXED wieder erlaubt
+12-19 10:37:15.623  3551  3551 I DroidLink: Neustart-Check duo: FAIL wartet auf Shizuku
+12-19 10:37:15.763  3551  3551 I DroidLink: Neustart-Check duo:a11y: FIXED war rausgeflogen – wieder eingetragen
+12-19 10:37:15.763  3551  3551 I DroidLink: Neustart-Check duo:perm: INFO nicht prüfbar, solange die App nicht verbunden ist
+12-19 10:37:30.854  3551  3551 I DroidLink: Neustart-Check island: FIXED war rausgeflogen – wieder eingetragen
+12-19 10:37:30.855  3551  3551 I DroidLink: Neustart-Check fertig: 2 Punkt(e) gehen nicht, 6 neu eingestellt
