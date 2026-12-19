@@ -1,8 +1,4 @@
 Antwort: OK 576 1280 sdk_gphone64_x86_64
-Traceback (most recent call last):
-  File "<stdin>", line 16, in <module>
-  File "<stdin>", line 10, in frame
-  File "/usr/lib/python3.14/socket.py", line 725, in readinto
-    return self._sock.recv_into(b)
-           ~~~~~~~~~~~~~~~~~~~~^^^
-TimeoutError: timed out
+BILDER 66 in 6.0 s, erstes 73153 Bytes
+TIPPEN gesendet 32798 45538
+OK
