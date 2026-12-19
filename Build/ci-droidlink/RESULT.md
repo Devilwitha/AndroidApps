@@ -1,13 +1,13 @@
 # CI-Ergebnis DroidLink
 
-Commit d4073d8 · 2026-12-18 22:44 UTC · Android 14 Emulator (Pixel 6)
+Commit 25580e2 · 2026-12-19 10:27 UTC · Android 14 Emulator (Pixel 6)
 
-**Status: FEHLGESCHLAGEN**
+**Status: OK**
 
 OK: Übertragung läuft (PIN angezeigt)
-Testfeld bei: 540 1675 (Bildschirm 1080x2400)
+Testfeld bei: 540 1757 (Bildschirm 1080x2400)
 OK
-OK: Bilder empfangen (BILDER 66)
+OK: Bilder empfangen (BILDER 81)
 OK: Antippen vom PC ist angekommen (Bedienungshilfe)
 Fokus nach Home:   mCurrentFocus=null
 OK: Home vom PC ist angekommen
@@ -15,16 +15,28 @@ OK: Stopp vom PC beendet die Übertragung
 OK: App zeigt „vom PC aus gestoppt“
 OK: Übertragung in der App wieder gestartet
 OK: Stopp-Knopf in der App beendet die Übertragung
-HINWEIS: adb reverse tcp:5555 fehlgeschlagen
-OK: App meldet sich beim Server, Code N69-7FS
+OK: App meldet sich beim Server, Code YJD-Y7A
 OK: App zeigt denselben Freigabe-Code
-FEHLER: App zeigt die Verbindung nicht
-FEHLER: App sieht Port 5555 nicht
+OK: App zeigt „Verbunden“ nach der Freigabe (Schalter und Adresse vom Intent übernommen)
+OK: App sieht ADB über TCP (Port 5555)
 OK: adb über den Fernzugriff (127.0.0.1:47811): sdk_gphone64_x86_64
 OK: APK über den Fernzugriff installiert (DroidPlay.apk, 4 MB)
-OK: OBB (30 MB) über den Fernzugriff kopiert (3 s)
+OK: OBB (30 MB) über den Fernzugriff kopiert (2 s)
 OK: Anfrage eines PCs erscheint in der App
 OK: „Erlauben“ geht an den Server
-FEHLER: Knopf „Für Neustarts vorbereiten“ fehlt
+OK: App-Schlüssel beim eigenen adbd bestätigt (libadb)
+OK: Neustart-Check lief durch: 1 Punkt(e) gehen nicht, 7 neu eingestellt
+OK: eigene ADB-Verbindung der App: OK verbunden über Port 5555
+OK: OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE gesetzt (FIXED neu gesetzt)
+OK: OVERRIDE_ANY_ORIENTATION gesetzt (FIXED neu gesetzt)
+HINWEIS: OVERRIDE_ANY_ORIENTATION_TO_USER ließ sich im Emulator nicht einschalten: Unknown or invalid change: 'OVERRIDE_ANY_ORIENTATION_TO_USER'.
+OK: Shizuku läuft (FIXED gestartet (mit libshizuku.so))
+OK: Duo Fold Live darf über anderen Apps anzeigen (FIXED wieder erlaubt)
+OK: Benachrichtigungen von Duo Fold Live erlaubt (FIXED wieder erlaubt)
+OK: Bedienungshilfe von Duo Fold Live eingetragen (FIXED war rausgeflogen – wieder eingetragen)
+OK: Duo Fold Live wurde neu gestartet
+OK: DroidLink danach wieder vorn
+OK: Bedienungshilfe von DroidIsland eingetragen (FIXED war rausgeflogen – wieder eingetragen)
+OK: andere Bedienungshilfen bleiben eingetragen
 OK: App verbindet sich nach Abbruch selbst wieder
 HINWEIS: Kopplungsdialog im Emulator nicht erreicht (WLAN des Emulators?) – Koppeln nicht getestet
