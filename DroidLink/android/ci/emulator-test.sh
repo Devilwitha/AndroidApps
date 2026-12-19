@@ -322,6 +322,8 @@ else
 fi
 if [ -n "$SHZ_OK" ]; then
   if [ -n "$(A shell pidof shizuku_server | tr -d '\r')" ]; then log "OK: Shizuku läuft ($(step shizuku))"; else fail "Shizuku läuft nicht: $(step shizuku)"; fi
+  A shell cat /data/local/tmp/droidlink-shizuku.txt > "$OUT/shizuku-start.txt" 2>&1
+  A logcat -d 2>/dev/null | grep -i "shizuku" > "$OUT/shizuku-logcat.txt"
 fi
 if grep -q Success "$OUT/duo-install.txt"; then
   if A shell appops get $DUO SYSTEM_ALERT_WINDOW | grep -q "SYSTEM_ALERT_WINDOW: allow"; then log "OK: Duo Fold Live darf über anderen Apps anzeigen ($(step duo:overlay))"; else fail "Overlay Duo Fold Live: $(step duo:overlay)"; fi

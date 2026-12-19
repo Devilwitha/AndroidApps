@@ -175,8 +175,8 @@ object SelfAdb {
 
     /** Shell commands as the shell user (like `adb shell`) through the app's own ADB connection. */
     class Shell internal constructor(private val m: AbsAdbConnectionManager, val via: String) {
-        /** Output (stdout and stderr together) of [cmd]; waits at most [timeoutMs]. */
-        fun run(cmd: String, timeoutMs: Long = 15000): String = read(m.openStream("shell:$cmd"), timeoutMs)
+        /** Output (stdout and stderr together) of [cmd]; waits at most [timeoutMs]. [cmd] must not end with `&`. */
+        fun run(cmd: String, timeoutMs: Long = 15000): String = shell(m, cmd, timeoutMs)
     }
 
     /**
@@ -292,7 +292,36 @@ object SelfAdb {
         }
     }
 
-    private fun shell(m: AbsAdbConnectionManager, cmd: String): String = read(m.openStream("shell:$cmd"), 10000)
+    /**
+     * Output of a shell command, up to an end mark that the command prints last. libadb 3.1.1 does not always report
+     * the end of a stream (a CLSE that arrives while data is still queued leaves read() waiting), so waiting for the
+     * end could last until the time is up.
+     */
+    private fun shell(m: AbsAdbConnectionManager, cmd: String, timeoutMs: Long = 15000): String {
+        val mark = "__droidlink_end_${System.nanoTime()}__"
+        val s = m.openStream("shell:$cmd ; echo $mark")
+        val out = ByteArrayOutputStream()
+        val done = CountDownLatch(1)
+        thread(isDaemon = true) {
+            runCatching {
+                val input = s.openInputStream()
+                val buf = ByteArray(8192)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    val seen = synchronized(out) {
+                        out.write(buf, 0, n)
+                        out.toString("UTF-8").contains(mark)
+                    }
+                    if (seen) break
+                }
+            }
+            done.countDown()
+        }
+        done.await(timeoutMs, TimeUnit.MILLISECONDS)
+        runCatching { s.close() }
+        return synchronized(out) { out.toString("UTF-8") }.substringBefore(mark).trim()
+    }
 
     /** Everything the stream sends until adbd closes it (or the time is up). */
     private fun read(s: AdbStream, timeoutMs: Long): String {
