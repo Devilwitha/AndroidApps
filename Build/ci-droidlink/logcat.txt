@@ -1,38 +1,41 @@
 --------- beginning of main
-12-19 10:34:21.716  3551  3551 I DroidLink: Neustart-Check adb: FAIL DroidLink ist noch nicht mit dem Drahtlosen Debugging gekoppelt.
-12-19 10:34:22.202  3551  3551 I DroidLink: Aufnahme 576x1280
-12-19 10:34:35.610  3551  4889 I DroidLink: Verbunden: USB (adb)
-12-19 10:34:43.726  3551  4889 I DroidLink: Getrennt: USB (adb)
-12-19 10:34:48.369  3551  5258 I DroidLink: Verbunden: USB (adb)
-12-19 10:34:50.624  3551  5258 I DroidLink: Getrennt: USB (adb)
-12-19 10:34:53.422  3551  5372 I DroidLink: Verbunden: USB (adb)
-12-19 10:34:53.422  3551  5372 I DroidLink: Übertragung vom PC aus gestoppt
-12-19 10:34:53.426  3551  5372 I DroidLink: Getrennt: USB (adb)
-12-19 10:35:02.211  3551  3551 I DroidLink: Aufnahme 576x1280
-12-19 10:36:34.816  3551  3551 I DroidLink: Neustart-Check beginnt
-12-19 10:36:34.816  3551  3551 I DroidLink: Neustart-Check adb: RUN verbindet …
-12-19 10:36:34.817  3551  3551 I DroidLink: Neustart-Check tcp: OK an
-12-19 10:36:34.894  3551  3551 I DroidLink: Neustart-Check adb: OK verbunden über Port 5555
-12-19 10:36:34.983  3551  3551 I DroidLink: Neustart-Check game: INFO com.bollshii.droidplay
-12-19 10:36:35.056  3551  3551 I DroidLink: Neustart-Check game:OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE: FIXED neu gesetzt
-12-19 10:36:50.085  3551  3551 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION: FIXED neu gesetzt
-12-19 10:36:50.086  3551  3551 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION_TO_USER: OK gibt es auf diesem Android nicht
-12-19 10:37:05.100  3551  3551 I DroidLink: Neustart-Check shizuku: RUN wird gestartet …
-12-19 10:37:05.146  3551  7224 I DroidLink: Shizuku: info: starter begin
-12-19 10:37:05.146  3551  7224 I DroidLink: info: killing old process...
-12-19 10:37:05.146  3551  7224 I DroidLink: info: apk path is /data/app/~~hHMJulLiWrjxNhvxk2NqwQ==/moe.shizuku.privileged.api-AxM7T8T55ZDLyDwYly94nQ==/base.apk
-12-19 10:37:05.146  3551  7224 I DroidLink: info: starting server...
-12-19 10:37:05.146  3551  7224 I DroidLink: info: shizuku_server pid is 7363
-12-19 10:37:05.146  3551  7224 I DroidLink: info: shizuku_starter exit with 0
-12-19 10:37:15.372  3551  3551 I DroidLink: Neustart-Check shizuku: FAIL startet nicht: info: starting server... · info: shizuku_server pid is 7363 · info: shizuku_starter exit with 0
-12-19 10:37:15.386  3551  3551 I DroidLink: Neustart-Check duo: RUN prüft …
-12-19 10:37:15.474  3551  3551 I DroidLink: Neustart-Check duo:overlay: FIXED wieder erlaubt
-12-19 10:37:15.576  3551  3551 I DroidLink: Neustart-Check duo:notify: FIXED wieder erlaubt
-12-19 10:37:15.623  3551  3551 I DroidLink: Neustart-Check duo: FAIL wartet auf Shizuku
-12-19 10:37:15.763  3551  3551 I DroidLink: Neustart-Check duo:a11y: FIXED war rausgeflogen – wieder eingetragen
-12-19 10:37:15.763  3551  3551 I DroidLink: Neustart-Check duo:perm: INFO nicht prüfbar, solange die App nicht verbunden ist
-12-19 10:37:30.854  3551  3551 I DroidLink: Neustart-Check island: FIXED war rausgeflogen – wieder eingetragen
-12-19 10:37:30.855  3551  3551 I DroidLink: Neustart-Check fertig: 2 Punkt(e) gehen nicht, 6 neu eingestellt
-12-19 10:37:39.010  3551  6220 I DroidLink: Fernzugriff: Der Server hat die Verbindung beendet.
-12-19 10:37:39.152  3551  6220 I DroidLink: Fernzugriff: failed to connect to /10.0.2.2 (port 47800) from /10.0.2.16 (port 44954) after 15000ms: isConnected failed: ECONNREFUSED (Connection refused)
-12-19 10:38:29.357  3551  6220 I DroidLink: Fernzugriff: Der Server hat die Verbindung beendet.
+12-19 10:59:57.572  2833  2833 I DroidLink: Neustart-Check adb: FAIL DroidLink ist noch nicht mit dem Drahtlosen Debugging gekoppelt.
+12-19 10:59:59.148  2833  2833 I DroidLink: Aufnahme 576x1280
+12-19 11:00:13.772  2833  4475 I DroidLink: Verbunden: USB (adb)
+12-19 11:00:21.660  2833  4475 I DroidLink: Getrennt: USB (adb)
+12-19 11:00:26.192  2833  4770 I DroidLink: Verbunden: USB (adb)
+12-19 11:00:28.848  2833  4770 I DroidLink: Getrennt: USB (adb)
+12-19 11:00:32.547  2833  4911 I DroidLink: Verbunden: USB (adb)
+12-19 11:00:32.547  2833  4911 I DroidLink: Übertragung vom PC aus gestoppt
+12-19 11:00:32.554  2833  4911 I DroidLink: Getrennt: USB (adb)
+12-19 11:00:32.556  2833  3241 I DroidLink: Aufnahme vom System beendet
+12-19 11:00:41.553  2833  2833 I DroidLink: Aufnahme 576x1280
+12-19 11:02:29.477  2833  2833 I DroidLink: Neustart-Check beginnt
+12-19 11:02:29.478  2833  2833 I DroidLink: Neustart-Check adb: RUN verbindet …
+12-19 11:02:29.479  2833  2833 I DroidLink: Neustart-Check tcp: OK an
+12-19 11:02:29.528  2833  2833 I DroidLink: Neustart-Check adb: OK verbunden über Port 5555
+12-19 11:02:29.635  2833  2833 I DroidLink: Neustart-Check game: INFO com.bollshii.droidplay
+12-19 11:02:29.798  2833  2833 I DroidLink: Neustart-Check game:OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE: FIXED neu gesetzt
+12-19 11:02:29.860  2833  2833 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION: FIXED neu gesetzt
+12-19 11:02:29.862  2833  2833 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION_TO_USER: OK gibt es auf diesem Android nicht
+12-19 11:02:29.928  2833  2833 I DroidLink: Neustart-Check shizuku: RUN wird gestartet …
+12-19 11:02:30.000  2833  7019 I DroidLink: Shizuku-Start 1: start: /data/app/~~yg-WNV8Yzw1yL0gy8_vWqg==/moe.shizuku.privileged.api-SUU86J80NIVMy7pqSEYphg==/lib/x86_64/libshizuku.so
+12-19 11:02:30.000  2833  7019 I DroidLink: info: starter begin
+12-19 11:02:30.000  2833  7019 I DroidLink: info: killing old process...
+12-19 11:02:30.000  2833  7019 I DroidLink: info: apk path is /data/app/~~yg-WNV8Yzw1yL0gy8_vWqg==/moe.shizuku.privileged.api-SUU86J80NIVMy7pqSEYphg==/base.apk
+12-19 11:02:30.000  2833  7019 I DroidLink: info: starting server...
+12-19 11:02:30.000  2833  7019 I DroidLink: info: shizuku_server pid is 7101
+12-19 11:02:30.000  2833  7019 I DroidLink: info: shizuku_starter exit with 0
+12-19 11:02:32.168  2833  2833 I DroidLink: Neustart-Check shizuku: FIXED gestartet (mit libshizuku.so)
+12-19 11:02:32.217  2833  2833 I DroidLink: Neustart-Check duo: RUN prüft …
+12-19 11:02:32.301  2833  2833 I DroidLink: Neustart-Check duo:overlay: FIXED wieder erlaubt
+12-19 11:02:32.438  2833  2833 I DroidLink: Neustart-Check duo:notify: FIXED wieder erlaubt
+12-19 11:02:40.718  2833  2833 I DroidLink: Neustart-Check duo: RUN wird neu gestartet …
+12-19 11:02:44.864  2833  2833 I DroidLink: Neustart-Check duo:a11y: FIXED war rausgeflogen – wieder eingetragen
+12-19 11:03:10.446  2833  2833 I DroidLink: Neustart-Check duo: FAIL auch nach dem Neustart nicht: keine Meldung der App
+12-19 11:03:10.446  2833  2833 I DroidLink: Neustart-Check duo:perm: INFO nicht prüfbar, solange die App nicht verbunden ist
+12-19 11:03:10.613  2833  2833 I DroidLink: Neustart-Check island: FIXED war rausgeflogen – wieder eingetragen
+12-19 11:03:10.614  2833  2833 I DroidLink: Neustart-Check fertig: 1 Punkt(e) gehen nicht, 7 neu eingestellt
+12-19 11:03:21.295  2833  5462 I DroidLink: Fernzugriff: Der Server hat die Verbindung beendet.
+12-19 11:03:21.374  2833  5462 I DroidLink: Fernzugriff: failed to connect to /10.0.2.2 (port 47800) from /10.0.2.16 (port 41106) after 15000ms: isConnected failed: ECONNREFUSED (Connection refused)
+12-19 11:04:12.862  2833  5462 I DroidLink: Fernzugriff: Der Server hat die Verbindung beendet.

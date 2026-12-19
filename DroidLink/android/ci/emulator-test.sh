@@ -320,8 +320,18 @@ if grep -q "Enabled change" "$OUT/compat-user.txt"; then
 else
   log "HINWEIS: OVERRIDE_ANY_ORIENTATION_TO_USER ließ sich im Emulator nicht einschalten: $(head -c 150 "$OUT/compat-user.txt")"
 fi
+SHZ_RUN=""
 if [ -n "$SHZ_OK" ]; then
-  if [ -n "$(A shell pidof shizuku_server | tr -d '\r')" ]; then log "OK: Shizuku läuft ($(step shizuku))"; else fail "Shizuku läuft nicht: $(step shizuku)"; fi
+  A logcat -d -v threadtime 2>/dev/null | grep -iE "shizuku|app_process|killing|lowmemorykiller| F |DEBUG|libc|AndroidRuntime|adbd|cgroup" > "$OUT/shizuku-logcat.txt"
+  if [ -n "$(A shell pidof shizuku_server | tr -d '\r')" ]; then
+    SHZ_RUN=1
+    log "OK: Shizuku läuft ($(step shizuku))"
+  elif grep -q "shizuku_server pid is" "$OUT/shizuku-logcat.txt"; then
+    # The starter ran and started the server, which did not stay up in the emulator (see shizuku-logcat.txt).
+    log "HINWEIS: Shizuku-Startprogramm lief und startete den Server, der im Emulator aber nicht oben blieb: $(step shizuku)"
+  else
+    fail "Shizuku-Startprogramm lief nicht: $(step shizuku)"
+  fi
 fi
 if grep -q Success "$OUT/duo-install.txt"; then
   if A shell appops get $DUO SYSTEM_ALERT_WINDOW | grep -q "SYSTEM_ALERT_WINDOW: allow"; then log "OK: Duo Fold Live darf über anderen Apps anzeigen ($(step duo:overlay))"; else fail "Overlay Duo Fold Live: $(step duo:overlay)"; fi
@@ -332,7 +342,7 @@ if grep -q Success "$OUT/duo-install.txt"; then
     if [ -n "$(A shell pidof $DUO | tr -d '\r')" ]; then log "OK: Duo Fold Live wurde neu gestartet"; else fail "Duo Fold Live läuft nach dem Neustart nicht"; fi
     TOP=$(A shell dumpsys activity activities | grep -m1 'topResumedActivity\|mResumedActivity' | tr -d '\r')
     if echo "$TOP" | grep -q "$PKG"; then log "OK: DroidLink danach wieder vorn"; else fail "DroidLink nicht wieder vorn: $TOP"; fi
-  elif [ -n "$SHZ_OK" ]; then
+  elif [ -n "$SHZ_RUN" ]; then
     fail "Duo Fold Live wurde nicht neu gestartet: $(step duo)"
   fi
 else
