@@ -1,20 +1,20 @@
-12-30 15:38:54.533  3366  3366 I DroidLink: Neustart-Check adb: FAIL DroidLink ist noch nicht mit dem Drahtlosen Debugging gekoppelt.
-12-30 15:41:35.301  3366  3366 I DroidLink: Neustart-Check beginnt
-12-30 15:41:35.302  3366  3366 I DroidLink: Neustart-Check adb: RUN verbindet …
-12-30 15:41:35.308  3366  3366 I DroidLink: Neustart-Check tcp: OK an
-12-30 15:41:35.389  3366  3366 I DroidLink: Neustart-Check adb: OK verbunden über Port 5555
-12-30 15:41:35.508  3366  3366 I DroidLink: Neustart-Check game: INFO com.bollshii.droidplay
-12-30 15:41:35.618  3366  3366 I DroidLink: Neustart-Check game:OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE: FIXED neu gesetzt
-12-30 15:41:35.661  3366  3366 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION: FAIL Enabled change 265464455 for com.bollshii.droidplay.
-12-30 15:41:35.662  3366  3366 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION_TO_USER: OK gibt es auf diesem Android nicht
-12-30 15:41:35.731  3366  3366 I DroidLink: Neustart-Check shizuku: RUN wird gestartet …
-12-30 15:41:37.970  3366  3366 I DroidLink: Neustart-Check shizuku: FIXED gestartet (mit libshizuku.so)
-12-30 15:41:37.998  3366  3366 I DroidLink: Neustart-Check duo: RUN prüft …
-12-30 15:41:38.093  3366  3366 I DroidLink: Neustart-Check duo:overlay: FIXED wieder erlaubt
-12-30 15:41:38.212  3366  3366 I DroidLink: Neustart-Check duo:notify: FIXED wieder erlaubt
-12-30 15:41:46.490  3366  3366 I DroidLink: Neustart-Check duo: RUN wird neu gestartet …
-12-30 15:41:50.549  3366  3366 I DroidLink: Neustart-Check duo:a11y: FIXED war rausgeflogen – wieder eingetragen
-12-30 15:42:16.227  3366  3366 I DroidLink: Neustart-Check duo: FAIL auch nach dem Neustart nicht: keine Meldung der App
-12-30 15:42:16.228  3366  3366 I DroidLink: Neustart-Check duo:perm: INFO nicht prüfbar, solange die App nicht verbunden ist
-12-30 15:42:16.401  3366  3366 I DroidLink: Neustart-Check island: FIXED war rausgeflogen – wieder eingetragen
-12-30 15:42:16.402  3366  3366 I DroidLink: Neustart-Check fertig: 2 Punkt(e) gehen nicht, 6 neu eingestellt
+12-30 15:51:15.576  3542  3542 I DroidLink: Neustart-Check adb: FAIL DroidLink ist noch nicht mit dem Drahtlosen Debugging gekoppelt.
+12-30 15:53:37.651  3542  3542 I DroidLink: Neustart-Check beginnt
+12-30 15:53:37.652  3542  3542 I DroidLink: Neustart-Check adb: RUN verbindet …
+12-30 15:53:37.653  3542  3542 I DroidLink: Neustart-Check tcp: OK an
+12-30 15:53:37.762  3542  3542 I DroidLink: Neustart-Check adb: OK verbunden über Port 5555
+12-30 15:53:37.838  3542  3542 I DroidLink: Neustart-Check game: INFO com.bollshii.droidplay
+12-30 15:53:37.900  3542  3542 I DroidLink: Neustart-Check game:OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE: FIXED neu gesetzt
+12-30 15:53:37.938  3542  3542 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION: FIXED neu gesetzt
+12-30 15:53:37.940  3542  3542 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION_TO_USER: OK gibt es auf diesem Android nicht
+12-30 15:53:37.985  3542  3542 I DroidLink: Neustart-Check shizuku: RUN wird gestartet …
+12-30 15:53:40.186  3542  3542 I DroidLink: Neustart-Check shizuku: FIXED gestartet (mit libshizuku.so)
+12-30 15:53:40.200  3542  3542 I DroidLink: Neustart-Check duo: RUN prüft …
+12-30 15:53:40.279  3542  3542 I DroidLink: Neustart-Check duo:overlay: FIXED wieder erlaubt
+12-30 15:53:40.357  3542  3542 I DroidLink: Neustart-Check duo:notify: FIXED wieder erlaubt
+12-30 15:53:48.525  3542  3542 I DroidLink: Neustart-Check duo: RUN wird neu gestartet …
+12-30 15:53:52.329  3542  3542 I DroidLink: Neustart-Check duo:a11y: FIXED war rausgeflogen – wieder eingetragen
+12-30 15:54:17.731  3542  3542 I DroidLink: Neustart-Check duo: FAIL auch nach dem Neustart nicht: keine Meldung der App
+12-30 15:54:17.731  3542  3542 I DroidLink: Neustart-Check duo:perm: INFO nicht prüfbar, solange die App nicht verbunden ist
+12-30 15:54:17.840  3542  3542 I DroidLink: Neustart-Check island: FIXED war rausgeflogen – wieder eingetragen
+12-30 15:54:17.841  3542  3542 I DroidLink: Neustart-Check fertig: 1 Punkt(e) gehen nicht, 7 neu eingestellt
