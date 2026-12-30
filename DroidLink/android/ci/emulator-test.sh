@@ -496,9 +496,11 @@ sleep 3
 A logcat -d -s DroidLink:I > "$OUT/desk-logcat.txt" 2>/dev/null
 if grep -q "Ton 48000 Hz, ADPCM" "$OUT/desk-logcat.txt"; then log "OK: ADPCM-Ton über den Server kommt an"; else fail "ADPCM-Ton: $(grep 'PC steuern' "$OUT/desk-logcat.txt" | tail -n2)"; fi
 shot 18-pc-ueber-server
-# "Trennen" sits fixed at the right of the menu (open it if it has folded away)
+# "Trennen" sits fixed at the right of the menu. The menu folds away by itself 5 s after connecting; wait for
+# that, then open it (opened by hand it stays).
+sleep 4
 dump
-grep -q 'text="Trennen"' "$OUT/ui.xml" || { xy=$(centre_desc "Menü") && A shell input tap $xy; sleep 1; dump; }
+xy=$(centre_desc "Menü") && { A shell input tap $xy; sleep 1; dump; }
 xy=$(centre_exact "Trennen") && A shell input tap $xy
 for i in $(seq 1 6); do sleep 1; [ "$(pclog 'GETRENNT server')" -ge 1 ] && break; done
 if [ "$(pclog 'GETRENNT server')" -ge 1 ]; then log "OK: „Trennen“ im Viewer"; else fail "Trennen im Viewer: $(tail -n2 "$OUT/pc.log" | tr '\n' ' ')"; fi
