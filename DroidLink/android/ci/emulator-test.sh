@@ -241,7 +241,7 @@ rm -f "$OUT/$OBB"
 # A PC asks for access: the app shows it, "Erlauben" goes back to the server.
 touch "$OUT/ask"
 sleep 3
-if seek "CI-PC"; then
+if seek "möchte zugreifen"; then
   log "OK: Anfrage eines PCs erscheint in der App"
   shot 9-pc-anfrage
   if xy=$(centre_exact "Erlauben"); then A shell input tap $xy; fi

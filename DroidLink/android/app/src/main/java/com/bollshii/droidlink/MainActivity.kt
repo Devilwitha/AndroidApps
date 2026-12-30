@@ -183,9 +183,6 @@ private fun App(autoStart: Boolean) {
         // ---------- what a restart of the phone undoes (RestoreUi.kt)
         RestoreCard()
 
-        // ---------- the other direction: this phone controls a PC (DeskUi.kt)
-        DeskCard(refresh)
-
         // ---------- own transmission
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -256,6 +253,10 @@ private fun App(autoStart: Boolean) {
                 ) { Text("Vom PC aus hier tippen: ${taps}×", fontWeight = FontWeight.Bold) }
             }
         }
+
+        // ---------- the other direction: this phone controls a PC (DeskUi.kt); below the test field, whose
+        // position must not move while the card fills in its search results
+        DeskCard(refresh)
 
         // ---------- remote access (RemoteUi.kt)
         RemoteCard(refresh)

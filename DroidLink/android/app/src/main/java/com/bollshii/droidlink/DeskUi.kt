@@ -133,9 +133,10 @@ fun DeskCard(refresh: Int) {
                     }) { Text("Vergessen") }
                 }
             }
-            if (entries.isEmpty() && !searching) Text(
-                "Kein PC gefunden. Am PC DroidLink.exe → Reiter „PC freigeben“ → „Freigabe starten“, dann hier „Suchen“.",
-                style = MaterialTheme.typography.bodySmall,
+            if (entries.isEmpty()) Text(
+                if (searching) "Suche PCs im WLAN und am Fernzugriff-Server …"
+                else "Kein PC gefunden. Am PC DroidLink.exe → Reiter „PC freigeben“ → „Freigabe starten“, dann hier „Suchen“.",
+                style = MaterialTheme.typography.bodySmall, minLines = 2,
             )
             if (hubError.isNotBlank()) Text("Fernzugriff-Server: $hubError", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
