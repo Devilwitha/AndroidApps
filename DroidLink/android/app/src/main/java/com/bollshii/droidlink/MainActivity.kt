@@ -83,7 +83,8 @@ class MainActivity : ComponentActivity() {
     /**
      * Remote access settings from the intent (DroidLink.exe setup over USB, CI test):
      * remote_server (address), remote_enable (on/off), pair_code (pair with the open wireless debugging dialog),
- * restore_game (package for the orientation overrides) and restore_run (check "Nach dem Neustart" now).
+     * restore_game (package for the orientation overrides), restore_run (check "Nach dem Neustart" now),
+     * desk_address / desk_hub (+ desk_name): "PC steuern" with a PC in the network or at the remote access server.
      */
     private fun handleRemote(i: Intent?) {
         if (i == null) return
@@ -96,6 +97,9 @@ class MainActivity : ComponentActivity() {
         // "Nach dem Neustart": package of the game (emulator test) and a run right away.
         i.getStringExtra("restore_game")?.let { Restore.setGame(this, it) }
         if (i.getBooleanExtra("restore_run", false)) Restore.run(this)
+        // "PC steuern" straight away: by address in the network or by the PC's id at the remote access server.
+        i.getStringExtra("desk_address")?.let { DeskActivity.open(this, Desk.Target(i.getStringExtra("desk_name") ?: it, address = it)) }
+        i.getStringExtra("desk_hub")?.let { DeskActivity.open(this, Desk.Target(i.getStringExtra("desk_name") ?: "PC", hubId = it)) }
         i.getStringExtra("pair_code")?.let { code ->
             val app = applicationContext
             thread {
@@ -178,6 +182,9 @@ private fun App(autoStart: Boolean) {
 
         // ---------- what a restart of the phone undoes (RestoreUi.kt)
         RestoreCard()
+
+        // ---------- the other direction: this phone controls a PC (DeskUi.kt)
+        DeskCard(refresh)
 
         // ---------- own transmission
         Card(Modifier.fillMaxWidth()) {

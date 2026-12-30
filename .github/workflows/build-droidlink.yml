@@ -106,7 +106,7 @@ jobs:
           if errorlevel 1 exit /b 1
           dir Build\DroidLink.exe
 
-      - name: Selbsttest (Verbindung, Bilder, Steuerung, Fernzugriff-Server gegen ein simuliertes Handy)
+      - name: Selbsttest (Verbindung, Bilder, Steuerung, Fernzugriff-Server, PC steuern gegen ein simuliertes Handy)
         shell: pwsh
         run: |
           $p = Start-Process -FilePath "Build\DroidLink.exe" -ArgumentList "--selftest", "$env:RUNNER_TEMP\selftest.txt", "Build\DroidLink.apk" -Wait -PassThru
@@ -239,5 +239,6 @@ jobs:
             In DroidLink.exe „Suchen“, dann „Mit scrcpy verbinden“ (USB/WLAN-ADB) oder „Mit DroidLink verbinden“ (Übertragung aus der App).
             **Fernzugriff (unterwegs):** Server mit `DroidLink.exe --hub` (oder Reiter „Fernzugriff“), in der App „ADB über TCP einschalten“ und die Server-Adresse eintragen. APK + OBB im Reiter „Installieren“.
             **Nach dem Neustart:** Die App prüft beim Öffnen, was ein Neustart des Handys zurücksetzt (Port 5555, Shizuku, Duo Fold Live, Bedienungshilfen, Ausrichtung für The Division), und stellt es über das eigene Drahtlose Debugging wieder ein.
+            **PC steuern:** Die App zeigt einen Windows-PC und steuert ihn mit Touch und Tastatur, der Ton des PCs spielt am Handy. Am PC: DroidLink.exe → Reiter „PC freigeben“ (oder `--share`), im WLAN direkt, unterwegs über den Fernzugriff-Server.
 
             Branch `${{ github.ref_name }}` · Commit ${{ github.sha }} · App im Emulator getestet, EXE-Selbsttest bestanden.

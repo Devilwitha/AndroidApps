@@ -114,6 +114,7 @@ namespace DroidLink
                         if (p[0] == "HUB") sb.AppendLine("● Läuft auf Port " + p[1] + " · Schlüssel " + Remote.ShortFingerprint(p[2]));
                         else if (p[0] == "DEVICE") sb.AppendLine("   " + Remote.Rest(l, 4) + ": " + (p[2] == "1" ? "online – adb 127.0.0.1:" + p[3] : "offline"));
                         else if (p[0] == "PENDING") sb.AppendLine("   wartet: " + (p[2] == "phone" ? "Handy" : "PC") + " „" + Remote.Rest(l, 4) + "“, Code " + p[1]);
+                        else if (p[0] == "HOST") sb.AppendLine("   PC steuern: " + Remote.Rest(l, 3) + (p[2] == "1" ? " (dieser PC)" : ""));
                     }
                     text = sb.ToString().TrimEnd();
                     color = lines.Any(l => l.StartsWith("PENDING")) ? Theme.Warning : Theme.Success;
@@ -161,7 +162,7 @@ namespace DroidLink
         // ---------------------------------------------------------------- this PC as client of another server
 
         /// <summary>This PC's id and secret for servers (secret protected for the Windows user).</summary>
-        static void RemoteIdentity(out string id, out string secret)
+        internal static void RemoteIdentity(out string id, out string secret)
         {
             id = Store.Get("remoteId", "");
             secret = "";

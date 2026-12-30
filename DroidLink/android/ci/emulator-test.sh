@@ -370,6 +370,135 @@ HUB_PID=$!
 for i in $(seq 1 90); do [ "$(grep -c ONLINE "$OUT/hub.log")" -ge 2 ] && break; sleep 1; done
 if [ "$(grep -c ONLINE "$OUT/hub.log")" -ge 2 ]; then log "OK: App verbindet sich nach Abbruch selbst wieder"; else fail "App verbindet sich nach Abbruch nicht wieder"; fi
 
+# ---------------------------------------------------------------- "PC steuern": the phone controls a PC
+# A stand-in for DroidLink.exe --share (ci/pc-standin.py, PIN 123456) on the CI machine: test picture, cursor, two
+# monitors and a 440 Hz tone; it logs what the app sends (pc.log). First in the network (10.0.2.2), then through the
+# hub stand-in (DESK), which must find the same pairing.
+log "--- PC steuern ---"
+centre_desc() {
+  local b
+  b=$(grep -o "content-desc=\"$1\"[^>]*bounds=\"\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\"" "$OUT/ui.xml" | head -n1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+')
+  [ -n "$b" ] || return 1
+  set -- $b
+  echo "$(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))"
+}
+pclog() { local n; n=$(grep -c "$1" "$OUT/pc.log" 2>/dev/null); echo "${n:-0}"; }
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$OUT/pc-key.pem" -out "$OUT/pc-cert.pem" -days 2 -subj "/CN=DroidLink PC Test" > /dev/null 2>&1
+rm -f "$OUT/pc.log" "$OUT/pc-info"
+python3 "$GITHUB_WORKSPACE/DroidLink/android/ci/pc-standin.py" "$OUT" "$GITHUB_WORKSPACE/DroidLink/android/ci/pc-test.jpg" > "$OUT/pc-stdout.txt" 2>&1 &
+PC_PID=$!
+sleep 2
+A logcat -c || true
+A shell am start -n "$PKG/.MainActivity" --es desk_address 10.0.2.2:50510 --es desk_name CI-PC > /dev/null
+for i in $(seq 1 20); do sleep 1; dump; grep -q 'text="Koppeln"' "$OUT/ui.xml" && break; done
+shot 13-pc-pin
+if grep -q 'Mit CI-PC koppeln' "$OUT/ui.xml"; then log "OK: Der PC fragt beim ersten Mal nach der PIN"; else fail "PIN-Abfrage erscheint nicht ($(tail -n2 "$OUT/pc.log" 2>/dev/null))"; fi
+b=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/ui.xml" | head -n1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+if [ -n "$b" ]; then set -- $b; A shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); fi
+sleep 1
+A shell input text 123456
+sleep 1
+dump
+xy=$(centre_exact "Koppeln") && A shell input tap $xy
+for i in $(seq 1 20); do [ "$(pclog 'ACK')" -ge 1 ] && break; sleep 1; done
+if [ "$(pclog 'PIN OK')" -ge 1 ] && [ "$(pclog 'ACK')" -ge 1 ]; then log "OK: Mit der PIN gekoppelt, Bilder kommen an und werden bestätigt"; else fail "Kopplung/Bilder: $(tail -n3 "$OUT/pc.log" 2>/dev/null)"; fi
+A logcat -d -s DroidLink:I > "$OUT/desk-logcat.txt" 2>/dev/null
+if grep -q "erstes Bild 960x540" "$OUT/desk-logcat.txt"; then log "OK: Testbild des PCs dekodiert (960×540)"; else fail "Testbild nicht dekodiert: $(grep 'PC steuern' "$OUT/desk-logcat.txt" | tail -n2)"; fi
+sleep 2
+shot 14-pc-steuern
+if grep -q "CONFIG 1440 70 30 1 0 wlan" "$OUT/pc.log"; then log "OK: Einstellungen im WLAN: 1440 px, 30 Bilder/s, Ton in voller Qualität"; else fail "CONFIG im WLAN: $(grep CONFIG "$OUT/pc.log" | tail -n1)"; fi
+sleep 5 # the menu folds away
+
+# Touch mode: tap = left click there, hold = right click, drag = drag with the left button.
+A shell input tap $((W/2)) $((H/2))
+sleep 1
+M=$(grep ' MOVE ' "$OUT/pc.log" | tail -n1)
+set -- $M
+if [ "$(pclog 'BUTTON 0 1')" -ge 1 ] && [ "$(pclog 'BUTTON 0 0')" -ge 1 ] && [ "${3:-0}" -gt 30000 ] && [ "${3:-0}" -lt 35500 ] && [ "${4:-0}" -gt 30000 ] && [ "${4:-0}" -lt 35500 ]; then
+  log "OK: Tippen in die Mitte = Klick in der Mitte des PC-Bildschirms (${3:-?},${4:-?})"
+else
+  fail "Tippen: $(grep -E 'MOVE|BUTTON' "$OUT/pc.log" | tail -n3 | tr '\n' ' ')"
+fi
+A shell input swipe $((W/2)) $((H/3)) $((W/2)) $((H/3)) 1000
+sleep 1
+if [ "$(pclog 'BUTTON 1 1')" -ge 1 ] && [ "$(pclog 'BUTTON 1 0')" -ge 1 ]; then log "OK: Halten = Rechtsklick"; else fail "Halten: $(grep BUTTON "$OUT/pc.log" | tail -n2 | tr '\n' ' ')"; fi
+D0=$(pclog 'BUTTON 0 1')
+A shell input swipe $((W/3)) $((H/2)) $((W*2/3)) $((H/2)) 800
+sleep 1
+if [ "$(pclog 'BUTTON 0 1')" -gt "$D0" ] && [ "$(grep -c ' MOVE ' "$OUT/pc.log")" -ge 4 ]; then log "OK: Ziehen = Ziehen mit gedrückter linker Taste"; else fail "Ziehen: $(tail -n3 "$OUT/pc.log" | tr '\n' ' ')"; fi
+
+# Keyboard: characters as text, Enter as key.
+A shell input text Hallo
+sleep 1
+A shell input keyevent 66
+sleep 1
+TYPED=$(grep ' TEXT ' "$OUT/pc.log" | awk '{print $3}' | tr -d '\n')
+if echo "$TYPED" | grep -q "Hallo" && [ "$(pclog 'KEY 13 1')" -ge 1 ] && [ "$(pclog 'KEY 13 0')" -ge 1 ]; then log "OK: Tastatur: Text „$TYPED“ und Enter kommen am PC an"; else fail "Tastatur: Text „$TYPED“, $(grep KEY "$OUT/pc.log" | tail -n2 | tr '\n' ' ')"; fi
+
+# Sound: the PC's tone is played here.
+A logcat -d -s DroidLink:I > "$OUT/desk-logcat.txt" 2>/dev/null
+if grep -q "Ton 48000 Hz, PCM" "$OUT/desk-logcat.txt"; then log "OK: Ton des PCs kommt an (48000 Hz, PCM)"; else fail "Ton: $(grep 'PC steuern' "$OUT/desk-logcat.txt" | tail -n2)"; fi
+if grep -q "Ton läuft" "$OUT/desk-logcat.txt"; then log "OK: $(grep -o 'Ton läuft.*' "$OUT/desk-logcat.txt" | head -n1)"; else log "HINWEIS: Wiedergabe im Emulator nicht bestätigt (Emulator ohne Tonausgabe?)"; fi
+
+# The PC has no picture (disconnected remote desktop): the app offers "Bildschirm wecken" (ACTION 1).
+touch "$OUT/pc-info"
+for i in $(seq 1 10); do sleep 1; dump; grep -q 'text="Bildschirm wecken"' "$OUT/ui.xml" && break; done
+shot 15-pc-bildschirm-wecken
+if xy=$(centre_exact "Bildschirm wecken"); then
+  A shell input tap $xy
+  sleep 1
+  if [ "$(pclog 'ACTION 1')" -ge 1 ]; then log "OK: Getrennte Sitzung gemeldet, „Bildschirm wecken“ geht an den PC"; else fail "„Bildschirm wecken“ kommt nicht am PC an"; fi
+else
+  fail "Hinweis „Bildschirm wecken“ erscheint nicht"
+fi
+rm -f "$OUT/pc-info"
+
+# Menu: quality "Sparsam".
+dump
+xy=$(centre_desc "Menü") && A shell input tap $xy
+sleep 1
+dump
+xy=$(centre_exact "Normal") && A shell input tap $xy
+sleep 1
+dump
+xy=$(centre "Sparsam (960 px") && A shell input tap $xy
+sleep 1
+if grep -q "CONFIG 960 50 15 1 0 wlan" "$OUT/pc.log"; then log "OK: Menü: Qualität „Sparsam“ geht an den PC"; else fail "Menü Qualität: $(grep CONFIG "$OUT/pc.log" | tail -n1)"; fi
+shot 16-pc-menue
+
+# In the background the pictures stop, the sound goes on (DeskService).
+A shell input keyevent 3
+sleep 2
+if grep -q "CONFIG 960 50 0 1 0 wlan" "$OUT/pc.log"; then log "OK: Im Hintergrund keine Bilder mehr, Ton läuft weiter"; else fail "Hintergrund: $(grep CONFIG "$OUT/pc.log" | tail -n1)"; fi
+if A shell dumpsys activity services "$PKG" | grep -q DeskService; then log "OK: Verbindung bleibt im Hintergrund (Vordergrunddienst)"; else fail "DeskService läuft im Hintergrund nicht"; fi
+
+# Through the remote access server: the hub stand-in lists the PC and connects; the pairing from the network counts.
+A shell am start -W -n "$PKG/.MainActivity" > /dev/null
+sleep 2
+if seek "Trennen"; then xy=$(centre_exact "Trennen") && A shell input tap $xy; fi
+sleep 2
+if [ "$(pclog 'GETRENNT wlan')" -ge 1 ]; then log "OK: „Trennen“ in der App beendet die Verbindung"; else fail "Trennen: $(tail -n2 "$OUT/pc.log" | tr '\n' ' ')"; fi
+if seek "über den Fernzugriff-Server · gekoppelt"; then log "OK: Der Server bietet den PC in der Liste an"; else fail "PC fehlt in der Liste des Servers ($(grep DESKS "$OUT/hub.log" | tail -n1))"; fi
+shot 17-pc-liste
+A logcat -c || true
+A shell am start -n "$PKG/.MainActivity" --es desk_hub cdcdcdcdcdcdcdcd --es desk_name CI-PC > /dev/null
+for i in $(seq 1 20); do [ "$(pclog 'ACK 1 server')" -ge 1 ] && break; sleep 1; done
+if [ "$(pclog 'TOKEN OK')" -ge 1 ] && [ "$(pclog 'ACK 1 server')" -ge 1 ]; then log "OK: Über den Server verbunden, ohne neue PIN (TLS bis zum PC)"; else fail "Über den Server: $(tail -n3 "$OUT/pc.log" | tr '\n' ' ') / $(tail -n2 "$OUT/hub.log" | tr '\n' ' ')"; fi
+if grep -q "CONFIG 960 50 15 2 0 server" "$OUT/pc.log"; then log "OK: Über den Server sparsam: 960 px, 15 Bilder/s, Ton als ADPCM"; else fail "CONFIG über den Server: $(grep CONFIG "$OUT/pc.log" | tail -n1)"; fi
+sleep 3
+A logcat -d -s DroidLink:I > "$OUT/desk-logcat.txt" 2>/dev/null
+if grep -q "Ton 48000 Hz, ADPCM" "$OUT/desk-logcat.txt"; then log "OK: ADPCM-Ton über den Server kommt an"; else fail "ADPCM-Ton: $(grep 'PC steuern' "$OUT/desk-logcat.txt" | tail -n2)"; fi
+shot 18-pc-ueber-server
+dump
+xy=$(centre_desc "Menü") && A shell input tap $xy
+sleep 1
+dump
+xy=$(centre_exact "Trennen") && A shell input tap $xy
+sleep 2
+if [ "$(pclog 'GETRENNT server')" -ge 1 ]; then log "OK: „Trennen“ im Viewer"; else fail "Trennen im Viewer: $(tail -n2 "$OUT/pc.log" | tr '\n' ' ')"; fi
+kill $PC_PID 2>/dev/null
+cp "$OUT/pc.log" "$OUT/pc-log.txt" 2>/dev/null
+
 # Optional: pairing with the emulator's wireless debugging (the PC-less setup). Depends on the emulator's Wi-Fi,
 # so only a note if it does not work. In the emulator port 5555 stays closed afterwards (qemu pipe).
 A reverse --remove tcp:5555 > /dev/null 2>&1

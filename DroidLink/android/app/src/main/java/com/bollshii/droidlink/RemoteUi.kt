@@ -231,7 +231,10 @@ fun RemoteCard(refresh: Int) {
             for (a in Remote.asks.toList()) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("PC „${a.name}“ möchte zugreifen – Code ${a.code}", fontWeight = FontWeight.Bold)
+                        Text(
+                            if (a.desk) "PC „${a.name}“ möchte sich für „PC steuern“ anmelden – Code ${a.code}" else "PC „${a.name}“ möchte zugreifen – Code ${a.code}",
+                            fontWeight = FontWeight.Bold,
+                        )
                         Text("Nur erlauben, wenn du das gerade selbst machst und der Code am PC derselbe ist.", style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { RemoteService.answer(ctx, a.pcId, true) }) { Text("Erlauben") }
