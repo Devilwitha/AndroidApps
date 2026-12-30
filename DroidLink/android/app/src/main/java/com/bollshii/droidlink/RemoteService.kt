@@ -209,7 +209,8 @@ class RemoteService : Service() {
                         }
                     }
                     "OPEN" -> p.getOrNull(1)?.let { sid -> thread(name = "remote-stream") { openStream(sid) } }
-                    "ASK" -> if (p.size >= 3) ask(p[1], p[2], Remote.rest(line, 3))
+                    "ASK" -> if (p.size >= 3) ask(p[1], p[2], Remote.rest(line, 3), false)
+                    "ASKDESK" -> if (p.size >= 3) ask(p[1], p[2], Remote.rest(line, 3), true)
                     "ERR" -> throw IOException(Remote.rest(line, 1))
                 }
             }
@@ -343,9 +344,9 @@ class RemoteService : Service() {
 
     private fun askId(pc: String) = 100 + (pc.hashCode() and 0xFFFF)
 
-    private fun ask(pc: String, code: String, name: String) {
+    private fun ask(pc: String, code: String, name: String, desk: Boolean) {
         main.post {
-            if (Remote.asks.none { it.pcId == pc }) Remote.asks.add(Remote.Ask(pc, code, name))
+            if (Remote.asks.none { it.pcId == pc }) Remote.asks.add(Remote.Ask(pc, code, name, desk))
         }
         fun action(allow: Boolean) = PendingIntent.getService(
             this, askId(pc) * 2 + if (allow) 1 else 0,
@@ -354,10 +355,12 @@ class RemoteService : Service() {
         )
         val n = NotificationCompat.Builder(this, CHANNEL_ASK)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("PC „$name“ möchte auf dieses Handy zugreifen")
+            .setContentTitle(if (desk) "PC „$name“ möchte sich für „PC steuern“ anmelden" else "PC „$name“ möchte auf dieses Handy zugreifen")
             .setContentText("Code $code – nur erlauben, wenn du das gerade selbst machst.")
             .setStyle(NotificationCompat.BigTextStyle().bigText(
-                "Über den Fernzugriff-Server möchte „$name“ ADB auf diesem Handy nutzen. Code $code muss am PC stehen. " +
+                if (desk) "„$name“ möchte über den Fernzugriff-Server erreichbar sein, damit du ihn unterwegs mit diesem Handy steuern kannst. " +
+                    "Code $code muss am PC stehen (DroidLink.exe, Reiter „PC freigeben“). Damit gehört der PC zu diesem Handy, auch für den Fernzugriff."
+                else "Über den Fernzugriff-Server möchte „$name“ ADB auf diesem Handy nutzen. Code $code muss am PC stehen. " +
                     "Danach fragt Android noch „USB-Debugging zulassen?“."
             ))
             .setContentIntent(openApp())

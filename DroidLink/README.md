@@ -1,6 +1,6 @@
 # DroidLink
 
-Zeigt den Bildschirm des Handys auf dem Windows-PC und lässt dich ihn dort mit **Maus, Tastatur und Controller** steuern. Es besteht aus zwei Teilen:
+Zeigt den Bildschirm des Handys auf dem Windows-PC und lässt dich ihn dort mit **Maus, Tastatur und Controller** steuern. Umgekehrt zeigt die App auch einen PC und steuert ihn, mit dem Ton des PCs am Handy ([PC steuern](#pc-steuern-das-handy-steuert-den-pc)). Es besteht aus zwei Teilen:
 
 - **DroidLink.apk** aufs Handy (Android 11+)
 - **DroidLink.exe** auf den PC (Windows 10/11, läuft ohne Installation; SmartScreen: „Weitere Informationen“ → „Trotzdem ausführen“)
@@ -65,6 +65,64 @@ DroidLink.exe --install -s 127.0.0.1:47811 --launch Spiel.apk main.12.com.firma.
 - ADB selbst fragt zusätzlich nach („USB-Debugging zulassen?“).
 - Port 5555 ist am Handy in jedem Netz offen. Fremde Geräte bekommen ohne „Zulassen“ am Handy aber keinen Zugriff. Wer das nicht will, schaltet den Fernzugriff aus und startet das Handy neu.
 
+## PC steuern (das Handy steuert den PC)
+
+Die App zeigt den Bildschirm eines Windows-PCs. Du steuerst ihn mit Touch und Tastatur, und der Ton des PCs spielt am Handy. Das geht im WLAN und unterwegs über den Fernzugriff-Server.
+
+1. **PC:** In DroidLink.exe auf dem Reiter **„PC freigeben“** „Freigabe starten“ drücken oder `DroidLink.exe --share` ausführen.
+   - Mit dem Haken „Beim Anmelden an Windows starten“ ist der PC immer erreichbar.
+   - Beim ersten Start fragt DroidLink, ob es die Windows-Firewall freigeben darf. Das ist für das WLAN nötig.
+2. **Handy:** In der App auf der Karte **„PC steuern“** den PC antippen.
+   - Im selben WLAN findet die App ihn selbst. Sonst die Adresse eintragen.
+   - Beim ersten Mal fragt sie nach der **PIN**, die DroidLink.exe anzeigt. Danach verbindet sich das Handy ohne PIN.
+3. **Unterwegs:** Mit dem Haken „Auch unterwegs über den Fernzugriff-Server“ meldet sich „PC freigeben“ beim Server an.
+   - Das ist der Server auf diesem PC, sonst der unter „Von einem anderen PC aus“.
+   - Die App zeigt den PC dann auch mobil an. Ist er im WLAN nicht erreichbar, nimmt sie von selbst den Weg über den Server.
+   - Beim ersten Mal fragt das Handy, ob dieser PC sich anmelden darf.
+
+| | Touch | Touchpad |
+|---|---|---|
+| Tippen | Klick an der Stelle | Klick am Zeiger |
+| Ziehen | Ziehen mit gedrückter linker Taste | Zeiger bewegen |
+| Halten | Rechtsklick | Halten und ziehen = Ziehen |
+| Zwei Finger | Scrollen, tippen = Rechtsklick | Scrollen, tippen = Rechtsklick |
+| Spreizen | Zoom; danach verschieben zwei Finger das Bild | Zoom; das Bild folgt dem Zeiger |
+
+- **Tastatur:** Die Handy-Tastatur tippt Text, unabhängig vom Tastaturlayout des PCs.
+  - Die Tastenleiste hat Esc, Tab, Strg, Alt, ⇧ und Win. Diese Tasten bleiben für die nächste Taste gedrückt, z. B. Strg + C.
+  - Außerdem: Entf, Pfeile, Pos1/Ende, Bild↑/↓, F1–F12 und Druck.
+  - Eine Bluetooth-Tastatur am Handy geht auch.
+- **Ton:**
+  - Beste Qualität: PCM, etwa 1,5 Mbit/s, Standard im WLAN.
+  - Sparsam: ADPCM, etwa 0,4 Mbit/s, Standard über den Server.
+  - Oder aus.
+  - Geht die App in den Hintergrund, stoppen die Bilder, und der Ton läuft weiter. Die Benachrichtigung hat „Trennen“. Ohne Ton trennt die App nach einer Minute im Hintergrund.
+- **Qualität:** Sparsam (960 px, 15 Bilder/s), Normal (1440 px, 30), Scharf (volle Auflösung, 30), Flüssig (1280 px, 60). Mehrere Monitore schaltest du in der Leiste um.
+- **Menü „Mehr“:** PC jetzt sperren, PC beim Trennen sperren, Zoom zurücksetzen.
+
+Grenzen:
+- Den Sperrbildschirm und die Windows-Sicherheitsabfrage (UAC) kann niemand fernbedienen, das lässt Windows nur einem Systemdienst zu. Die App zeigt das an.
+- Fenster mit Administratorrechten lassen sich nur steuern, wenn DroidLink.exe auch als Administrator läuft. Strg+Alt+Entf gibt es nicht.
+- **Getrennte Remotedesktop-Sitzung:** Wenn das Remotedesktop-Fenster geschlossen wurde, ohne dich abzumelden (typisch bei einem Server), zeichnet Windows kein Bild.
+  - „Bildschirm wecken“ in der App holt die Sitzung mit `tscon` an die Konsole des PCs. Das braucht Administratorrechte.
+  - Eine neue Remotedesktop-Verbindung holt die Sitzung zurück.
+  - Achtung: An der Konsole ist die Sitzung dann entsperrt.
+
+Kommandozeile (z. B. für Claude auf dem PC):
+
+```
+DroidLink.exe --share-status       PIN, Fernzugriff-Server, gekoppelte Handys, laufende Verbindungen
+DroidLink.exe --share-pin          neue PIN (gekoppelte Handys brauchen sie nicht)
+DroidLink.exe --share-remove ID    gekoppeltes Handy entfernen
+DroidLink.exe --share-kick | --share-stop | --share-autostart on|off
+```
+
+**Sicherheit:**
+- Jeder PC hat einen eigenen TLS-Schlüssel (`share-cert.pfx`). Die App merkt ihn sich beim Koppeln und lehnt später einen anderen ab.
+- Über den Server läuft die TLS-Verbindung durchgehend vom Handy bis zum PC. Der Server reicht nur Bytes weiter.
+- Die PIN ist nur zum Koppeln nötig. Danach meldet sich das Handy mit einem eigenen Schlüssel an.
+- Pro Verbindung gibt es 5 Versuche. Nach 10 falschen PINs sperrt der PC eine Minute.
+
 ## Nach dem Neustart
 
 Ein Neustart des Handys setzt einiges zurück. Die Karte **„Nach dem Neustart“** ganz oben in der App prüft das bei jedem Öffnen und stellt es wieder ein. Mit „Jetzt prüfen“ geht es auch von Hand. Dafür nutzt sie die eigene ADB-Verbindung der App: Das Drahtlose Debugging muss an bleiben, ein WLAN ist nötig, und DroidLink muss einmal gekoppelt sein (siehe Fernzugriff). Neu koppeln ist nach einem Neustart nicht nötig, die App findet den neuen Port des Drahtlosen Debuggings selbst.
@@ -103,6 +161,11 @@ Nicht installierte Apps werden übersprungen. Andere Bedienungshilfen bleiben un
   - Das Protokoll steht oben in `windows/Remote.cs` (Server `Hub`, PC-Seite `RemoteClient`, `ApkInstaller`). In der App sind es `Remote.kt`, `RemoteService.kt` und `SelfAdb.kt`.
   - Die App verbindet sich über [libadb-android](https://github.com/MuntashirAkon/libadb-android) (Apache-2.0) mit dem eigenen adbd. Es koppelt per SPAKE2 (spake2-android, LGPL-3.0) und nutzt TLS 1.3 über [Conscrypt](https://github.com/google/conscrypt) (Apache-2.0). Danach sendet die App `tcpip:5555`.
   - Server-Daten liegen in `%LOCALAPPDATA%\DroidLink\hub.txt`, das Protokoll in `hub.log`.
+- **PC steuern:**
+  - PC-Seite: `windows/Desk.cs` (Protokoll oben in der Datei, `DeskHost`, Sitzung, Anbindung an den Server), `windows/DeskNative.cs` (Bild per GDI `StretchBlt` mit Mauszeiger, Eingaben per `SendInput`, Ton per WASAPI-Loopback) und `windows/DeskUi.cs` (Reiter, `--share …`, Selbsttest).
+  - Bilder: JPEG in Teilen zu 16 KB, damit der Ton dazwischen passt. Höchstens zwei Bilder sind unterwegs (Bestätigung der App), unveränderte Bilder werden nicht gesendet.
+  - App: `DeskProtocol.kt` (Nachrichten, ADPCM, Tasten → Windows-Tastencodes), `Desk.kt` (Verbindung, Kopplung, Ton über AudioTrack, Suche), `DeskView.kt` (Bild auf eigenem Thread, Gesten, Tastatur), `DeskActivity.kt`, `DeskUi.kt` und `DeskService.kt`.
+  - Der Server (`Remote.cs`) kennt dafür HOST, HDATA, DESKS und DESK.
 - **Nach dem Neustart:** `Restore.kt` (Prüfungen als Shell-Benutzer über `SelfAdb.withShell`) und `RestoreUi.kt`. Die Shell-Ausgaben (`dumpsys platform_compat`, `dumpsys notification --noredact`, `enabled_accessibility_services`) werten Unit-Tests aus (`RestoreTest.kt`).
 - **Tests:**
   - App: Ein Android-Emulator startet die Übertragung. Ein Python-Programm spielt den PC: Es empfängt Bilder, tippt auf das Testfeld der App (Bedienungshilfe) und drückt Home. Danach stoppt es die Übertragung vom PC aus. Der Test startet sie in der App neu und stoppt sie mit dem roten Knopf.
@@ -113,6 +176,11 @@ Nicht installierte Apps werden übersprungen. Andere Bedienungshilfen bleiben un
   - Fernzugriff im Emulator: Ein Python-Ersatz des Servers (`android/ci/hub-standin.py`) gibt die App mit ihrem Code frei. Danach laufen echtes `adb shell`, die Installation einer APK und eine 30-MB-OBB durch den Tunnel.
     - Außerdem prüft der Test die Anfrage eines PCs („Erlauben“), das Bestätigen des App-Schlüssels (libadb) und das Wiederverbinden.
     - Da adbd im Emulator nicht über TCP lauscht, ersetzt dort `adb reverse` den Port 5555.
+  - PC steuern im Emulator: Ein Python-Ersatz für `DroidLink.exe --share` (`android/ci/pc-standin.py`) sendet Testbild, Mauszeiger und einen 440-Hz-Ton.
+    - Der Test koppelt mit der PIN, tippt, hält, zieht und schreibt. Er prüft jede Nachricht der App, die Qualitätswahl, „Bildschirm wecken“ und den Hintergrund (Ton ja, Bilder nein).
+    - Danach verbindet er über den Server-Ersatz neu, mit derselben Kopplung und ADPCM-Ton.
+    - `DroidLink.exe --selftest` prüft die PC-Seite mit einem simulierten Handy: PIN, Schlüssel, Bilder, Mauszeiger, Klick und Text in ein Testfenster, Ton, und den Weg über einen echten Server.
+    - Die ADPCM-Referenz teilen sich beide Tests.
   - Nach dem Neustart im Emulator: Der Test setzt zurück, was ein Neustart zurücksetzt. DroidPlay vertritt dabei The Division, Shizuku (aus seinem GitHub-Release), Duo Fold Live und DroidIsland sind echt. Danach prüft er, ob die App alles wieder eingestellt hat: Ausrichtung, Shizuku-Start, Neustart von Duo Fold Live, Overlay, Benachrichtigungen und Bedienungshilfen.
 
 ## Bauen

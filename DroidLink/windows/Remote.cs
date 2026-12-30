@@ -17,9 +17,18 @@
 //   LIST 1 <pc-id> <secret> <pc-name>       → DEV <id> <0|1> <name> … END | PENDING <code>, WAIT …, then DEV … END | ERR <text>
 //   CLIENT 1 <pc-id> <secret> <id> <pc-name> → OK, then raw bytes | ERR <text>
 //   ADMIN 1 <key> <command>                 only from this PC: STATUS | APPROVE <code> | REJECT <code> | REMOVE <id> | STOP
+// "PC steuern" (Desk.cs) – the other direction, the phone controls a PC:
+//   HOST 1 <pc-id> <secret> <desk-id> <pc-name> → OK | PENDING <code>, WAIT …, then OK | ERR <text>   (a PC offers itself;
+//       <desk-id> is the id of its "PC steuern", the same the app sees in the network)
+//       afterwards hub→PC: OPEN <stream>, PING;  PC→hub: PONG, PING, FAIL <stream> <text>
+//       hub→phone: ASKDESK <pc-id> <code> <pc-name> (like ASK; the phone answers ALLOW/DENY)
+//   HDATA 1 <pc-id> <secret> <stream>       → OK, then raw bytes to the phone
+//   DESKS 1 <id> <secret>                   → HOST <pc-id> <desk-id> <pc-name> … END | ERR <text>   (PCs this phone may control)
+//   DESK 1 <id> <secret> <pc-id>            → OK, then raw bytes to the PC's "PC steuern" (TLS inside) | ERR <text>
 // <id> and <secret> are random hex strings the phone or PC makes itself; the hub only keeps SHA-256 of the secret.
 // A new phone waits until it is approved on the hub PC (the app shows the code). A new PC waits until the phone
-// allows it (notification in the app) or until it is approved on the hub PC.
+// allows it (notification in the app) or until it is approved on the hub PC. A HOST from the hub PC itself needs no
+// approval; it is offered to every phone of the hub.
 
 using System;
 using System.Collections.Generic;
@@ -167,12 +176,17 @@ namespace DroidLink
         /// <summary>The hub's TLS certificate (self-signed, made on first start). Apps and PCs pin its SHA-256.</summary>
         public static X509Certificate2 LoadOrCreateCert(string dir)
         {
-            string f = Path.Combine(dir, "hub-cert.pfx");
+            return LoadOrCreateCert(dir, "hub-cert.pfx", "CN=DroidLink Fernzugriff");
+        }
+
+        public static X509Certificate2 LoadOrCreateCert(string dir, string file, string subject)
+        {
+            string f = Path.Combine(dir, file);
             if (!File.Exists(f))
             {
                 using (var rsa = new RSACng(2048))
                 {
-                    var req = new CertificateRequest("CN=DroidLink Fernzugriff", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+                    var req = new CertificateRequest(subject, rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
                     using (var c = req.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-2), DateTimeOffset.UtcNow.AddYears(30)))
                         File.WriteAllBytes(f, c.Export(X509ContentType.Pfx, PfxPassword));
                 }
@@ -267,10 +281,20 @@ namespace DroidLink
             }
         }
 
+        /// <summary>A PC that offers "PC steuern" (HOST connection, while it is online).</summary>
+        class Host
+        {
+            public string Id, DeskId, Name, Hash;
+            public bool Local;
+            public Link Link;
+        }
+
         /// <summary>A phone or PC that waits for approval.</summary>
         class Pending
         {
             public bool Phone;
+            /// <summary>A PC that wants to offer "PC steuern" (the phone gets ASKDESK instead of ASK).</summary>
+            public bool Desk;
             public string Code, Id, Hash, Name;
             public DateTime Since = DateTime.UtcNow;
             public readonly ManualResetEvent Decided = new ManualResetEvent(false);
@@ -301,6 +325,7 @@ namespace DroidLink
         readonly object sync = new object();
         readonly Dictionary<string, Device> devices = new Dictionary<string, Device>();
         readonly Dictionary<string, Pc> pcs = new Dictionary<string, Pc>();
+        readonly Dictionary<string, Host> hosts = new Dictionary<string, Host>();
         readonly List<Pending> pending = new List<Pending>();
         readonly Dictionary<string, Wait> waits = new Dictionary<string, Wait>();
         readonly Queue<string> adbQueue = new Queue<string>();
@@ -373,6 +398,7 @@ namespace DroidLink
                     if (d.Local != null) try { d.Local.Stop(); } catch { }
                     if (d.Link != null) d.Link.Close();
                 }
+                foreach (var h in hosts.Values) h.Link.Close();
                 foreach (var p in pending) p.Decided.Set();
                 Monitor.PulseAll(sync);
             }
@@ -461,6 +487,10 @@ namespace DroidLink
                     case "DATA": keep = Data(c, s, line); break;
                     case "LIST": List(c, s, line, who); break;
                     case "CLIENT": keep = Client(c, s, line); break;
+                    case "HOST": HostConn(c, s, line, who, IPAddress.IsLoopback(addr)); break;
+                    case "HDATA": keep = HostData(c, s, line); break;
+                    case "DESKS": Desks(s, line); break;
+                    case "DESK": keep = DeskConn(c, s, line); break;
                     case "ADMIN": Admin(s, line, IPAddress.IsLoopback(addr)); break;
                     default: Remote.WriteLine(s, "ERR unbekannt"); break;
                 }
@@ -537,7 +567,7 @@ namespace DroidLink
             if (!link.Send("OK " + d.Port)) return;
             log("● " + d.Name + " ist online (" + who + ") – adb: 127.0.0.1:" + d.Port);
             QueueAdb("connect 127.0.0.1:" + d.Port);
-            foreach (var pc in askPcs) link.Send("ASK " + pc.Id + " " + pc.Code + " " + pc.Name);
+            foreach (var pc in askPcs) link.Send((pc.Desk ? "ASKDESK " : "ASK ") + pc.Id + " " + pc.Code + " " + pc.Name);
 
             try
             {
@@ -609,20 +639,28 @@ namespace DroidLink
         /// <summary>Asks the phone for a new stream to its adbd. Null with an error text if it does not come.</summary>
         SslStream OpenToPhone(Device d, out TcpClient tcp, out string error)
         {
-            tcp = null;
-            var w = new Wait { DeviceId = d.Id };
-            string sid;
             Link link;
+            lock (sync) link = d.Link;
+            var s = OpenStream(link, d.Id, out tcp, out error);
+            if (s == null && error == null) error = link == null ? "Das Handy ist gerade nicht mit dem Server verbunden." : "Das Handy antwortet nicht.";
+            return s;
+        }
+
+        /// <summary>OPEN over a control connection (phone or PC) and wait for its data connection (DATA/HDATA).</summary>
+        SslStream OpenStream(Link link, string owner, out TcpClient tcp, out string error)
+        {
+            tcp = null;
+            error = null;
+            var w = new Wait { DeviceId = owner };
+            string sid;
             lock (sync)
             {
-                link = d.Link;
                 sid = (++nextStream).ToString();
                 waits[sid] = w;
             }
             if (link == null || !link.Send("OPEN " + sid))
             {
                 lock (sync) waits.Remove(sid);
-                error = "Das Handy ist gerade nicht mit dem Server verbunden.";
                 return null;
             }
             w.Ready.WaitOne(20000);
@@ -631,11 +669,10 @@ namespace DroidLink
                 waits.Remove(sid);
                 if (w.Ssl == null)
                 {
-                    error = w.Error ?? "Das Handy antwortet nicht.";
+                    error = w.Error;
                     return null;
                 }
             }
-            error = null;
             tcp = w.Tcp;
             return w.Ssl;
         }
@@ -778,6 +815,155 @@ namespace DroidLink
             return true;
         }
 
+        // ------------------------------------------------------------ "PC steuern": PCs offer themselves to the phones
+
+        /// <summary>Call inside lock (sync): may this phone control this PC?</summary>
+        bool Visible(Host h, string deviceId)
+        {
+            Pc pc;
+            return devices.ContainsKey(deviceId) && (h.Local || pcs.TryGetValue(h.Id, out pc) && pc.Devices.Contains(deviceId));
+        }
+
+        void HostConn(TcpClient c, SslStream s, string line, string who, bool local)
+        {
+            var p = line.Split(' ');
+            if (p.Length < 5 || !Remote.IsHex(p[2], 16, 64) || !Remote.IsHex(p[3], 32, 128) || !Remote.IsHex(p[4], 8, 64)) { Remote.WriteLine(s, "ERR Format"); return; }
+            string id = p[2].ToLowerInvariant(), hash = Remote.Sha256Hex(p[3]), deskId = p[4].ToLowerInvariant(), name = Remote.CleanName(Remote.Rest(line, 5), "PC");
+            if (!local)
+            {
+                Pending pend = null;
+                List<Link> ask = null;
+                lock (sync)
+                {
+                    Pc pc;
+                    pcs.TryGetValue(id, out pc);
+                    if (pc != null && pc.Hash != hash) { Remote.WriteLine(s, "ERR Der Server kennt diesen PC mit einem anderen Schlüssel."); return; }
+                    if (pc == null || !pc.Devices.Any(devices.ContainsKey))
+                    {
+                        pend = pending.FirstOrDefault(x => !x.Phone && x.Id == id && x.Hash == hash);
+                        if (pend == null)
+                        {
+                            pending.RemoveAll(x => !x.Phone && x.Id == id || DateTime.UtcNow - x.Since > TimeSpan.FromHours(2));
+                            if (pending.Count >= 30) pending.RemoveAt(0);
+                            pend = new Pending { Phone = false, Desk = true, Id = id, Hash = hash, Name = name, Code = Remote.Code(id, p[3]) };
+                            pending.Add(pend);
+                            log("PC „" + name + "“ (" + who + ") möchte „PC steuern“ anbieten – Code " + pend.Code + ". Das Handy fragt nach (oder hier freigeben).");
+                        }
+                        ask = devices.Values.Where(d => d.Link != null).Select(d => d.Link).ToList();
+                    }
+                }
+                if (pend != null)
+                {
+                    foreach (var l in ask) l.Send((pend.Desk ? "ASKDESK " : "ASK ") + id + " " + pend.Code + " " + name);
+                    Remote.WriteLine(s, "PENDING " + pend.Code);
+                    while (!pend.Decided.WaitOne(25000))
+                    {
+                        if (stopped) return;
+                        Remote.WriteLine(s, "WAIT");
+                    }
+                    if (stopped) return;
+                    if (!pend.Approved) { Remote.WriteLine(s, "ERR " + (pend.Why ?? "Abgelehnt.")); return; }
+                }
+            }
+            var host = new Host { Id = id, DeskId = deskId, Name = name, Hash = hash, Local = local, Link = new Link { Tcp = c, Ssl = s } };
+            Host old;
+            lock (sync)
+            {
+                hosts.TryGetValue(id, out old);
+                hosts[id] = host;
+            }
+            if (old != null) old.Link.Close();
+            c.ReceiveTimeout = 150000;
+            if (!host.Link.Send("OK")) return;
+            log("● PC „" + name + "“ bietet „PC steuern“ an" + (local ? " (dieser PC)" : " (" + who + ")"));
+            try
+            {
+                string l;
+                while ((l = Remote.ReadLine(s)) != null)
+                {
+                    var q = l.Split(' ');
+                    if (q[0] == "PING") host.Link.Send("PONG");
+                    else if (q[0] == "FAIL" && q.Length >= 2) Fail(q[1], Remote.Rest(l, 2));
+                }
+            }
+            catch { }
+            bool current;
+            lock (sync)
+            {
+                current = hosts.TryGetValue(id, out old) && old == host;
+                if (current) hosts.Remove(id);
+            }
+            if (current && !stopped) log("○ PC „" + name + "“: „PC steuern“ nicht mehr erreichbar");
+        }
+
+        bool HostData(TcpClient c, SslStream s, string line)
+        {
+            var p = line.Split(' ');
+            if (p.Length < 5) { Remote.WriteLine(s, "ERR Format"); return false; }
+            string id = p[2].ToLowerInvariant(), hash = Remote.Sha256Hex(p[3]), sid = p[4];
+            Wait w;
+            lock (sync)
+            {
+                Host h;
+                if (!hosts.TryGetValue(id, out h) || h.Hash != hash) { Remote.WriteLine(s, "ERR Schlüssel"); return false; }
+                if (!waits.TryGetValue(sid, out w) || w.DeviceId != "pc:" + id) { Remote.WriteLine(s, "ERR Stream"); return false; }
+            }
+            Remote.WriteLine(s, "OK");
+            lock (sync)
+            {
+                if (!waits.Remove(sid)) return false;
+                c.ReceiveTimeout = 0;
+                c.SendTimeout = 120000;
+                w.Ssl = s;
+                w.Tcp = c;
+            }
+            w.Ready.Set();
+            return true;
+        }
+
+        void Desks(SslStream s, string line)
+        {
+            var p = line.Split(' ');
+            if (p.Length < 4) { Remote.WriteLine(s, "ERR Format"); return; }
+            string id = p[2].ToLowerInvariant(), hash = Remote.Sha256Hex(p[3]);
+            List<string> lines;
+            lock (sync)
+            {
+                Device d;
+                if (!devices.TryGetValue(id, out d) || d.Hash != hash) { Remote.WriteLine(s, "ERR Dieses Handy ist am Server nicht freigegeben."); return; }
+                lines = hosts.Values.Where(h => Visible(h, id)).OrderBy(h => h.Name).Select(h => "HOST " + h.Id + " " + h.DeskId + " " + h.Name).ToList();
+            }
+            foreach (var l in lines) Remote.WriteLine(s, l);
+            Remote.WriteLine(s, "END");
+        }
+
+        bool DeskConn(TcpClient c, SslStream s, string line)
+        {
+            var p = line.Split(' ');
+            if (p.Length < 5) { Remote.WriteLine(s, "ERR Format"); return false; }
+            string id = p[2].ToLowerInvariant(), hash = Remote.Sha256Hex(p[3]), pcId = p[4].ToLowerInvariant();
+            Host h;
+            lock (sync)
+            {
+                Device d;
+                if (!devices.TryGetValue(id, out d) || d.Hash != hash) { Remote.WriteLine(s, "ERR Dieses Handy ist am Server nicht freigegeben."); return false; }
+                if (!hosts.TryGetValue(pcId, out h) || !Visible(h, id))
+                {
+                    Remote.WriteLine(s, "ERR Der PC ist gerade nicht über den Server erreichbar (läuft dort „PC freigeben“?).");
+                    return false;
+                }
+            }
+            TcpClient htcp;
+            string error;
+            var hs = OpenStream(h.Link, "pc:" + h.Id, out htcp, out error);
+            if (hs == null) { Remote.WriteLine(s, "ERR " + (error ?? "Der PC antwortet nicht.")); return false; }
+            Remote.WriteLine(s, "OK");
+            c.ReceiveTimeout = 0;
+            c.SendTimeout = 120000;
+            Remote.Relay(s, hs, c, htcp);
+            return true;
+        }
+
         void Admin(SslStream s, string line, bool local)
         {
             var p = line.Split(' ');
@@ -819,6 +1005,7 @@ namespace DroidLink
                 foreach (var d in devices.Values) r.Add("DEVICE " + d.Id + " " + (d.Link != null ? "1" : "0") + " " + d.Port + " " + d.Name);
                 foreach (var x in pending) r.Add("PENDING " + x.Code + " " + (x.Phone ? "phone" : "pc") + " " + x.Id + " " + x.Name);
                 foreach (var pc in pcs.Values) r.Add("PC " + pc.Id + " " + pc.Devices.Count + " " + pc.Name);
+                foreach (var h in hosts.Values) r.Add("HOST " + h.Id + " " + (h.Local ? "1" : "0") + " " + h.Name);
                 return r;
             }
         }
@@ -889,7 +1076,7 @@ namespace DroidLink
                 lock (sync) Monitor.Wait(sync, 45000);
                 if (stopped) return;
                 List<Link> links;
-                lock (sync) links = devices.Values.Where(d => d.Link != null).Select(d => d.Link).ToList();
+                lock (sync) links = devices.Values.Where(d => d.Link != null).Select(d => d.Link).Concat(hosts.Values.Select(h => h.Link)).ToList();
                 foreach (var l in links) l.Send("PING");
             }
         }
@@ -1397,12 +1584,13 @@ namespace DroidLink
 
         public static bool Handles(string a)
         {
-            return a == "--hub" || a.StartsWith("--hub-") || a == "--install" || a == "--remote-help";
+            return a == "--hub" || a.StartsWith("--hub-") || a == "--install" || a == "--remote-help" || a.StartsWith("--share");
         }
 
         public static int Run(string[] args)
         {
             UseConsole();
+            if (args[0].StartsWith("--share")) return DeskCli.Run(args);
             try
             {
                 switch (args[0])
@@ -1442,6 +1630,7 @@ namespace DroidLink
             Console.WriteLine("  --hub-approve CODE      Handy oder PC freigeben (Code aus der App)");
             Console.WriteLine("  --hub-reject CODE | --hub-remove ID | --hub-stop | --hub-autostart on|off");
             Console.WriteLine("  --install [-s SERIAL] [--launch] DATEI|ORDNER …   APK(s) installieren, OBB nach /sdcard/Android/obb/<Paket>/");
+            DeskCli.Help();
         }
 
         static int Admin(string command)
@@ -1463,6 +1652,7 @@ namespace DroidLink
                     case "DEVICE": Console.WriteLine("  Handy  " + (p[2] == "1" ? "online " : "offline") + "  adb -s 127.0.0.1:" + p[3] + "   " + Remote.Rest(l, 4) + "  [" + p[1] + "]"); break;
                     case "PENDING": Console.WriteLine("  WARTET " + p[1] + "  " + (p[2] == "phone" ? "Handy" : "PC") + " „" + Remote.Rest(l, 4) + "“  → --hub-approve " + p[1]); break;
                     case "PC": Console.WriteLine("  PC     " + Remote.Rest(l, 3) + " (" + p[2] + " Handy/s)  [" + p[1] + "]"); break;
+                    case "HOST": Console.WriteLine("  PC steuern: " + Remote.Rest(l, 3) + (p[2] == "1" ? " (dieser PC)" : "") + "  [" + p[1] + "]"); break;
                     default: Console.WriteLine(l); break;
                 }
             }

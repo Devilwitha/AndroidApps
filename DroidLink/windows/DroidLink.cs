@@ -83,6 +83,12 @@ namespace DroidLink
                 if (args.Length > 4) using (var b = QrCode.Render(m, 8)) b.Save(args[4], ImageFormat.Png);
                 return 0;
             }
+            // Developer output of the ADPCM reference for the app's unit test: --desk-vector <out.txt>
+            if (args.Length >= 2 && args[0] == "--desk-vector")
+            {
+                DeskSelfTest.PrintVector(args[1]);
+                return 0;
+            }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MainForm());
@@ -1682,6 +1688,7 @@ namespace DroidLink
             var tabs = new DarkTabs(Theme.Card, Theme.Card);
             tabs.AddPage("WLAN-ADB", wifi);
             tabs.AddPage("Fernzugriff", RemotePage());
+            tabs.AddPage("PC freigeben", SharePage());
             tabs.AddPage("Installieren", InstallPage());
             tabs.AddPage("scrcpy-Optionen", options);
             root.Controls.Add(Card(tabs), 1, 0);
@@ -2255,6 +2262,7 @@ namespace DroidLink
             var report = new StringBuilder();
             bool ok = true;
             Action<bool, string> check = (cond, what) => { report.AppendLine((cond ? "OK   " : "FAIL ") + what); if (!cond) ok = false; };
+            Action<string> note = what => report.AppendLine("NOTE " + what);
             try
             {
                 var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -2371,6 +2379,7 @@ namespace DroidLink
                 check(rnd.Length == 10 && rnd.All(char.IsLetterOrDigit), "Zufallstext für den QR-Code: " + rnd.Length + " Zeichen");
 
                 RemoteSelfTest.Run(check, apk);
+                DeskSelfTest.Run(check, note);
             }
             catch (Exception e)
             {

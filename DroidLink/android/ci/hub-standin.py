@@ -2,7 +2,8 @@
 """Stand-in for the remote access server (DroidLink.exe --hub, Remote.cs) in the emulator test.
 
 Speaks the same protocol with the DroidLink app: TLS on port 47800, PHONE/DATA lines, OPEN/ASK/PING to the phone, and
-a local adb port 127.0.0.1:47811 whose connections go through the phone to its adbd. Controlled through files in OUT:
+a local adb port 127.0.0.1:47811 whose connections go through the phone to its adbd. DESKS/DESK ("PC steuern") lead to
+the stand-in PC on 127.0.0.1:50510 (pc-standin.py). Controlled through files in OUT:
   approve   → the waiting phone gets "OK"           (hub-code.txt: the code the server computed)
   ask       → sends "ASK" for a test PC             (hub-answer.txt: ALLOW/DENY from the phone)
 Events go to hub.log.
@@ -19,6 +20,8 @@ import time
 OUT = sys.argv[1]
 CHARS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 PC_ID = "ab" * 8
+PC_HUB_ID = "cd" * 8  # "PC steuern": the stand-in PC's id at this server
+DESK_ID = "0123456789abcdef"  # and its own id (pc-standin.py)
 
 ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 ctx.load_cert_chain(os.path.join(OUT, "hub-cert.pem"), os.path.join(OUT, "hub-key.pem"))
@@ -125,6 +128,25 @@ def serve(raw):
             if phone["ctl"] is s:
                 phone["ctl"] = None
             log("OFFLINE")
+        elif p[0] == "DESKS":
+            # "PC steuern": the stand-in PC (pc-standin.py on port 50510) offers itself through this server
+            if p[2] != phone["id"] or p[3] != phone["secret"]:
+                s.sendall(b"ERR Dieses Handy ist am Server nicht freigegeben.\n")
+            else:
+                s.sendall(f"HOST {PC_HUB_ID} {DESK_ID} CI-PC\nEND\n".encode())
+                log("DESKS")
+            s.close()
+        elif p[0] == "DESK":
+            if p[2] != phone["id"] or p[3] != phone["secret"] or p[4] != PC_HUB_ID:
+                s.sendall(b"ERR Kein Zugriff.\n")
+                s.close()
+                return
+            # from 127.0.0.2: the stand-in PC tells this apart from the emulator's own connections (127.0.0.1)
+            c = socket.create_connection(("127.0.0.1", 50510), timeout=5, source_address=("127.0.0.2", 0))
+            c.settimeout(None)
+            s.sendall(b"OK\n")
+            log("DESK")
+            relay(c, s)
         elif p[0] == "DATA":
             sid = p[4]
             w = waits.get(sid)

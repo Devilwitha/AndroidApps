@@ -43,7 +43,8 @@ object Remote {
     /** PCs that ask for access (also shown as notifications). Only changed on the main thread. */
     val asks = mutableStateListOf<Ask>()
 
-    data class Ask(val pcId: String, val code: String, val name: String)
+    /** [desk]: the PC wants to offer "PC steuern" (ASKDESK), otherwise it wants ADB on this phone (ASK). */
+    data class Ask(val pcId: String, val code: String, val name: String, val desk: Boolean = false)
 
     // ---- settings
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("remote", Context.MODE_PRIVATE)
