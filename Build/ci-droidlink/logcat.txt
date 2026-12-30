@@ -1,9 +1,7 @@
 --------- beginning of main
-12-30 14:52:18.385  2846  8676 I DroidLink: PC steuern: verbunden mit CI-PC (Server)
-12-30 14:52:18.390  2846  8676 I DroidLink: PC steuern: Info 0 
-12-30 14:52:18.543  2846  8676 I DroidLink: PC steuern: Ton 48000 Hz, ADPCM
-12-30 14:52:18.551  2846  8676 I DroidLink: PC steuern: erstes Bild 960x540
-12-30 14:52:20.055  2846  8676 I DroidLink: PC steuern: Ton läuft, 1540 ms gespielt
-12-30 14:52:30.844  2846  8676 I DroidLink: PC steuern: Der PC hat die Verbindung beendet.
-12-30 14:52:32.535  2846  8676 I DroidLink: PC steuern: Der Server antwortet nicht.
-12-30 14:53:18.180  2846  5710 I DroidLink: Fernzugriff: Der Server hat die Verbindung beendet.
+12-30 15:06:37.988  3404  8780 I DroidLink: PC steuern: verbunden mit CI-PC (Server)
+12-30 15:06:37.990  3404  8780 I DroidLink: PC steuern: Info 0 
+12-30 15:06:38.192  3404  8780 I DroidLink: PC steuern: Ton 48000 Hz, ADPCM
+12-30 15:06:38.203  3404  8780 I DroidLink: PC steuern: erstes Bild 960x540
+12-30 15:06:40.184  3404  8780 I DroidLink: PC steuern: Ton läuft, 1560 ms gespielt
+12-30 15:07:38.859  3404  5521 I DroidLink: Fernzugriff: Der Server hat die Verbindung beendet.

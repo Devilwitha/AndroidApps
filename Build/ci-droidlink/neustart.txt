@@ -1,20 +1,20 @@
-12-30 14:47:23.364  2846  2846 I DroidLink: Neustart-Check adb: FAIL DroidLink ist noch nicht mit dem Drahtlosen Debugging gekoppelt.
-12-30 14:50:16.804  2846  2846 I DroidLink: Neustart-Check beginnt
-12-30 14:50:16.805  2846  2846 I DroidLink: Neustart-Check adb: RUN verbindet …
-12-30 14:50:16.805  2846  2846 I DroidLink: Neustart-Check tcp: OK an
-12-30 14:50:16.939  2846  2846 I DroidLink: Neustart-Check adb: OK verbunden über Port 5555
-12-30 14:50:17.027  2846  2846 I DroidLink: Neustart-Check game: INFO com.bollshii.droidplay
-12-30 14:50:17.110  2846  2846 I DroidLink: Neustart-Check game:OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE: FIXED neu gesetzt
-12-30 14:50:17.175  2846  2846 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION: FIXED neu gesetzt
-12-30 14:50:17.177  2846  2846 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION_TO_USER: OK gibt es auf diesem Android nicht
-12-30 14:50:17.220  2846  2846 I DroidLink: Neustart-Check shizuku: RUN wird gestartet …
-12-30 14:50:19.457  2846  2846 I DroidLink: Neustart-Check shizuku: FIXED gestartet (mit libshizuku.so)
-12-30 14:50:19.474  2846  2846 I DroidLink: Neustart-Check duo: RUN prüft …
-12-30 14:50:19.574  2846  2846 I DroidLink: Neustart-Check duo:overlay: FIXED wieder erlaubt
-12-30 14:50:19.691  2846  2846 I DroidLink: Neustart-Check duo:notify: FIXED wieder erlaubt
-12-30 14:50:27.932  2846  2846 I DroidLink: Neustart-Check duo: RUN wird neu gestartet …
-12-30 14:50:31.986  2846  2846 I DroidLink: Neustart-Check duo:a11y: FIXED war rausgeflogen – wieder eingetragen
-12-30 14:50:57.565  2846  2846 I DroidLink: Neustart-Check duo: FAIL auch nach dem Neustart nicht: keine Meldung der App
-12-30 14:50:57.565  2846  2846 I DroidLink: Neustart-Check duo:perm: INFO nicht prüfbar, solange die App nicht verbunden ist
-12-30 14:50:57.738  2846  2846 I DroidLink: Neustart-Check island: FIXED war rausgeflogen – wieder eingetragen
-12-30 14:50:57.739  2846  2846 I DroidLink: Neustart-Check fertig: 1 Punkt(e) gehen nicht, 7 neu eingestellt
+12-30 15:01:49.920  3404  3404 I DroidLink: Neustart-Check adb: FAIL DroidLink ist noch nicht mit dem Drahtlosen Debugging gekoppelt.
+12-30 15:04:33.215  3404  3404 I DroidLink: Neustart-Check beginnt
+12-30 15:04:33.216  3404  3404 I DroidLink: Neustart-Check adb: RUN verbindet …
+12-30 15:04:33.221  3404  3404 I DroidLink: Neustart-Check tcp: OK an
+12-30 15:04:33.269  3404  3404 I DroidLink: Neustart-Check adb: OK verbunden über Port 5555
+12-30 15:04:33.402  3404  3404 I DroidLink: Neustart-Check game: INFO com.bollshii.droidplay
+12-30 15:04:33.511  3404  3404 I DroidLink: Neustart-Check game:OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE: FIXED neu gesetzt
+12-30 15:04:33.576  3404  3404 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION: FIXED neu gesetzt
+12-30 15:04:33.578  3404  3404 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION_TO_USER: OK gibt es auf diesem Android nicht
+12-30 15:04:33.634  3404  3404 I DroidLink: Neustart-Check shizuku: RUN wird gestartet …
+12-30 15:04:35.900  3404  3404 I DroidLink: Neustart-Check shizuku: FIXED gestartet (mit libshizuku.so)
+12-30 15:04:35.934  3404  3404 I DroidLink: Neustart-Check duo: RUN prüft …
+12-30 15:04:36.033  3404  3404 I DroidLink: Neustart-Check duo:overlay: FIXED wieder erlaubt
+12-30 15:04:36.189  3404  3404 I DroidLink: Neustart-Check duo:notify: FIXED wieder erlaubt
+12-30 15:04:44.496  3404  3404 I DroidLink: Neustart-Check duo: RUN wird neu gestartet …
+12-30 15:04:48.813  3404  3404 I DroidLink: Neustart-Check duo:a11y: FIXED war rausgeflogen – wieder eingetragen
+12-30 15:05:14.596  3404  3404 I DroidLink: Neustart-Check duo: FAIL auch nach dem Neustart nicht: keine Meldung der App
+12-30 15:05:14.597  3404  3404 I DroidLink: Neustart-Check duo:perm: INFO nicht prüfbar, solange die App nicht verbunden ist
+12-30 15:05:14.816  3404  3404 I DroidLink: Neustart-Check island: FIXED war rausgeflogen – wieder eingetragen
+12-30 15:05:14.817  3404  3404 I DroidLink: Neustart-Check fertig: 1 Punkt(e) gehen nicht, 7 neu eingestellt
