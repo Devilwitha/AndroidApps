@@ -97,6 +97,8 @@ class DeskActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // the whole screen for the PC's picture, also beside a camera cutout (the menu keeps clear of it)
+        window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
@@ -256,58 +258,61 @@ class DeskActivity : ComponentActivity() {
         var lockOnExit by remember { mutableStateOf(DeskStore.lockOnExit(this)) }
         Surface(color = Color(0xE6151720), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                    ToolButton(Icons.Filled.Keyboard, "Tastatur", onClick = onKeyboard)
-                    ToolButton(if (touchpad) Icons.Filled.Mouse else Icons.Filled.TouchApp, if (touchpad) "Touchpad" else "Touch", onClick = onMode)
-                    Box {
-                        ToolButton(
-                            if (Desk.codec == DeskProtocol.CODEC_OFF) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp,
-                            when (Desk.codec) { DeskProtocol.CODEC_OFF -> "Ton aus"; DeskProtocol.CODEC_ADPCM -> "Ton sparsam"; else -> "Ton" },
-                        ) { soundMenu = true }
-                        DropdownMenu(soundMenu, { soundMenu = false }) {
-                            for ((c, label) in listOf(
-                                DeskProtocol.CODEC_PCM to "Ton: beste Qualität (~1,5 Mbit/s)",
-                                DeskProtocol.CODEC_ADPCM to "Ton: sparsam (~0,4 Mbit/s)",
-                                DeskProtocol.CODEC_OFF to "Ton aus",
-                            )) DropdownMenuItem(text = { Text((if (Desk.codec == c) "✓ " else "    ") + label) }, onClick = {
-                                Desk.setCodec(this@DeskActivity, c)
-                                soundMenu = false
-                            })
-                        }
-                    }
-                    Box {
-                        ToolButton(Icons.Filled.Tune, Desk.presets[Desk.preset.coerceIn(0, Desk.presets.size - 1)].label) { qualityMenu = true }
-                        DropdownMenu(qualityMenu, { qualityMenu = false }) {
-                            Desk.presets.forEachIndexed { i, p ->
-                                val detail = (if (p.edge == 0) "volle Auflösung" else "${p.edge} px") + ", ${p.fps} Bilder/s"
-                                DropdownMenuItem(text = { Text((if (Desk.preset == i) "✓ " else "    ") + "${p.label} ($detail)") }, onClick = {
-                                    Desk.setPreset(this@DeskActivity, i)
-                                    qualityMenu = false
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                        ToolButton(Icons.Filled.Keyboard, "Tastatur", onClick = onKeyboard)
+                        ToolButton(if (touchpad) Icons.Filled.Mouse else Icons.Filled.TouchApp, if (touchpad) "Touchpad" else "Touch", onClick = onMode)
+                        Box {
+                            ToolButton(
+                                if (Desk.codec == DeskProtocol.CODEC_OFF) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp,
+                                when (Desk.codec) { DeskProtocol.CODEC_OFF -> "Ton aus"; DeskProtocol.CODEC_ADPCM -> "Ton sparsam"; else -> "Ton" },
+                            ) { soundMenu = true }
+                            DropdownMenu(soundMenu, { soundMenu = false }) {
+                                for ((c, label) in listOf(
+                                    DeskProtocol.CODEC_PCM to "Ton: beste Qualität (~1,5 Mbit/s)",
+                                    DeskProtocol.CODEC_ADPCM to "Ton: sparsam (~0,4 Mbit/s)",
+                                    DeskProtocol.CODEC_OFF to "Ton aus",
+                                )) DropdownMenuItem(text = { Text((if (Desk.codec == c) "✓ " else "    ") + label) }, onClick = {
+                                    Desk.setCodec(this@DeskActivity, c)
+                                    soundMenu = false
                                 })
                             }
                         }
-                    }
-                    if (Desk.monitors > 1) ToolButton(Icons.Filled.DesktopWindows, "Bildschirm ${Desk.monitor + 1}/${Desk.monitors}") { Desk.nextMonitor() }
-                    Box {
-                        ToolButton(Icons.Filled.MoreVert, "Mehr") { moreMenu = true }
-                        DropdownMenu(moreMenu, { moreMenu = false }) {
-                            DropdownMenuItem(text = { Text((if (keyRow) "✓ " else "    ") + "Tastenleiste (Strg, Alt, Pfeile, F-Tasten)") }, onClick = { onKeys(); moreMenu = false })
-                            DropdownMenuItem(text = { Text("    Zoom zurücksetzen") }, onClick = { view?.resetZoom(); moreMenu = false })
-                            DropdownMenuItem(text = { Text("    PC jetzt sperren") }, onClick = { Desk.send(DeskProtocol.action(DeskProtocol.ACTION_LOCK)); moreMenu = false })
-                            DropdownMenuItem(
-                                text = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Checkbox(lockOnExit, null)
-                                        Text("PC beim Trennen sperren")
-                                    }
-                                },
-                                onClick = {
-                                    lockOnExit = !lockOnExit
-                                    DeskStore.setLockOnExit(this@DeskActivity, lockOnExit)
-                                },
-                            )
+                        Box {
+                            ToolButton(Icons.Filled.Tune, Desk.presets[Desk.preset.coerceIn(0, Desk.presets.size - 1)].label) { qualityMenu = true }
+                            DropdownMenu(qualityMenu, { qualityMenu = false }) {
+                                Desk.presets.forEachIndexed { i, p ->
+                                    val detail = (if (p.edge == 0) "volle Auflösung" else "${p.edge} px") + ", ${p.fps} Bilder/s"
+                                    DropdownMenuItem(text = { Text((if (Desk.preset == i) "✓ " else "    ") + "${p.label} ($detail)") }, onClick = {
+                                        Desk.setPreset(this@DeskActivity, i)
+                                        qualityMenu = false
+                                    })
+                                }
+                            }
+                        }
+                        if (Desk.monitors > 1) ToolButton(Icons.Filled.DesktopWindows, "Bildschirm ${Desk.monitor + 1}/${Desk.monitors}") { Desk.nextMonitor() }
+                        Box {
+                            ToolButton(Icons.Filled.MoreVert, "Mehr") { moreMenu = true }
+                            DropdownMenu(moreMenu, { moreMenu = false }) {
+                                DropdownMenuItem(text = { Text((if (keyRow) "✓ " else "    ") + "Tastenleiste (Strg, Alt, Pfeile, F-Tasten)") }, onClick = { onKeys(); moreMenu = false })
+                                DropdownMenuItem(text = { Text("    Zoom zurücksetzen") }, onClick = { view?.resetZoom(); moreMenu = false })
+                                DropdownMenuItem(text = { Text("    PC jetzt sperren") }, onClick = { Desk.send(DeskProtocol.action(DeskProtocol.ACTION_LOCK)); moreMenu = false })
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(lockOnExit, null)
+                                            Text("PC beim Trennen sperren")
+                                        }
+                                    },
+                                    onClick = {
+                                        lockOnExit = !lockOnExit
+                                        DeskStore.setLockOnExit(this@DeskActivity, lockOnExit)
+                                    },
+                                )
+                            }
                         }
                     }
+                    // always reachable, also when the tools above scroll
                     ToolButton(Icons.Filled.Close, "Trennen", onClick = onClose)
                     ToolButton(Icons.Filled.ExpandLess, "Einklappen", onClick = onFold)
                 }
@@ -403,7 +408,7 @@ class DeskActivity : ComponentActivity() {
                     )
                 }
             },
-            confirmButton = { TextButton(enabled = pin.length >= 6, onClick = { Desk.submitPin(pin) }) { Text("Koppeln") } },
+            confirmButton = { TextButton(enabled = pin.length >= 6, onClick = { Desk.submitPin(pin); keyboard(false) }) { Text("Koppeln") } },
             dismissButton = { TextButton(onClick = { Desk.disconnect(this@DeskActivity); finish() }) { Text("Abbrechen") } },
         )
     }

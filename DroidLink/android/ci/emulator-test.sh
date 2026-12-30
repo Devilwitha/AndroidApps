@@ -475,7 +475,7 @@ shot 16-pc-menue
 
 # In the background the pictures stop, the sound goes on (DeskService).
 A shell input keyevent 3
-sleep 2
+for i in $(seq 1 10); do sleep 1; grep -q "CONFIG 960 50 0 1 0 wlan" "$OUT/pc.log" && break; done
 if grep -q "CONFIG 960 50 0 1 0 wlan" "$OUT/pc.log"; then log "OK: Im Hintergrund keine Bilder mehr, Ton läuft weiter"; else fail "Hintergrund: $(grep CONFIG "$OUT/pc.log" | tail -n1)"; fi
 if A shell dumpsys activity services "$PKG" | grep -q DeskService; then log "OK: Verbindung bleibt im Hintergrund (Vordergrunddienst)"; else fail "DeskService läuft im Hintergrund nicht"; fi
 
@@ -496,12 +496,11 @@ sleep 3
 A logcat -d -s DroidLink:I > "$OUT/desk-logcat.txt" 2>/dev/null
 if grep -q "Ton 48000 Hz, ADPCM" "$OUT/desk-logcat.txt"; then log "OK: ADPCM-Ton über den Server kommt an"; else fail "ADPCM-Ton: $(grep 'PC steuern' "$OUT/desk-logcat.txt" | tail -n2)"; fi
 shot 18-pc-ueber-server
+# "Trennen" sits fixed at the right of the menu (open it if it has folded away)
 dump
-xy=$(centre_desc "Menü") && A shell input tap $xy
-sleep 1
-dump
+grep -q 'text="Trennen"' "$OUT/ui.xml" || { xy=$(centre_desc "Menü") && A shell input tap $xy; sleep 1; dump; }
 xy=$(centre_exact "Trennen") && A shell input tap $xy
-sleep 2
+for i in $(seq 1 6); do sleep 1; [ "$(pclog 'GETRENNT server')" -ge 1 ] && break; done
 if [ "$(pclog 'GETRENNT server')" -ge 1 ]; then log "OK: „Trennen“ im Viewer"; else fail "Trennen im Viewer: $(tail -n2 "$OUT/pc.log" | tr '\n' ' ')"; fi
 kill $PC_PID 2>/dev/null
 cp "$OUT/pc.log" "$OUT/pc-log.txt" 2>/dev/null
