@@ -389,17 +389,24 @@ python3 "$GITHUB_WORKSPACE/DroidLink/android/ci/pc-standin.py" "$OUT" "$GITHUB_W
 PC_PID=$!
 sleep 2
 A logcat -c || true
+# The viewer is full screen: without this Android first lays its "Viewing full screen" hint over everything.
+A shell settings put secure immersive_mode_confirmations confirmed
 A shell am start -n "$PKG/.MainActivity" --es desk_address 10.0.2.2:50510 --es desk_name CI-PC > /dev/null
-for i in $(seq 1 20); do sleep 1; dump; grep -q 'text="Koppeln"' "$OUT/ui.xml" && break; done
+for i in $(seq 1 20); do sleep 1; dump; grep -q 'Mit CI-PC koppeln' "$OUT/ui.xml" && break; done
 shot 13-pc-pin
 if grep -q 'Mit CI-PC koppeln' "$OUT/ui.xml"; then log "OK: Der PC fragt beim ersten Mal nach der PIN"; else fail "PIN-Abfrage erscheint nicht ($(tail -n2 "$OUT/pc.log" 2>/dev/null))"; fi
-b=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/ui.xml" | head -n1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
-if [ -n "$b" ]; then set -- $b; A shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); fi
-sleep 1
-A shell input text 123456
-sleep 1
-dump
-xy=$(centre_exact "Koppeln") && A shell input tap $xy
+# The PIN field has the focus by itself; tap it anyway, type, "Koppeln".
+for try in 1 2 3; do
+  b=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/ui.xml" | head -n1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+  if [ -n "$b" ]; then set -- $b; A shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); fi
+  sleep 1
+  A shell input text 123456
+  sleep 1
+  dump
+  xy=$(centre_exact "Koppeln") && A shell input tap $xy
+  for i in $(seq 1 8); do [ "$(pclog 'PIN OK')" -ge 1 ] && break 2; sleep 1; done
+  dump
+done
 for i in $(seq 1 20); do [ "$(pclog 'ACK')" -ge 1 ] && break; sleep 1; done
 if [ "$(pclog 'PIN OK')" -ge 1 ] && [ "$(pclog 'ACK')" -ge 1 ]; then log "OK: Mit der PIN gekoppelt, Bilder kommen an und werden bestätigt"; else fail "Kopplung/Bilder: $(tail -n3 "$OUT/pc.log" 2>/dev/null)"; fi
 A logcat -d -s DroidLink:I > "$OUT/desk-logcat.txt" 2>/dev/null

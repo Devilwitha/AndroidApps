@@ -185,7 +185,7 @@ class Session:
 
 
 def serve(raw, addr):
-    via = "server" if addr[0] == "127.0.0.1" else "wlan"
+    via = "server" if addr[0] == "127.0.0.2" else "wlan"  # the hub stand-in connects from 127.0.0.2
     try:
         s = ctx.wrap_socket(raw, server_side=True)
         line = readline(s)

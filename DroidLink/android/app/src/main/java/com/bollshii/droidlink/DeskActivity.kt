@@ -64,6 +64,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -181,7 +183,7 @@ class DeskActivity : ComponentActivity() {
                     onClose = { Desk.disconnect(this@DeskActivity, DeskStore.lockOnExit(this@DeskActivity)); finish() },
                     onFold = { menu = false },
                 )
-                if (keyRow || imeOpen) KeyRow()
+                if ((keyRow || imeOpen) && Desk.state == Desk.State.CONNECTED) KeyRow()
             }
             if (!menu) {
                 Surface(
@@ -378,6 +380,11 @@ class DeskActivity : ComponentActivity() {
     @Composable
     private fun PinDialog() {
         var pin by remember { mutableStateOf("") }
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            delay(300)
+            runCatching { focus.requestFocus() } // the keyboard comes up by itself
+        }
         AlertDialog(
             onDismissRequest = {},
             title = { Text("Mit ${Desk.target?.name ?: "dem PC"} koppeln") },
@@ -392,6 +399,7 @@ class DeskActivity : ComponentActivity() {
                         pin, { v -> pin = v.filter { it.isDigit() }.take(8) },
                         label = { Text("PIN") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        modifier = Modifier.focusRequester(focus),
                     )
                 }
             },

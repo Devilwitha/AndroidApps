@@ -126,6 +126,7 @@ object Desk {
         preset = DeskStore.preset(app, t.viaHub)
         codec = DeskStore.codec(app, t.viaHub)
         monitor = 0
+        frames.clear() // no old picture (perhaps of another PC) until the first new one
         val s = Session(app, t)
         session = s
         DeskService.start(app)
@@ -292,7 +293,7 @@ object Desk {
                         state = State.ERROR
                         error = why
                         status = ""
-                        DeskService.update(app)
+                        DeskService.stop(app) // nothing runs any more; "Neu verbinden" starts it again
                     }
                     break
                 }

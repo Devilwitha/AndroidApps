@@ -141,7 +141,8 @@ def serve(raw):
                 s.sendall(b"ERR Kein Zugriff.\n")
                 s.close()
                 return
-            c = socket.create_connection(("127.0.0.1", 50510), timeout=5)
+            # from 127.0.0.2: the stand-in PC tells this apart from the emulator's own connections (127.0.0.1)
+            c = socket.create_connection(("127.0.0.1", 50510), timeout=5, source_address=("127.0.0.2", 0))
             c.settimeout(None)
             s.sendall(b"OK\n")
             log("DESK")
