@@ -1,13 +1,13 @@
 # CI-Ergebnis DroidLink
 
-Commit a9a768b · 2026-12-30 14:40 UTC · Android 14 Emulator (Pixel 6)
+Commit 7a9db4b · 2026-12-30 14:53 UTC · Android 14 Emulator (Pixel 6)
 
 **Status: FEHLGESCHLAGEN**
 
 OK: Übertragung läuft (PIN angezeigt)
 Testfeld bei: nicht gefunden (Bildschirm 1080x2400)
 OK
-OK: Bilder empfangen (BILDER 80)
+OK: Bilder empfangen (BILDER 52)
 FEHLER: Antippen vom PC kam nicht an
 Fokus nach Home:   mCurrentFocus=null
 OK: Home vom PC ist angekommen
@@ -15,13 +15,13 @@ OK: Stopp vom PC beendet die Übertragung
 OK: App zeigt „vom PC aus gestoppt“
 OK: Übertragung in der App wieder gestartet
 OK: Stopp-Knopf in der App beendet die Übertragung
-OK: App meldet sich beim Server, Code ZED-G2C
+OK: App meldet sich beim Server, Code D39-ZFU
 OK: App zeigt denselben Freigabe-Code
 OK: App zeigt „Verbunden“ nach der Freigabe (Schalter und Adresse vom Intent übernommen)
 OK: App sieht ADB über TCP (Port 5555)
 OK: adb über den Fernzugriff (127.0.0.1:47811): sdk_gphone64_x86_64
 OK: APK über den Fernzugriff installiert (DroidPlay.apk, 4 MB)
-OK: OBB (30 MB) über den Fernzugriff kopiert (2 s)
+OK: OBB (30 MB) über den Fernzugriff kopiert (4 s)
 OK: Anfrage eines PCs erscheint in der App
 OK: „Erlauben“ geht an den Server
 OK: App-Schlüssel beim eigenen adbd bestätigt (libadb)
@@ -39,24 +39,24 @@ OK: DroidLink danach wieder vorn
 OK: Bedienungshilfe von DroidIsland eingetragen (FIXED war rausgeflogen – wieder eingetragen)
 OK: andere Bedienungshilfen bleiben eingetragen
 OK: App verbindet sich nach Abbruch selbst wieder
-FEHLER: PIN-Abfrage erscheint nicht (14:35:40 PC läuft)
-FEHLER: Kopplung/Bilder: 14:35:40 PC läuft
-FEHLER: Testbild nicht dekodiert: 
-FEHLER: CONFIG im WLAN: 
-FEHLER: Tippen: 
-FEHLER: Halten: 
-FEHLER: Ziehen: 14:35:40 PC läuft 
-FEHLER: Tastatur: Text „“, 
-FEHLER: Ton: 
-HINWEIS: Wiedergabe im Emulator nicht bestätigt (Emulator ohne Tonausgabe?)
-FEHLER: Hinweis „Bildschirm wecken“ erscheint nicht
-FEHLER: Menü Qualität: 
-FEHLER: Hintergrund: 
+OK: Der PC fragt beim ersten Mal nach der PIN
+OK: Mit der PIN gekoppelt, Bilder kommen an und werden bestätigt
+OK: Testbild des PCs dekodiert (960×540)
+OK: Einstellungen im WLAN: 1440 px, 30 Bilder/s, Ton in voller Qualität
+FEHLER: Tippen: 14:51:30 MOVE 32768 25863 14:51:30 BUTTON 0 1 14:51:30 BUTTON 0 0 
+OK: Halten = Rechtsklick
+OK: Ziehen = Ziehen mit gedrückter linker Taste
+OK: Tastatur: Text „Hallo“ und Enter kommen am PC an
+OK: Ton des PCs kommt an (48000 Hz, PCM)
+OK: Ton läuft, 1540 ms gespielt
+OK: Getrennte Sitzung gemeldet, „Bildschirm wecken“ geht an den PC
+OK: Menü: Qualität „Sparsam“ geht an den PC
+FEHLER: Hintergrund: 14:51:51 CONFIG 960 50 15 1 0 wlan
 OK: Verbindung bleibt im Hintergrund (Vordergrunddienst)
-FEHLER: Trennen: 14:35:40 PC läuft 
-FEHLER: PC fehlt in der Liste des Servers (14:38:04 DESKS)
-FEHLER: Über den Server: 14:35:40 PC läuft  / 14:38:51 DESK 14:38:53 DESKS 
-FEHLER: CONFIG über den Server: 
-FEHLER: ADPCM-Ton: 
-FEHLER: Trennen im Viewer: 14:35:40 PC läuft 
+OK: „Trennen“ in der App beendet die Verbindung
+OK: Der Server bietet den PC in der Liste an
+OK: Über den Server verbunden, ohne neue PIN (TLS bis zum PC)
+OK: Über den Server sparsam: 960 px, 15 Bilder/s, Ton als ADPCM
+OK: ADPCM-Ton über den Server kommt an
+FEHLER: Trennen im Viewer: 14:52:29 ACK 101 server 14:52:30 ACK 111 server 
 HINWEIS: Kopplungsdialog im Emulator nicht erreicht (WLAN des Emulators?) – Koppeln nicht getestet
