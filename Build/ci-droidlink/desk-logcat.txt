@@ -1,6 +1,6 @@
 --------- beginning of main
-12-30 15:31:47.950  2983  8736 I DroidLink: PC steuern: verbunden mit CI-PC (Server)
-12-30 15:31:47.952  2983  8736 I DroidLink: PC steuern: Info 0 
-12-30 15:31:48.009  2983  8736 I DroidLink: PC steuern: Ton 48000 Hz, ADPCM
-12-30 15:31:48.200  2983  8736 I DroidLink: PC steuern: erstes Bild 960x540
-12-30 15:31:49.593  2983  8736 I DroidLink: PC steuern: Ton läuft, 1540 ms gespielt
+12-30 15:43:41.484  3366  8646 I DroidLink: PC steuern: verbunden mit CI-PC (Server)
+12-30 15:43:41.485  3366  8646 I DroidLink: PC steuern: Info 0 
+12-30 15:43:41.850  3366  8646 I DroidLink: PC steuern: Ton 48000 Hz, ADPCM
+12-30 15:43:41.856  3366  8646 I DroidLink: PC steuern: erstes Bild 960x540
+12-30 15:43:43.400  3366  8646 I DroidLink: PC steuern: Ton läuft, 1580 ms gespielt
