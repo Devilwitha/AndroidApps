@@ -1,4 +1,3 @@
 Antwort: OK 576 1280 sdk_gphone64_x86_64
-BILDER 58 in 6.0 s, erstes 71843 Bytes
-TIPPEN gesendet 32798 46440
+BILDER 80 in 6.1 s, erstes 67421 Bytes
 OK

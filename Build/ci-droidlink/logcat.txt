@@ -1,40 +1,14 @@
 --------- beginning of main
-12-19 11:09:40.570  3110  3110 I DroidLink: Neustart-Check adb: FAIL DroidLink ist noch nicht mit dem Drahtlosen Debugging gekoppelt.
-12-19 11:09:41.824  3110  3110 I DroidLink: Aufnahme 576x1280
-12-19 11:09:55.325  3110  4505 I DroidLink: Verbunden: USB (adb)
-12-19 11:10:03.453  3110  4505 I DroidLink: Getrennt: USB (adb)
-12-19 11:10:08.410  3110  4887 I DroidLink: Verbunden: USB (adb)
-12-19 11:10:10.577  3110  4887 I DroidLink: Getrennt: USB (adb)
-12-19 11:10:14.405  3110  5006 I DroidLink: Verbunden: USB (adb)
-12-19 11:10:14.406  3110  5006 I DroidLink: Übertragung vom PC aus gestoppt
-12-19 11:10:14.430  3110  5006 I DroidLink: Getrennt: USB (adb)
-12-19 11:10:23.112  3110  3110 I DroidLink: Aufnahme 576x1280
-12-19 11:12:08.375  3110  3110 I DroidLink: Neustart-Check beginnt
-12-19 11:12:08.377  3110  3110 I DroidLink: Neustart-Check adb: RUN verbindet …
-12-19 11:12:08.380  3110  3110 I DroidLink: Neustart-Check tcp: OK an
-12-19 11:12:08.464  3110  3110 I DroidLink: Neustart-Check adb: OK verbunden über Port 5555
-12-19 11:12:08.580  3110  3110 I DroidLink: Neustart-Check game: INFO com.bollshii.droidplay
-12-19 11:12:08.685  3110  3110 I DroidLink: Neustart-Check game:OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE: FIXED neu gesetzt
-12-19 11:12:08.758  3110  3110 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION: FIXED neu gesetzt
-12-19 11:12:08.760  3110  3110 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION_TO_USER: OK gibt es auf diesem Android nicht
-12-19 11:12:08.811  3110  3110 I DroidLink: Neustart-Check shizuku: RUN wird gestartet …
-12-19 11:12:08.895  3110  7162 I DroidLink: Shizuku-Start 1: start: /data/app/~~aqCL2_dqdLpuXTed6TvISQ==/moe.shizuku.privileged.api-icyswb1N6jBqrCXW7eseyw==/lib/x86_64/libshizuku.so
-12-19 11:12:08.895  3110  7162 I DroidLink: info: starter begin
-12-19 11:12:08.895  3110  7162 I DroidLink: info: killing old process...
-12-19 11:12:08.895  3110  7162 I DroidLink: info: apk path is /data/app/~~aqCL2_dqdLpuXTed6TvISQ==/moe.shizuku.privileged.api-icyswb1N6jBqrCXW7eseyw==/base.apk
-12-19 11:12:08.895  3110  7162 I DroidLink: info: starting server...
-12-19 11:12:08.895  3110  7162 I DroidLink: info: shizuku_server pid is 7245
-12-19 11:12:08.895  3110  7162 I DroidLink: info: shizuku_starter exit with 0
-12-19 11:12:11.058  3110  3110 I DroidLink: Neustart-Check shizuku: FIXED gestartet (mit libshizuku.so)
-12-19 11:12:11.078  3110  3110 I DroidLink: Neustart-Check duo: RUN prüft …
-12-19 11:12:11.176  3110  3110 I DroidLink: Neustart-Check duo:overlay: FIXED wieder erlaubt
-12-19 11:12:11.290  3110  3110 I DroidLink: Neustart-Check duo:notify: FIXED wieder erlaubt
-12-19 11:12:19.551  3110  3110 I DroidLink: Neustart-Check duo: RUN wird neu gestartet …
-12-19 11:12:23.524  3110  3110 I DroidLink: Neustart-Check duo:a11y: FIXED war rausgeflogen – wieder eingetragen
-12-19 11:12:49.141  3110  3110 I DroidLink: Neustart-Check duo: FAIL auch nach dem Neustart nicht: keine Meldung der App
-12-19 11:12:49.141  3110  3110 I DroidLink: Neustart-Check duo:perm: INFO nicht prüfbar, solange die App nicht verbunden ist
-12-19 11:12:49.322  3110  3110 I DroidLink: Neustart-Check island: FIXED war rausgeflogen – wieder eingetragen
-12-19 11:12:49.324  3110  3110 I DroidLink: Neustart-Check fertig: 1 Punkt(e) gehen nicht, 7 neu eingestellt
-12-19 11:12:59.085  3110  5506 I DroidLink: Fernzugriff: Der Server hat die Verbindung beendet.
-12-19 11:12:59.204  3110  5506 I DroidLink: Fernzugriff: failed to connect to /10.0.2.2 (port 47800) from /10.0.2.16 (port 33744) after 15000ms: isConnected failed: ECONNREFUSED (Connection refused)
-12-19 11:13:50.259  3110  5506 I DroidLink: Fernzugriff: Der Server hat die Verbindung beendet.
+12-30 14:38:50.699  3165  3165 I DroidLink: Neustart-Check beginnt
+12-30 14:38:50.783  3165  3165 I DroidLink: Neustart-Check adb: RUN verbindet …
+12-30 14:38:50.783  3165  3165 I DroidLink: Neustart-Check tcp: OK an
+12-30 14:38:50.783  3165  3165 I DroidLink: Neustart-Check adb: OK verbunden über Port 5555
+12-30 14:38:51.071  3165  3165 I DroidLink: Neustart-Check game: INFO com.bollshii.droidplay
+12-30 14:38:51.519  3165  3165 I DroidLink: Neustart-Check game:OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE: FIXED neu gesetzt
+12-30 14:38:51.747  3165  3165 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION: FIXED neu gesetzt
+12-30 14:38:51.747  3165  3165 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION_TO_USER: OK gibt es auf diesem Android nicht
+12-30 14:38:51.823  3165  3165 I DroidLink: Neustart-Check shizuku: SKIP nicht installiert
+12-30 14:38:52.128  3165  3165 I DroidLink: Neustart-Check duo: SKIP nicht installiert
+12-30 14:38:52.344  3165  3165 I DroidLink: Neustart-Check island: SKIP App nicht installiert
+12-30 14:38:52.345  3165  3165 I DroidLink: Neustart-Check fertig: 2 Punkt(e) neu eingestellt, der Rest war in Ordnung
+12-30 14:40:07.782  3165  6051 I DroidLink: Fernzugriff: Der Server hat die Verbindung beendet.

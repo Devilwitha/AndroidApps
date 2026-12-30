@@ -1,0 +1,13 @@
+--------- beginning of main
+12-30 14:38:50.699  3165  3165 I DroidLink: Neustart-Check beginnt
+12-30 14:38:50.783  3165  3165 I DroidLink: Neustart-Check adb: RUN verbindet …
+12-30 14:38:50.783  3165  3165 I DroidLink: Neustart-Check tcp: OK an
+12-30 14:38:50.783  3165  3165 I DroidLink: Neustart-Check adb: OK verbunden über Port 5555
+12-30 14:38:51.071  3165  3165 I DroidLink: Neustart-Check game: INFO com.bollshii.droidplay
+12-30 14:38:51.519  3165  3165 I DroidLink: Neustart-Check game:OVERRIDE_LANDSCAPE_ORIENTATION_TO_REVERSE_LANDSCAPE: FIXED neu gesetzt
+12-30 14:38:51.747  3165  3165 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION: FIXED neu gesetzt
+12-30 14:38:51.747  3165  3165 I DroidLink: Neustart-Check game:OVERRIDE_ANY_ORIENTATION_TO_USER: OK gibt es auf diesem Android nicht
+12-30 14:38:51.823  3165  3165 I DroidLink: Neustart-Check shizuku: SKIP nicht installiert
+12-30 14:38:52.128  3165  3165 I DroidLink: Neustart-Check duo: SKIP nicht installiert
+12-30 14:38:52.344  3165  3165 I DroidLink: Neustart-Check island: SKIP App nicht installiert
+12-30 14:38:52.345  3165  3165 I DroidLink: Neustart-Check fertig: 2 Punkt(e) neu eingestellt, der Rest war in Ordnung
